@@ -1,0 +1,8 @@
+# Ignore the following files and directories
+.venv/
+AGENTS.MD
+__pycache__/
+*.egg-info/
+/data/
+references/
+licenses/

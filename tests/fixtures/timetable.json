@@ -1,0 +1,21 @@
+{
+  "01234": {
+    "source": "RailData synthetic fixture",
+    "license": "Synthetic test data",
+    "observed_at": null,
+    "schedule": {
+      "train_number": "01234",
+      "running_days": ["mon", "wed"],
+      "stops": [
+        {
+          "station_code": "DEMO1",
+          "departure": {"time": "23:45", "day_offset": 0}
+        },
+        {
+          "station_code": "DEMO2",
+          "arrival": {"time": "00:10", "day_offset": 1}
+        }
+      ]
+    }
+  }
+}
