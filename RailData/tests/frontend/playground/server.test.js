@@ -35,13 +35,21 @@ test("playground serves local assets and exposes registered providers only", asy
         assert.equal(available(name,"database"),false);
     }
     assert.equal($("#endpoint").val(), "train-information");
+    assert.deepEqual($("#endpointVersion input[type=radio]").toArray().map(r=>$(r).val()),["v1"]);
+    assert.equal($("#endpointVersion input:checked").val(),"v1");
+    assert.equal(available("train-information","combined","v2"),false);
     assert.equal($("#endpointType input[type=radio]:checked").val(), "combined");
     assert.equal($("#endpointType input[value=database]").is(":disabled"), true);
     assert.equal($("#compareTab").text(), "Comparison");
+    assert.equal($("header #showCode").attr("href"), "/playground#code-examples");
+    assert.equal($("main section#codeMenu[hidden] #snippet").length, 1);
+    assert.equal($("#codeMenu #expected").length, 1);
+    assert.equal($("dialog#codeMenu").length, 0);
     for (const [path, type] of [
         ["/", "text/html"], ["/playground/", "text/html"],
         [$("script").attr("src"), "text/javascript"],
-        [$("link").attr("href"), "text/css"], ["/playground/train.svg", "image/svg+xml"]
+        [$("link[rel=stylesheet]").attr("href"), "text/css"], ["/playground/train.svg", "image/svg+xml"],
+        ["/logs","text/html"], ["/api-docs","text/html"], ["/logo.svg","image/svg+xml"]
     ]) {
         const asset = await get(path);
         assert.equal(asset.status, 200);
@@ -50,4 +58,53 @@ test("playground serves local assets and exposes registered providers only", asy
     for (const path of ["/playground/unknown.js", "/src/server.js", "/database/train-information.sqlite"]) {
         assert.equal((await get(path)).status, 404);
     }
+    assert.equal($("nav .version").length,0);
+    await get("/api/v1/train-information/01234?unused=test");
+    const rows = await (await get("/logs/data")).json();
+    assert.equal(rows.length,1);
+    assert.equal(rows[0].path,"/api/v1/train-information/01234");
+    assert.equal(rows[0].status,404);
+});
+
+test("docs link every catalog entry and distinguish implemented operations", async t => {
+    const server = createServer({ databaseFile: ":memory:" });
+    t.after(() => server.close());
+    await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+    const get = path => fetch("http://127.0.0.1:" + server.address().port + path);
+    const home = load(await (await get("/docs")).text());
+    const playground = load(await (await get("/playground")).text());
+    const paths = home("#links a").toArray().map(a=>home(a).attr("href"));
+    for (const option of playground("#endpoint option").toArray()) {
+        assert.ok(paths.includes("/api-docs/" + playground(option).val()));
+    }
+    assert.equal(home("article tbody a").length,3);
+    for (const path of paths) {
+        const res = await get(path);
+        assert.equal(res.status,200,path);
+        const $ = load(await res.text());
+        const active = $('#links a[aria-current="page"]');
+        assert.equal(active.attr("href"),path);
+        const badge = active.find("b").text();
+        const action = $('article a:contains("Try in Playground")');
+        assert.equal(action.length, badge === "GET" ? 1 : 0);
+        if (!badge) continue;
+        assert.equal($("[data-lang]").length,3);
+        const body = JSON.parse($("#response").text());
+        if (badge === "GET") {
+            const preset = new URL(action.attr("href"),"http://localhost");
+            assert.equal(preset.pathname,"/playground");
+            const mode = path.endsWith("/database") ? "stored" : path.endsWith("/request") ? "request" : "combined";
+            assert.equal(preset.searchParams.get("mode"),mode);
+            assert.ok(available(preset.searchParams.get("endpoint"),mode));
+            assert.ok($("#curl").text().includes("/" + preset.searchParams.get("provider") + "/12345"));
+            assert.ok(body.data.trainInfo.train_no);
+            assert.ok($("article table").text().includes("trainNo"));
+            assert.equal($("#curl").text().includes("NTES"), !path.endsWith("train-information"));
+        } else {
+            assert.equal(body.error.code,"NOT_FOUND");
+        }
+    }
+    assert.equal((await get("/docs/unknown")).status,404);
+    assert.equal((await get("/docs/train-information/request")).status,200);
+    assert.deepEqual(await (await get("/logs/data")).json(),[]);
 });

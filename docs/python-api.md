@@ -1,4 +1,6 @@
-# RailData Python schedule API
+# RailData Python schedule API (retired)
+
+> These instructions apply to the former Python implementation. The current checkout contains the [Node.js application](../README.md). The commands below require the [historical source tree](https://github.com/ridamranjan/RailData/tree/0f83f9f).
 
 The Python service exposes one railway endpoint, `GET /api/v1/trains/{number}/schedule`.
 It reads a configured local timetable through the unified adapter and stores

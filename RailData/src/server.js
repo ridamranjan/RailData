@@ -6,8 +6,15 @@ const { errorResponse } = require("./common/response");
 const request = require("./api/v1/train-information/request");
 const { readFile } = require("node:fs/promises");
 const { join } = require("node:path");
+const createLogs = require("./logs");
+const docs = require("./docs");
 
 const assets = new Map([
+    ["/logs", ["../logs/index.html", "text/html"]],
+    ["/logs/app.js", ["../logs/app.js", "text/javascript"]],
+    ["/docs/app.js", ["../docs/app.js", "text/javascript"]],
+    ["/docs/style.css", ["../docs/style.css", "text/css"]],
+    ["/logo.svg", ["logo.svg", "image/svg+xml"]],
     ["/", ["index.html", "text/html"]],
     ["/playground", ["index.html", "text/html"]],
     ["/playground/", ["index.html", "text/html"]],
@@ -15,9 +22,16 @@ const assets = new Map([
     ["/playground/style.css", ["style.css", "text/css"]],
     ["/playground/train.svg", ["train.svg", "image/svg+xml"]]
 ]);
+for (const slug of docs.pages.keys()) {
+    for (const root of ["/docs", "/api-docs"]) {
+        const path = slug ? root + "/" + slug : root;
+        for (const url of [path, path + "/"]) assets.set(url, ["../docs/index.html", "text/html", slug]);
+    }
+}
 
 function createTrainServer({ databaseFile } = {}) {
-    return createServer(async (req, res) => {
+    const logs = createLogs(databaseFile ? ":memory:" : undefined);
+    const server = createServer(async (req, res) => {
         const controller = new AbortController();
         res.once("close", () => controller.abort());
         res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -25,14 +39,33 @@ function createTrainServer({ databaseFile } = {}) {
             const path = req.url.split("?")[0];
             const match = path.match(/^\/api\/v1\/train-information\/(?:(request|database)\/([^/]+)\/)?([^/]+)\/?$/);
             const comparison = path.match(/^\/playground\/comparison\/(\d{5})$/);
-            if (!match && !comparison && !assets.has(path)) throw new ApiError("NOT_FOUND");
+            if (match) {
+                const start = performance.now();
+                const safePath = "/api/v1/train-information/" + (match[1] ? match[1] + "/" +
+                    ([...request.providers,"Consensus"].find(p=>p.toLowerCase()===match[2].toLowerCase()) ?? "unknown") + "/" : "") +
+                    (/^\d{5}$/.test(match[3]) ? match[3] : "invalid");
+                res.once("finish", () => logs.record(safePath, res.statusCode, performance.now()-start));
+            }
+            if (!match && !comparison && !assets.has(path) && path !== "/logs/data") throw new ApiError("NOT_FOUND");
             if (req.method !== "GET") {
                 res.setHeader("Allow", "GET");
                 throw new ApiError("METHOD_NOT_ALLOWED");
             }
+            if (path === "/logs/data") {
+                res.setHeader("Cache-Control","no-store");
+                return res.end(JSON.stringify(logs.read()));
+            }
             if (assets.has(path)) {
-                const [name, type] = assets.get(path);
-                const content = await readFile(join(__dirname, "../frontend/playground", name));
+                const [name, type, slug] = assets.get(path);
+                const folder = join(__dirname, "../frontend/playground");
+                let content = await readFile(join(folder, name));
+                if (type === "text/html") {
+                    const header = await readFile(join(folder,"header.html"),"utf8");
+                    const active = path === "/logs" ? "/logs" : name === "../docs/index.html" ? "/api-docs" : "/playground";
+                    const nav = header.replace('<a href="' + active + '"', '<a aria-current="page" href="' + active + '"');
+                    content = content.toString().replace("<!-- navigation -->",nav);
+                    if (slug !== undefined) content = docs.render(content,slug);
+                }
                 res.setHeader("Content-Type", type + "; charset=utf-8");
                 res.setHeader("Content-Security-Policy", "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
                 return res.end(content);
@@ -57,11 +90,28 @@ function createTrainServer({ databaseFile } = {}) {
             res.end(JSON.stringify(body));
         }
     });
+    server.once("close",logs.close);
+    return server;
 }
 
 if (require.main === module) {
-    createTrainServer().listen(3000, "127.0.0.1", () => {
-        console.log("RailData listening on http://127.0.0.1:3000");
+    const start = require("./start");
+    const port = Number(process.argv.find(arg => arg.startsWith("--port="))?.slice(7) ?? 3000);
+    const origin = "http://127.0.0.1:" + port;
+    start(createTrainServer(), port).then(() => {
+        console.log("RailData listening on " + origin);
+        if (process.platform === "win32" && process.argv.includes("--open")) {
+            const { execFile } = require("node:child_process");
+            const url = origin + "/playground";
+            execFile("cmd.exe", ["/d", "/c", "start", "", url], { windowsHide: true }, error => {
+                if (error) console.warn("Open " + url + " in your browser.");
+            });
+        }
+    }).catch(error => {
+        console.error(error.code === "EADDRINUSE"
+            ? origin + " is in use by another application. No process was stopped."
+            : error.message);
+        process.exitCode = 1;
     });
 }
 

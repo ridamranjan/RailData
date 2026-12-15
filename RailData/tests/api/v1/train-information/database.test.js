@@ -109,6 +109,9 @@ test("combined lookup handles missing data, invalid requests and single-provider
     assert.equal((await combined("99999")).status, 404);
     const result = await (await combined("01234")).json();
     assert.deepEqual(result.data, record.data);
+    assert.deepEqual(await (await combined("request/Consensus/01234")).json(), result);
+    assert.equal((await combined("request/consensus/99999")).status, 404);
+    assert.equal((await combined("request/Consensus/00000")).status, 400);
     assert.equal(result.comparison, undefined);
 });
 

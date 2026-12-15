@@ -1,0 +1,7 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Logs · RailData</title><link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/playground/style.css"><script defer src="/logs/app.js"></script></head><body><!-- navigation --><main class="pages"><h1>Logs</h1><p>Recent train information requests on this server</p>
+<section class="panel logPanel"><div class="spread"><div>API requests<div class="total"><strong id="total">0</strong><span id="period"></span></div></div><div id="ranges"><button>7 days</button><button>14 days</button></div></div>
+<div id="chart"></div><div class="spread"><span id="peak"></span><span id="today"></span></div></section>
+<section class="panel logPanel"><div class="spread"><h2>Request history <small id="count"></small></h2><button id="reload">↻ Refresh</button></div>
+<div class="filters"><label>Time range<select id="range"><option value="7">Last 7 days</option><option value="14" selected>Last 14 days</option></select></label><label>Status code<select id="status"><option value="">All statuses</option></select></label></div>
+<div class="logTable"><table><thead><tr><th>Time (IST)</th><th>Path</th><th>Status</th><th>Duration</th></tr></thead><tbody id="entries"></tbody></table></div>
+<p id="message" role="status"></p><button id="more" hidden>Show more</button></section></main></body></html>

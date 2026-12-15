@@ -2,9 +2,11 @@
 
 RailData lets you fetch an Indian train schedule from one provider, save it in SQLite, and compare it with schedules from four other providers. The browser playground shows which source supplied each field in the combined result.
 
-**Train information** is the first implemented endpoint in the [Node.js app](RailData/). The playground lists 37 other planned endpoints and marks them unavailable. The separate [Python schedule service](docs/python-api.md) uses its own configuration and database.
+**Train information** is the first implemented endpoint in the [Node.js app](RailData/). The playground lists 37 other planned endpoints and marks them unavailable.
 
 ## Run the playground
+
+On Windows with Node.js 22.13+ and npm installed, double-click [start.bat](start.bat) in the repository root. It opens the playground in your default browser, reusing a running RailData server or installing missing dependencies and starting one. Keep the server window open while using the playground.
 
 Install Node.js 22.13 or newer with npm. From a terminal, run
 
@@ -17,6 +19,8 @@ npm start
 
 The first directory is the checkout. The second contains [package.json](RailData/package.json). In Windows PowerShell, use `npm.cmd` if script execution is restricted.
 
+Running `npm start` again replaces the running server from this checkout. Active requests have up to two seconds to finish. If another application owns port 3000, RailData leaves it running and reports the conflict.
+
 Open [the playground](http://127.0.0.1:3000/playground). It starts with a local lookup for train `12345`. **A fresh checkout has no saved trains**, so a 404 is expected until you save a record.
 
 1. Select **Train information** and **Live provider**. Choose **NTES**, enter `12345`, and click **Run request**. This contacts NTES and saves a successful response.
@@ -24,7 +28,14 @@ Open [the playground](http://127.0.0.1:3000/playground). It starts with a local 
 3. Open **Comparison** to inspect train details and route stops. Green checks identify the selected source, amber highlights disagreements, and lavender marks missing values.
 4. Select **Combined** in the explorer to inspect the public response. Both Combined and Comparison use local data only.
 
-The playground also shows HTTP status, response time, JSON, a timetable preview and code snippets. The Cache control is reserved for future use. The stored-provider HTTP route is available directly.
+The playground also shows HTTP status, response time, JSON, a timetable preview and code snippets. The Cache control is reserved for future use. Choose **Stored provider** to read one saved record.
+
+## Explore the API
+
+- [API docs](http://127.0.0.1:3000/api-docs) lists the available routes and planned endpoints. **Try in Playground** fills in the endpoint, mode, provider and train number. Click **Run request** to execute it.
+- [Code examples](http://127.0.0.1:3000/playground#code-examples) shows cURL, JavaScript and Python requests alongside expected JSON.
+- [Logs](http://127.0.0.1:3000/logs) shows seven or fourteen days of activity in IST. RailData stores the sanitized request path, timestamp, HTTP status and duration locally in `RailData/database/requests.sqlite` for up to 14 days of history. Old rows are removed on the next logged request.
+- To use another port, run `npm start -- --port=3001` and adjust the links accordingly.
 
 ## Train information API
 
@@ -32,15 +43,16 @@ All routes use GET. The server listens on `127.0.0.1:3000`. Use five digits for 
 
 | Path | Behaviour |
 | --- | --- |
+| `/api/v1/train-information/request/Consensus/{trainNo}` | Combine saved schedules locally using the Consensus provider. |
 | `/api/v1/train-information/request/{provider}/{trainNo}` | Fetch one live schedule and update that provider’s record on success. |
 | `/api/v1/train-information/database/{provider}/{trainNo}` | Read one saved provider response without refreshing it. |
-| `/api/v1/train-information/{trainNo}` | Combine the available saved schedules without contacting providers. |
+| `/api/v1/train-information/{trainNo}` | Compatibility alias for Consensus. |
 
 For example, after saving an NTES response, compare the stored and combined results with
 
 ```sh
 curl http://127.0.0.1:3000/api/v1/train-information/database/NTES/12345
-curl http://127.0.0.1:3000/api/v1/train-information/12345
+curl http://127.0.0.1:3000/api/v1/train-information/request/Consensus/12345
 ```
 
 Success responses contain `success`, `data.trainInfo` and `data.route`. The [public field list](RailData/src/api/v1/train-information/public.js) defines the exact shape. Missing scalar values can be null. The first arrival and last departure use `--`. Running days use seven bits starting on Monday.
@@ -49,7 +61,7 @@ Errors include `status`, `error.code` and `error.message`. Invalid inputs return
 
 ## Providers and storage
 
-Supported provider names are `NTES`, `IndianRailways`, `RailYatri`, `ConfirmTKT` and `eRail`. Names are case-insensitive. Live access depends on provider availability and permission. This is an unofficial project. Verify journey details with the operator before travelling.
+Live provider names are `NTES`, `IndianRailways`, `RailYatri`, `ConfirmTKT` and `eRail`. Names are case-insensitive. Live access depends on provider availability and permission. This is an unofficial project. Verify journey details with the operator before travelling.
 
 The IndianRailways adapter may require a manual CAPTCHA. Its optional local Python helper is excluded from the repository. Without the helper, a challenge cannot be completed. The other adapters and offline tests work independently.
 
@@ -69,4 +81,4 @@ Tests use local fixtures, temporary databases and loopback HTTP servers. No live
 
 ## License
 
-See the [MIT license](LICENSE.md) and [reference notices](licenses/README.md). External providers retain rights to their data.
+See the [MIT license](LICENSE.md). External providers retain rights to their data.

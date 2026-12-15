@@ -46,6 +46,7 @@ function readStored(trainNumber, { provider, databaseFile }) {
 }
 
 async function request(trainNumber, { provider = "NTES", signal, timeoutMs, databaseFile } = {}) {
+    if (String(provider).toLowerCase() === "consensus") return readCombined(trainNumber, { databaseFile });
     const key = validateLookup(trainNumber, provider);
     const schedule = await providers.get(key)(trainNumber, { signal, timeoutMs });
     const result = normalize(schedule, trainNumber);
