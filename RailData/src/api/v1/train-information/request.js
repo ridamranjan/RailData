@@ -1,0 +1,61 @@
+"use strict";
+
+const { ApiError } = require("../../../common/error");
+const database = require("./database");
+const normalize = require("./normalize");
+const combine = require("./combine");
+const publicResponse = require("./public");
+
+const providers = new Map([
+    ["IndianRailways", require("./provider/IndianRailways/request")],
+    ["NTES", require("./provider/NTES/request")],
+    ["RailYatri", require("./provider/RailYatri/request")],
+    ["ConfirmTKT", require("./provider/ConfirmTKT/request")],
+    ["eRail", require("./provider/eRail/request")]
+]);
+
+function validateTrainNumber(trainNumber) {
+    if (typeof trainNumber !== "string" || !/^\d{5}$/.test(trainNumber) || trainNumber === "00000") {
+        throw new ApiError("INVALID_TRAIN_NUMBER");
+    }
+}
+
+function validateLookup(trainNumber, provider) {
+    validateTrainNumber(trainNumber);
+    const key = [...providers.keys()].find(name => name.toLowerCase() === String(provider).toLowerCase());
+    if (!key) throw new ApiError("BAD_REQUEST");
+    return key;
+}
+
+function readComparison(trainNumber, { databaseFile } = {}) {
+    validateTrainNumber(trainNumber);
+    const rows = database.readAll(trainNumber, databaseFile);
+    if (!rows.length) throw new ApiError("TRAIN_NOT_FOUND");
+    return combine(rows, true);
+}
+
+function readCombined(trainNumber, options) {
+    return publicResponse(readComparison(trainNumber, options));
+}
+
+function readStored(trainNumber, { provider, databaseFile }) {
+    const key = validateLookup(trainNumber, provider);
+    const stored = database.read(key, trainNumber, databaseFile);
+    if (!stored) throw new ApiError("TRAIN_NOT_FOUND");
+    return publicResponse(stored.response);
+}
+
+async function request(trainNumber, { provider = "NTES", signal, timeoutMs, databaseFile } = {}) {
+    const key = validateLookup(trainNumber, provider);
+    const schedule = await providers.get(key)(trainNumber, { signal, timeoutMs });
+    const result = normalize(schedule, trainNumber);
+    signal?.throwIfAborted();
+    database.save(key, result, databaseFile, schedule);
+    return publicResponse(result);
+}
+
+module.exports = request;
+module.exports.readStored = readStored;
+module.exports.readCombined = readCombined;
+module.exports.readComparison = readComparison;
+module.exports.providers = Object.freeze([...providers.keys()]);

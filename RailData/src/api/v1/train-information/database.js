@@ -1,0 +1,119 @@
+"use strict";
+
+const { DatabaseSync } = require("node:sqlite");
+const path = require("node:path");
+const { mkdirSync, statSync } = require("node:fs");
+const combine = require("./combine");
+const providerOrder = ["IndianRailways", "NTES", "RailYatri", "ConfirmTKT", "eRail"];
+
+const defaultFile = path.resolve(__dirname, "../../../../database/train-information.sqlite");
+
+function open(file = defaultFile) {
+    mkdirSync(path.dirname(file), { recursive: true });
+    const db = new DatabaseSync(file);
+    try {
+        db.exec(`
+            PRAGMA busy_timeout = 3000;
+            CREATE TABLE IF NOT EXISTS train_information (
+                provider TEXT NOT NULL,
+                train_no TEXT NOT NULL,
+                fetched_at TEXT NOT NULL,
+                payload TEXT NOT NULL CHECK(json_valid(payload)),
+                PRIMARY KEY (provider, train_no)
+            ) STRICT;
+            CREATE INDEX IF NOT EXISTS by_train ON train_information(train_no);
+            CREATE TABLE IF NOT EXISTS train_comparisons (
+                train_no TEXT PRIMARY KEY,
+                metadata TEXT NOT NULL CHECK(json_valid(metadata))
+            ) STRICT;
+            CREATE TABLE IF NOT EXISTS provider_schedules (
+                provider TEXT NOT NULL, train_no TEXT NOT NULL, fetched_at TEXT NOT NULL,
+                schedule TEXT NOT NULL CHECK(json_valid(schedule)),
+                PRIMARY KEY (provider, train_no)
+            ) STRICT;
+        `);
+        return db;
+    } catch (error) {
+        db.close();
+        throw error;
+    }
+}
+
+function rowsFor(db, trainNumber) {
+    const rows = db.prepare(`SELECT provider, fetched_at, payload FROM train_information
+        WHERE train_no = ?`).all(trainNumber);
+    return providerOrder.map(key => rows.find(row => row.provider === key)).filter(Boolean)
+        .map(row => ({
+            provider: row.provider, fetchedAt: row.fetched_at, data: JSON.parse(row.payload).data
+        }));
+}
+
+function saveComparison(db, trainNumber) {
+    const rows = rowsFor(db, trainNumber);
+    if (!rows.length) return;
+    // Provider payloads are already stored in train_information.
+    const { records, ...metadata } = combine(rows, true).comparison;
+    db.prepare("INSERT OR REPLACE INTO train_comparisons VALUES (?, ?)")
+        .run(trainNumber, JSON.stringify(metadata));
+}
+
+function backfill(file) {
+    const db = open(file);
+    try {
+        db.exec("BEGIN IMMEDIATE");
+        const missing = db.prepare(`SELECT train_no FROM train_information
+            EXCEPT SELECT train_no FROM train_comparisons`).all();
+        for (const row of missing) saveComparison(db, row.train_no);
+        db.exec("COMMIT");
+    } finally {
+        db.close();
+    }
+}
+
+function save(provider, result, file, schedule) {
+    const db = open(file);
+    try {
+        const number = result.data.trainInfo.train_no;
+        const now = new Date().toISOString();
+        db.exec("BEGIN IMMEDIATE");
+        db.prepare(`INSERT INTO train_information (provider, train_no, fetched_at, payload)
+            VALUES (?, ?, ?, ?) ON CONFLICT(provider, train_no) DO UPDATE SET
+            fetched_at = excluded.fetched_at, payload = excluded.payload`)
+            .run(provider, number, now, JSON.stringify(result));
+        if (schedule) {
+            db.prepare("INSERT OR REPLACE INTO provider_schedules VALUES (?, ?, ?, ?)")
+                .run(provider, number, now, JSON.stringify(schedule));
+        }
+        saveComparison(db, number);
+        db.exec("COMMIT");
+    } finally {
+        db.close();
+    }
+}
+
+function read(provider, trainNumber, file = defaultFile) {
+    if (!statSync(file, { throwIfNoEntry: false })) return null;
+    const db = new DatabaseSync(file, { readOnly: true });
+    try {
+        db.exec("PRAGMA busy_timeout = 3000");
+        const row = db.prepare(`SELECT fetched_at, payload FROM train_information
+            WHERE provider = ? AND train_no = ?`).get(provider, trainNumber);
+        return row ? { fetchedAt: row.fetched_at, response: JSON.parse(row.payload) } : null;
+    } finally {
+        db.close();
+    }
+}
+
+// Read all providers in one SQLite snapshot, without creating a database on a miss.
+function readAll(trainNumber, file = defaultFile) {
+    if (!statSync(file, { throwIfNoEntry: false })) return [];
+    const db = new DatabaseSync(file, { readOnly: true });
+    try {
+        db.exec("PRAGMA busy_timeout = 3000");
+        return rowsFor(db, trainNumber);
+    } finally {
+        db.close();
+    }
+}
+
+module.exports = { save, read, readAll, backfill };

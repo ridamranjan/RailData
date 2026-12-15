@@ -1,8 +1,40 @@
-# Ignore the following files and directories
-.venv/
+# Local instructions, private tools and reference material
+AGENTS.md
 AGENTS.MD
-__pycache__/
-*.egg-info/
-/data/
+/archive/
+/RailData/AutoSV/
+/AutoSV/
 references/
-licenses/
+
+# Credentials and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+.npmrc
+
+# Runtime data, temporary images and logs
+/data/
+/RailData/database/
+/RailData/temp/
+*.sqlite*
+*.db
+*.db-*
+*.log
+*.tmp
+*.zip
+*.tgz
+
+# Dependencies and generated output
+node_modules/
+coverage/
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+Thumbs.db

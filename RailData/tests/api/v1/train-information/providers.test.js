@@ -1,0 +1,104 @@
+"use strict";
+
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { mkdtempSync, rmSync } = require("node:fs");
+const { tmpdir } = require("node:os");
+const { join } = require("node:path");
+const request = require("../../../../src/api/v1/train-information/request");
+const db = require("../../../../src/api/v1/train-information/database");
+const normalize = require("../../../../src/api/v1/train-information/normalize");
+const createServer = require("../../../../src/server");
+
+const table = {
+    source_station_code: "AAA", destination_station_code: "BBB",
+    trainScheduleDetail: [{
+        train_number: "01234", train_name: "Example", run_days: "MON,WED",
+        route: [
+            { stop: true, station_code: "AAA", station_name: "Alpha", std_min: 1410,
+              distance_from_source: 0, day: 1, lat: 22, lng: 88, platform_number: "5" },
+            { stop: false },
+            { stop: true, station_code: "BBB", station_name: "Beta", sta_min: 1480,
+              distance_from_source: 50, day: 2 }
+        ]
+    }]
+};
+const pages = {
+    RailYatri: '<script id="__NEXT_DATA__">' +
+        JSON.stringify({ props: { pageProps: { trainTimeTable: table } } }) + '</script>',
+    ConfirmTKT: '<h1>01234 Example: Train Route</h1><table>' +
+        [["Total Stops", "2"], ["Service Days", "Mon, Wed"],
+         [1, "Alpha - AAA", "Start", "23:30", "-", "0 km", "-", 1],
+         [2, "Beta - BBB", "00:40", "End", "-", "51 km", "-", 2]]
+            .map(cells => "<tr><td>" + cells.join("</td><td>") + "</td></tr>").join("") + "</table>",
+    eRail: '<span class="ts-no">01234</span><span class="ts-name">Example</span>' +
+        '<section class="te-routebox"><h3>2 stops</h3><ol class="te-route">' +
+        '<li class="te-stop te-src"><div class="te-time"><b>23:30</b></div>' +
+        '<div class="te-info"><a>Alpha</a><span class="te-code">AAA</span></div>' +
+        '<div class="te-km">0</div></li><li class="te-stop te-pass"></li>' +
+        '<li class="te-stop te-dst"><div class="te-time"><b>00:40</b></div>' +
+        '<div class="te-info"><a>Beta</a><span class="te-code">BBB</span></div>' +
+        '<div class="te-day">Day 2</div><div class="te-km">52</div></li></ol></section>'
+};
+
+test("normalizes a midnight halt, class lists and missing metadata", () => {
+    const result = normalize({
+        trainNumber: "01234", trainName: "Example", runningDays: "Daily",
+        reservedClasses: ["SL"], unreservedClasses: ["GEN", "SL"],
+        stops: [
+            { name: "Alpha", code: "AAA", departure: "23:30", day: 1, distanceKm: 0 },
+            { name: "Beta", code: "BBB", arrival: "23:59", departure: "00:04", day: 1, distanceKm: 25 },
+            { name: "Gamma", code: "CCC", arrival: "00:40", day: 2, distanceKm: 50 }
+        ]
+    });
+    assert.deepEqual(Object.keys(result), ["success", "data"]);
+    assert.equal(result.data.route[1].haltMinutes, 5);
+    assert.equal(result.data.route[0].arrival, "--");
+    assert.equal(result.data.route[2].departure, "--");
+    assert.equal(result.data.trainInfo.train_name_hindi, null);
+    assert.deepEqual(result.data.trainInfo.classes, ["SL", "GEN"]);
+});
+
+test("HTTP selects exactly one provider, persists separate schedules and preserves prior data on failure", async t => {
+    const folder = mkdtempSync(join(tmpdir(), "raildata-"));
+    const databaseFile = join(folder, "test.sqlite");
+    const server = createServer({ databaseFile });
+    t.after(() => {
+        server.close();
+        rmSync(folder, { recursive: true, force: true });
+    });
+    await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+    const client = globalThis.fetch;
+    const lookup = provider => client("http://127.0.0.1:" + server.address().port +
+        "/api/v1/train-information/request/" + provider + "/01234");
+    const hosts = [];
+    const mock = t.mock.method(globalThis, "fetch", async url => {
+        const host = new URL(url).hostname;
+        hosts.push(host);
+        const provider = { "www.railyatri.in": "RailYatri", "www.confirmtkt.com": "ConfirmTKT",
+            "erail.in": "eRail" }[host];
+        return new Response(pages[provider]);
+    });
+    assert.equal((await lookup("unknown")).status, 400);
+    for (const provider of Object.keys(pages)) {
+        const response = await lookup(provider);
+        assert.equal(response.status, 200);
+        const body = await response.json();
+        assert.equal(body.data.trainInfo.travel_time, "1:10 hrs");
+        assert.equal(body.data.route.length, 2);
+        assert.deepEqual(db.read(provider, "01234", databaseFile).response, body);
+    }
+    assert.deepEqual(hosts, ["www.railyatri.in", "www.confirmtkt.com", "erail.in"]);
+    const saved = db.read("RailYatri", "01234", databaseFile);
+    assert.equal(saved.response.data.trainInfo.running_days, "1010000");
+    assert.equal(saved.response.data.route[0].coordinates.longitude, 88);
+    assert.equal(saved.response.data.trainInfo.total_distance, 50);
+    assert.equal(db.read("ConfirmTKT", "01234", databaseFile).response.data.trainInfo.total_distance, 51);
+    assert.equal(db.read("eRail", "01234", databaseFile).response.data.trainInfo.total_distance, 52);
+    assert.equal(db.read("NTES", "01234", databaseFile), null);
+    mock.mock.mockImplementation(async () => new Response("unavailable", { status: 503 }));
+    assert.equal((await lookup("RailYatri")).status, 502);
+    assert.equal(mock.mock.callCount(), 4);
+    assert.deepEqual(db.read("RailYatri", "01234", databaseFile), saved);
+    await assert.rejects(request("01234", { provider: "unknown" }), { code: "BAD_REQUEST" });
+});

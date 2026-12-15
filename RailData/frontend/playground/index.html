@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>API Playground · RailData</title>
+<link rel="stylesheet" href="/playground/style.css">
+<script defer src="/playground/app.js"></script></head>
+<body>
+<header><nav>
+<strong><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#2754ed"/><path d="M8 24 14 9h9q6 0 3 6-1 3-7 3l6 7h-6l-6-8 2-3h6l1-2h-6l-5 12Z" fill="white"/><path d="M6 28h20" stroke="white" stroke-width="1.5"/></svg>RailData</strong>
+<span class="version">v1</span><div class="grow"></div>
+<button id="history" data-icon="history">History</button><button id="docs" data-icon="book">API docs</button>
+</nav></header>
+<main>
+<section class="hero"><h1>API Playground</h1><p>Test train information requests and compare provider data.</p></section>
+<div class="modes" aria-label="Playground views">
+<button id="exploreTab" aria-pressed="true" data-icon="code">API explorer</button>
+<button id="compareTab" aria-pressed="false" data-icon="compare">Comparison</button>
+</div>
+<section id="comparison" hidden>
+<form id="compareForm">
+<label>Train number<input id="compareNumber" value="12345" required pattern="[0-9]{5}" maxlength="5" inputmode="numeric" autocomplete="off" title="Enter a five-digit train number"></label>
+<button class="primary" data-icon="compare">Compare</button>
+<span class="local" data-icon="storage">Stored data only</span>
+</form>
+<div class="panel">
+<div class="compareBar">
+<div><h2 id="compareTitle">Provider comparison</h2><div id="counts" role="status"></div></div>
+<div class="filters"><select id="section" aria-label="Comparison section"><option>Train details</option><option>Route &amp; stops</option></select>
+<label><input type="checkbox" id="diffOnly">Differences only</label></div>
+</div>
+<div id="matrix" tabindex="0"></div>
+<div class="legend"><span>Different values</span><span>Missing data</span><span>✓ Selected source</span><span>— Unavailable</span></div>
+</div>
+</section>
+<div class="workspace" id="explorer">
+<div class="left">
+<form class="panel" id="form">
+<h2 data-icon="sliders">Request</h2>
+<div class="fields">
+<div id="picker">
+<label for="endpointSearch">Endpoint</label> <span id="endpointStatus" class="availability" role="status"></span>
+<div class="searchBox">
+<input type="text" id="endpointSearch" role="combobox" aria-expanded="false" aria-autocomplete="list"
+ aria-controls="endpointList" placeholder="Search endpoints…" autocomplete="off" spellcheck="false">
+<button type="button" id="toggleEndpoints" tabindex="-1" aria-label="Toggle endpoints">⌄</button>
+</div>
+<div id="endpointList" role="listbox" aria-label="Endpoints" hidden></div>
+<select id="endpoint" hidden>
+<optgroup label="Train information &amp; search">
+<option value="train-information" selected>Train information</option>
+<option value="train-by-number">Train by number</option>
+<option value="trains-by-name">Trains by name</option>
+<option value="train-autocomplete">Train autocomplete</option>
+<option value="train-schedule">Train schedule</option>
+<option value="train-history">Train history</option>
+<option value="average-train-delay">Average train delay</option>
+<option value="trains-between-stations">Trains between stations</option>
+<option value="trains-between-stations-via-station">Trains between stations via station</option>
+<option value="coach-layout">Coach layout</option>
+</optgroup>
+<optgroup label="Live tracking">
+<option value="live-train-status">Live train status</option>
+<option value="live-train-map">Live train map</option>
+<option value="live-station">Live station</option>
+</optgroup>
+<optgroup label="Booking &amp; fares">
+<option value="pnr-status">PNR status</option>
+<option value="seat-availability">Seat availability</option>
+<option value="train-fare">Train fare</option>
+</optgroup>
+<optgroup label="Stations">
+<option value="station-search">Station search</option>
+<option value="station-autocomplete">Station autocomplete</option>
+<option value="station-by-code">Station by code</option>
+<option value="stations-by-name">Stations by name</option>
+<option value="station-amenities">Station amenities</option>
+<option value="station-location-on-map">Station location on map</option>
+<option value="station-routes">Station routes</option>
+<option value="station-timetable">Station timetable</option>
+</optgroup>
+<optgroup label="Service updates">
+<option value="cancelled-trains">Cancelled trains</option>
+<option value="partially-cancelled-trains">Partially cancelled trains</option>
+<option value="diverted-trains">Diverted trains</option>
+<option value="rescheduled-trains">Rescheduled trains</option>
+<option value="fog-affected-trains">Fog affected trains</option>
+</optgroup>
+<optgroup label="Train categories">
+<option value="rajdhani-trains">Rajdhani trains</option>
+<option value="shatabdi-trains">Shatabdi trains</option>
+<option value="jan-shatabdi-trains">Jan Shatabdi trains</option>
+<option value="garib-rath-trains">Garib Rath trains</option>
+<option value="superfast-trains">Superfast trains</option>
+<option value="mail-express-trains">Mail express trains</option>
+<option value="special-trains">Special trains</option>
+<option value="heritage-trains">Heritage trains</option>
+<option value="premium-trains">Premium trains</option>
+</optgroup>
+</select></div>
+<fieldset id="endpointType"><legend>Endpoint type <span id="typeStatus" class="availability" role="status"></span></legend>
+<div class="choices">
+<label><input type="radio" name="mode" value="combined" checked><span data-icon="layers">Combined</span></label>
+<label><input type="radio" name="mode" value="request"><span data-icon="signal">Live provider</span></label>
+<label title="Cache is not available yet"><input type="radio" name="mode" value="database" disabled><span data-icon="storage">Cache</span></label>
+</div>
+<div id="combinedUsage" data-icon="layers" title="Combines stored data from up to five providers. No live requests.">5x API Usage</div>
+</fieldset>
+<fieldset id="provider" hidden><legend>Provider</legend>
+<div class="choices">
+<label><input type="radio" name="source" value="NTES" checked><span data-icon="train">NTES</span></label>
+<label><input type="radio" name="source" value="IndianRailways"><span data-icon="station">IndianRailways</span></label>
+<label><input type="radio" name="source" value="RailYatri"><span data-icon="pin">RailYatri</span></label>
+<label><input type="radio" name="source" value="ConfirmTKT"><span data-icon="ticket">ConfirmTKT</span></label>
+<label><input type="radio" name="source" value="eRail"><span data-icon="track">eRail</span></label>
+</div></fieldset>
+<label id="trainField">Train number<input id="number" value="12345" required pattern="[0-9]{5}" maxlength="5" inputmode="numeric" autocomplete="off" title="Enter a five-digit train number"></label>
+<div id="examples">Try <button type="button">12345</button><button type="button">12002</button><button type="button">22436</button></div>
+<div id="pathBar" class="url"><b>GET</b><code id="url"></code><button type="button" data-icon="copy" id="copyUrl" aria-label="Copy URL" title="Copy URL"></button></div>
+<small id="notice" hidden></small>
+<button id="run" class="primary" data-icon="play">Run request<kbd>Ctrl ↵</kbd></button>
+</div></form>
+<section class="panel"><h2 data-icon="code">Code snippet</h2>
+<div class="tools"><div id="languages"><button class="active">cURL</button><button>JavaScript</button><button>Python</button></div>
+<button id="copyCode" data-icon="copy" title="Copy code" aria-label="Copy code"></button></div>
+<pre id="snippet"></pre></section>
+</div>
+<section class="panel response">
+<h2 data-icon="braces">Response<span class="grow"></span><span id="metrics" role="status"></span></h2>
+<div class="tools"><div id="views"><button class="active">JSON</button><button>Preview</button></div>
+<div><button id="copy" data-icon="copy" title="Copy response" aria-label="Copy response"></button><button id="download" data-icon="download" title="Download JSON" aria-label="Download JSON"></button></div></div>
+<div id="output" tabindex="0"></div>
+</section></div></main>
+<dialog><div class="dialogTitle"><h2 id="title"></h2><button id="close" aria-label="Close">×</button></div><div id="content"></div></dialog>
+<div role="status" id="toast" hidden></div>
+</body></html>

@@ -1,0 +1,26 @@
+{
+  "name": "raildata",
+  "version": "1.0.0",
+  "description": "Indian Railways data APIs and frontend for train, station, fare and journey enquiries.",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "node --test \"tests/**/*.{js,cjs,mjs}\"",
+    "start": "node src/server.js"
+  },
+  "keywords": [
+    "indian-railways",
+    "railway-data",
+    "train-api"
+  ],
+  "author": "RailData contributors",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "type": "commonjs",
+  "dependencies": {
+    "cheerio": "^1.2.0"
+  }
+}
