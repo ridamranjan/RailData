@@ -77,7 +77,7 @@ test("docs link every catalog entry and distinguish implemented operations", asy
     for (const option of playground("#endpoint option").toArray()) {
         assert.ok(paths.includes("/api-docs/" + playground(option).val()));
     }
-    assert.equal(home("article tbody a").length,2);
+    assert.equal(home("article tbody a").length,1);
     for (const path of paths) {
         const res = await get(path);
         assert.equal(res.status,200,path);
@@ -93,13 +93,13 @@ test("docs link every catalog entry and distinguish implemented operations", asy
         if (badge === "GET") {
             const preset = new URL(action.attr("href"),"http://localhost");
             assert.equal(preset.pathname,"/playground");
-            const mode = path.endsWith("/request") ? "request" : "combined";
+            const mode = "combined";
             assert.equal(preset.searchParams.get("mode"),mode);
             assert.ok(available(preset.searchParams.get("endpoint"),mode));
             assert.ok($("#curl").text().includes("/" + preset.searchParams.get("provider") + "/12345"));
             assert.ok(body.data.trainInfo.train_no);
             assert.ok($("article table").text().includes("trainNo"));
-            assert.equal($("#curl").text().includes("NTES"), !path.endsWith("train-information"));
+            assert.deepEqual($("[data-provider]").toArray().map(b=>$(b).attr("data-provider")),["Consensus",...request.providers]);
         } else {
             assert.equal(body.error.code,"NOT_FOUND");
         }

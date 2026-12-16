@@ -32,3 +32,24 @@
 .reference article td:last-child{overflow-wrap:anywhere;min-width:145px}
 .reference article td,.reference article th{padding:9px 6px}
 }
+
+.providerPanel{border:1px solid #d5e2fa;background:linear-gradient(120deg,#f7faff,#edf3ff);border-radius:18px;padding:clamp(12px,2vw,22px);margin-top:22px}
+.providerHeading,.providerPills{display:flex;align-items:center;gap:8px}
+.providerHeading{justify-content:space-between;margin-bottom:14px}
+.providerHeading strong{font-size:16px;letter-spacing:-.2px}
+.providerHeading small{font-weight:600;color:#566890}
+.providerPills{flex-wrap:wrap}
+.providerPills button{border:1px solid #cbd9ef;border-radius:99px;background:white;font-size:13px;font-weight:600;padding:9px 13px;gap:7px;box-shadow:0 2px 3px #15254806}
+.providerPills button:before{content:"";width:7px;height:7px;background:#10ac7a;border-radius:50%;box-shadow:0 0 0 3px #10ac7a14}
+.providerPills button:hover{border-color:#648cf6}
+.providerPills button[aria-pressed=true],.reference #tryProvider{background:linear-gradient(115deg,#3468fa,#2042cb);color:white;border-color:#315cf6;box-shadow:0 4px 10px #2244be22}
+.providerPills button[aria-pressed=true]:before{background:none;border:solid white;border-width:0 2px 2px 0;width:4px;height:8px;border-radius:0;transform:rotate(45deg);box-shadow:none}
+.providerPanel .routeLine{background:#fff;border:1px solid #dae4f7;margin:18px 0 14px;font-size:13px}
+.reference #tryProvider{margin:0;font-weight:600}
+#tryProvider:after{content:" →";margin-left:6px}
+.reference #tryProvider:hover{filter:brightness(1.1)}
+@media(max-width:550px){
+.providerPills{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.providerPills button{justify-content:center;padding:9px 2px;font-size:12px}
+#tryProvider{width:100%;text-align:center}
+}

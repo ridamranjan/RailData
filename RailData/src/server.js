@@ -26,6 +26,9 @@ for (const slug of docs.pages.keys()) {
     for (const root of ["/docs", "/api-docs"]) {
         const path = slug ? root + "/" + slug : root;
         for (const url of [path, path + "/"]) assets.set(url, ["../docs/index.html", "text/html", slug]);
+        if (slug === "train-information") {
+            for (const suffix of ["/request", "/request/"]) assets.set(path + suffix, assets.get(path));
+        }
     }
 }
 

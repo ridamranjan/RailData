@@ -227,6 +227,7 @@ $("toggleEndpoints").onclick = ()=>{
     else { search.focus(); openPicker(); search.select(); }
 };
 const preset = new URLSearchParams(location.search);
+if (location.pathname === "/playground") $("showCode").href = "#code-examples";
 if (available(preset.get("endpoint"), preset.get("mode"))) {
     select.value = preset.get("endpoint");
     mode.value = preset.get("mode");
@@ -267,11 +268,7 @@ function refresh() {
         render();
         return;
     }
-    $("notice").hidden = false;
-    const combined = mode.value === "combined";
-    $("notice").textContent = (combined ? "Checks all five providers." : "Checks " + source.value + ".") +
-        " Schedules under 24 hours old are reused. Missing or expired schedules refresh automatically." +
-        (combined || source.value === "IndianRailways" ? " IndianRailways may require a manual CAPTCHA." : "");
+    $("notice").hidden = true;
     const path = endpoint();
     $("url").textContent = path;
     if (!controller && (!data || lastPath !== path)) {
@@ -419,7 +416,6 @@ function drawCode() {
     }[language];
     const invalid = number === "00000";
     const missing = example === "missing";
-    const live = path.includes("/request/");
     const actual = path === lastPath && data && !missing;
     let result = actual ? data : null;
     if (invalid || missing) result = {
@@ -430,13 +426,8 @@ function drawCode() {
     const info = {train_no:number};
     if (number === "12345") Object.assign(info,{train_name:"SARAIGHAT EXP",from_stn_code:"HWH",to_stn_code:"GHY"});
     const sample = {success:true,data:{trainInfo:info,route:[{stnCode:number==="12345"?"HWH":"EXAMPLE",arrival:"--"}]}};
-    $("expectedTitle").textContent = "Expected output · " + (result?.status ?? 200);
+    $("expectedTitle").textContent = (actual ? "Last response · " : "Expected output · ") + (result?.status ?? 200);
     $("expected").textContent = JSON.stringify(result ?? sample,null,2);
-    $("exampleNote").textContent = invalid ? "00000 is invalid and returns a validation error." :
-        missing ? "This response applies when 99999 has no unexpired local schedule." :
-        (path.includes("/request/Consensus/") ? "Checks five schedules locally and refreshes missing or expired ones. " : live ? "Reuses the schedule for 24 hours before refreshing it. " :
-            "Reads SQLite only. Missing schedules return 404. ") +
-        (actual ? "Showing the last response." : "Illustrative output with selected fields and one stop.");
 }
 function prepareCode() {
     const valid = canRun() && $("number").checkValidity();

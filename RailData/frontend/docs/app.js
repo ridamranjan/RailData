@@ -43,3 +43,19 @@ for (const button of document.querySelectorAll("[data-copy]")) {
         setTimeout(()=>button.textContent = "Copy",1500);
     };
 }
+
+const providerButtons = document.querySelectorAll("[data-provider]");
+for (const button of providerButtons) {
+    button.onclick = () => {
+        const provider = button.dataset.provider;
+        for (const choice of providerButtons) choice.setAttribute("aria-pressed",String(choice === button));
+        for (const block of document.querySelectorAll("#docRoute, [data-example]")) {
+            block.textContent = block.textContent.replace(/\/request\/[^/]+\//, "/request/" + provider + "/");
+        }
+        const action = document.getElementById("tryProvider");
+        const url = new URL(action.href);
+        url.searchParams.set("mode",provider === "Consensus" ? "combined" : "request");
+        url.searchParams.set("provider",provider);
+        action.href = url.href;
+    };
+}

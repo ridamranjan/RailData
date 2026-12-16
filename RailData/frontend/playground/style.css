@@ -225,7 +225,7 @@ header{background:#ffffffef}
 }
 #examplePath{display:block;margin-top:16px;color:var(--blue);overflow-wrap:anywhere}
 .codeBody{padding:18px 22px 22px}
-#exampleNote{font-size:13px;margin:10px 0 15px}
+#examplePath{margin-bottom:12px}
 #codeMenu .tools{padding:0;border:0}
 #expectedTitle{font-size:14px;letter-spacing:0}
 #codeMenu pre{background:#122041;color:#e3edff;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:10px;padding:16px;max-height:32vh;overflow:auto}

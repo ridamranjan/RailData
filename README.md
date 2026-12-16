@@ -1,6 +1,6 @@
 # RailData
 
-RailData checks Indian train schedules for one provider or all five in parallel. Consensus combines fresh results and saves each successful schedule in SQLite. The playground’s Comparison tab shows which sources supplied each field in the stored combination.
+RailData provides Indian train schedules from five providers. Consensus combines their results into one timetable. The playground’s Comparison tab shows which sources supplied each field in the stored combination.
 
 **Train information** is the first implemented endpoint in the [Node.js app](RailData/). The playground lists 37 other planned endpoints and marks them unavailable.
 
@@ -23,18 +23,18 @@ Running `npm start` again replaces the running server from this checkout. Active
 
 Open [the playground](http://127.0.0.1:3000/playground). Opening the page does not call providers. A fresh checkout has no saved trains.
 
-1. Select **Train information** and **Live provider**. Choose **NTES**, enter `12345`, and click **Run request**. This reuses a fresh schedule or contacts NTES and saves a successful response.
+1. Select **Train information** and **Live provider**. Choose **NTES**, enter `12345`, and click **Run request**.
 2. Repeat with another provider to compare results. Each request uses only the selected provider.
 3. Open **Comparison** to inspect train details and route stops. Green checks identify the selected source, amber highlights disagreements, and lavender marks missing values.
-4. Select **Combined** in the explorer to inspect the public response. Combined checks all five providers, refreshes missing or expired schedules concurrently and merges only fresh results. If all fail, it returns an error. Comparison stays local and excludes expired records.
+4. Select **Combined** in the explorer to inspect the public response. Combined merges the available results from five providers. If all fail, it returns an error. Comparison stays local and excludes expired records.
 
-The playground also shows HTTP status, response time, JSON, a timetable preview and code snippets. Local reuse is automatic.
+The playground also shows HTTP status, response time, JSON, a timetable preview and code snippets.
 
 ## Explore the API
 
-- [API docs](http://127.0.0.1:3000/api-docs) lists the available routes and planned endpoints. **Try in Playground** fills in the endpoint, mode, provider and train number. Click **Run request** to execute it.
+- In the [Train information docs](http://127.0.0.1:3000/api-docs/train-information), select **Consensus** or one of the five individual providers. The route and code examples update with your selection. **Try in Playground** carries it over to the explorer. Click **Run request** to execute it.
 - [Code examples](http://127.0.0.1:3000/playground#code-examples) shows cURL, JavaScript and Python requests alongside expected JSON.
-- [Logs](http://127.0.0.1:3000/logs) shows seven or fourteen days of activity in IST. Each Consensus request counts as five lookups, including local hits and failures. Expand its history row to see each provider’s status and duration. Stored lookups count once. RailData saves sanitized paths, timestamps, statuses and timings in `RailData/database/requests.sqlite`. Old rows are removed on the next logged request after 14 days.
+- [Logs](http://127.0.0.1:3000/logs) shows seven or fourteen days of activity in IST. Each Consensus request counts as five lookups, including failed lookups. Expand its history row to see each provider’s status and duration. Stored lookups count once. RailData saves sanitized paths, timestamps, statuses and timings in `RailData/database/requests.sqlite`. Old rows are removed on the next logged request after 14 days.
 - To use another port, run `npm start -- --port=3001` and adjust the links accordingly.
 
 ## Train information API
@@ -43,8 +43,7 @@ All routes use GET. The server listens on `127.0.0.1:3000`. Use five digits for 
 
 | Path | Behaviour |
 | --- | --- |
-| `/api/v1/train-information/request/Consensus/{trainNo}` | Check all five providers and combine fresh results. |
-| `/api/v1/train-information/request/{provider}/{trainNo}` | Reuse a fresh record or fetch and save a new schedule. |
+| `/api/v1/train-information/request/{provider}/{trainNo}` | Choose `Consensus` to combine all five sources or specify an individual provider. |
 | `/api/v1/train-information/database/{provider}/{trainNo}` | Read an unexpired response without refreshing it. Use Consensus to combine stored schedules locally. |
 | `/api/v1/train-information/{trainNo}` | Compatibility alias for Consensus. |
 
@@ -65,7 +64,7 @@ Live provider names are `NTES`, `IndianRailways`, `RailYatri`, `ConfirmTKT` and 
 
 The IndianRailways adapter may require a manual CAPTCHA. Its optional local Python helper is excluded from the repository. Without the helper, a challenge cannot be completed. The other adapters and offline tests work independently.
 
-The first successful save creates `RailData/database/train-information.sqlite`. RailData keeps the latest successful result per train and provider, the parsed provider schedule and comparison metadata. Failed requests leave previous records intact. Records expire 24 hours after the successful fetch. Reads never extend that window. Each provider is checked independently. Expired records remain on disk until replaced and are excluded from responses, including local-only lookups.
+The first successful save creates `RailData/database/train-information.sqlite`. RailData keeps the latest successful result per train and provider, the parsed provider schedule and comparison metadata. Failed requests leave previous records intact. Records expire 24 hours after the successful fetch. Reads never extend that window. Expired records remain on disk until replaced and are excluded from responses, including local-only lookups.
 
 The [combiner](RailData/src/api/v1/train-information/combine.js) selects the most common station sequence, then the most common distance within that group. Ties follow IndianRailways, NTES, RailYatri, ConfirmTKT and eRail in that order. Compatible schedules fill missing fields and contribute travel classes. Repeated visits to a station are matched by occurrence. A combined schedule can contain conflicting source observations and is not a guarantee of current service.
 
