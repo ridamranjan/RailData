@@ -102,3 +102,41 @@ test("HTTP selects exactly one provider, persists separate schedules and preserv
     assert.deepEqual(db.read("RailYatri", "01234", databaseFile), saved);
     await assert.rejects(request("01234", { provider: "unknown" }), { code: "BAD_REQUEST" });
 });
+
+test("both Consensus URLs refresh all five providers and exclude stale schedules", async t => {
+    const folder = mkdtempSync(join(tmpdir(), "raildata-consensus-"));
+    const databaseFile = join(folder, "test.sqlite");
+    const server = createServer({ databaseFile });
+    t.after(() => {
+        server.close();
+        rmSync(folder, { recursive: true, force: true });
+    });
+    await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+    const client = globalThis.fetch;
+    const lookup = path => client("http://127.0.0.1:" + server.address().port + "/api/v1/train-information/" + path);
+    const hosts = [];
+    let online = true;
+    t.mock.method(globalThis, "fetch", async url => {
+        const host = new URL(url).hostname;
+        hosts.push(host);
+        const source = {"www.railyatri.in":"RailYatri","erail.in":"eRail"}[host];
+        return online && source ? new Response(pages[source]) : new Response("", {status:503});
+    });
+    assert.equal((await lookup("request/Consensus/00000")).status,400);
+    assert.equal(hosts.length,0);
+    for (const path of ["request/consensus/01234","01234"]) {
+        const response = await lookup(path);
+        assert.equal(response.status,200);
+        const body = await response.json();
+        assert.equal(body.data.trainInfo.total_distance,50);
+        assert.deepEqual(Object.keys(body),["success","data"]);
+        assert.deepEqual(hosts.splice(0).sort(),["enquiry.indianrail.gov.in","erail.in","www.confirmtkt.com","www.indianrail.gov.in","www.railyatri.in"].sort());
+        const saved = db.read("eRail","01234",databaseFile).response;
+        saved.data.trainInfo.total_distance = 999;
+        db.save("NTES",saved,databaseFile);
+    }
+    online = false;
+    assert.equal((await lookup("request/Consensus/01234")).status,502);
+    assert.equal(hosts.length,5);
+    assert.equal(db.read("NTES","01234",databaseFile).response.data.trainInfo.total_distance,999);
+});

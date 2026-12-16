@@ -75,12 +75,11 @@ function createTrainServer({ databaseFile } = {}) {
             }
             const [, mode, provider, trainNumber] = match;
             let result;
-            if (mode === "request") {
-                result = await request(trainNumber, { provider, signal: controller.signal, databaseFile });
-            } else if (mode === "database") {
+            if (mode === "database") {
                 result = request.readStored(trainNumber, { provider, databaseFile });
             } else {
-                result = request.readCombined(trainNumber, { databaseFile });
+                res.setHeader("Cache-Control", "no-store");
+                result = await request(trainNumber, { provider: provider ?? "Consensus", signal: controller.signal, databaseFile });
             }
             res.end(JSON.stringify(result));
         } catch (error) {

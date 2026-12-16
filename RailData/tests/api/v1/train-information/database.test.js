@@ -25,7 +25,7 @@ async function setup(t) {
         databaseFile,
         compare: number => client(new URL("/playground/comparison/" + number, url)),
         lookup: (path, options) => client(url + "database/" + path, options),
-        combined: (number, options) => client(url + number, options)
+        combined: (number, options) => client(url + "database/Consensus/" + number, options)
     };
 }
 
@@ -109,9 +109,6 @@ test("combined lookup handles missing data, invalid requests and single-provider
     assert.equal((await combined("99999")).status, 404);
     const result = await (await combined("01234")).json();
     assert.deepEqual(result.data, record.data);
-    assert.deepEqual(await (await combined("request/Consensus/01234")).json(), result);
-    assert.equal((await combined("request/consensus/99999")).status, 404);
-    assert.equal((await combined("request/Consensus/00000")).status, 400);
     assert.equal(result.comparison, undefined);
 });
 

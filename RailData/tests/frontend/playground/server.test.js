@@ -59,10 +59,10 @@ test("playground serves local assets and exposes registered providers only", asy
         assert.equal((await get(path)).status, 404);
     }
     assert.equal($("nav .version").length,0);
-    await get("/api/v1/train-information/01234?unused=test");
+    await get("/api/v1/train-information/database/Consensus/01234?unused=test");
     const rows = await (await get("/logs/data")).json();
     assert.equal(rows.length,1);
-    assert.equal(rows[0].path,"/api/v1/train-information/01234");
+    assert.equal(rows[0].path,"/api/v1/train-information/database/Consensus/01234");
     assert.equal(rows[0].status,404);
 });
 

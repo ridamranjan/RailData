@@ -268,8 +268,8 @@ function refresh() {
         render();
         return;
     }
-    $("notice").hidden = !live;
-    $("notice").textContent = "Contacts " + source.value + " and updates the stored record on success." +
+    $("notice").hidden = mode.value === "stored";
+    $("notice").textContent = mode.value === "combined" ? "Contacts all five providers. IndianRailways may require a manual CAPTCHA. Only fresh results are combined." : "Contacts " + source.value + " and updates the stored record on success." +
         (source.value === "IndianRailways" ? " Complete the manual CAPTCHA on the server when prompted." : "");
     const path = endpoint();
     $("url").textContent = path;
@@ -406,7 +406,7 @@ document.addEventListener("keydown",event=>{
 function drawCode() {
     const example = $("scenario").value;
     const path = example === "current" ? endpoint() : "/api/v1/train-information/" +
-        ({combined:"request/Consensus/12345", live:"request/NTES/12345", invalid:"request/Consensus/00000", missing:"request/Consensus/99999"})[example];
+        ({combined:"request/Consensus/12345", live:"request/NTES/12345", invalid:"request/Consensus/00000", missing:"database/Consensus/99999"})[example];
     const url = location.origin + path;
     const number = path.split("/").at(-1);
     $("examplePath").textContent = "GET " + path;
@@ -418,7 +418,7 @@ function drawCode() {
     }[language];
     const invalid = number === "00000";
     const missing = example === "missing";
-    const live = path.includes("/request/") && !path.includes("/request/Consensus/");
+    const live = path.includes("/request/");
     const actual = path === lastPath && data && !missing;
     let result = actual ? data : null;
     if (invalid || missing) result = {
@@ -433,7 +433,7 @@ function drawCode() {
     $("expected").textContent = JSON.stringify(result ?? sample,null,2);
     $("exampleNote").textContent = invalid ? "00000 is invalid and returns a validation error." :
         missing ? "This response applies when 99999 has no stored schedule." :
-        (live ? "Running this code contacts the provider and saves successful results. " :
+        (path.includes("/request/Consensus/") ? "Running this code contacts all five providers and saves successful results. " : live ? "Running this code contacts the provider and saves successful results. " :
             "Reads SQLite only. Missing schedules return 404. ") +
         (actual ? "Showing the last response." : "Illustrative output with selected fields and one stop.");
 }
@@ -570,5 +570,5 @@ document.querySelector('.navActions a[href="/playground"]').onclick = event=>{
 window.addEventListener("hashchange",showMode);
 refresh();
 showMode();
-if (!$("explorer").hidden && !preset.has("endpoint") && mode.value === "combined") run();
+render();
 }

@@ -10,9 +10,9 @@ const { providers } = require("./api/v1/train-information/request");
 const base = "/api/v1/train-information";
 const routes = [
     ["train-information", "Train information", "/request/Consensus/:trainNo",
-        "Consensus is the combined provider. It selects the most common stored route and distance, then fills missing fields from compatible schedules. No external requests are made. The original /api/v1/train-information/:trainNo route remains available."],
+        "Consensus is the combined provider. It requests all five providers in parallel and saves each successful schedule. Only fresh results contribute to the most common route and distance. Compatible schedules fill gaps. IndianRailways may require a manual CAPTCHA. If every lookup fails, the API returns an error. The original /api/v1/train-information/:trainNo route remains available."],
     ["train-information/database", "Stored provider", "/database/:provider/:trainNo",
-        "Read the latest saved schedule for one provider without contacting it. Records have no automatic expiry. A missing record returns 404."],
+        "Read one saved schedule without contacting providers. Use Consensus here for a local merge of saved schedules. Records have no automatic expiry. A missing record returns 404."],
     ["train-information/request", "Live provider", "/request/:provider/:trainNo",
         "Contact one provider and save its schedule on success. Failed requests preserve the previous record. IndianRailways may require a manual CAPTCHA through a local helper."]
 ];
@@ -34,8 +34,8 @@ add("installation","Installation","Getting started",`
 npm start</pre><p>Open the <a href="/playground">playground</a> and follow the <a href="/api-docs/quick-start">quick start</a>.</p>`);
 add("quick-start","Quick start","Getting started",`
 <h2>1. Save a schedule</h2><p>In the <a href="/playground">playground</a>, select Live provider, choose NTES and run a request for 12345. This contacts NTES and saves a successful response locally.</p>
-<h2>2. Read it locally</h2><p>Switch to Combined or run this command. An empty database returns 404.</p>
-<pre data-example>curl "http://127.0.0.1:3000${base}/request/Consensus/12345"</pre>
+<h2>2. Read it locally</h2><p>Select Stored provider and NTES or run this command. An empty database returns 404.</p>
+<pre data-example>curl "http://127.0.0.1:3000${base}/database/NTES/12345"</pre>
 <h2>3. Compare sources</h2><p>Repeat the live lookup with another provider. Open <a href="/playground#comparison">Comparison</a> to see which provider supplied each field.</p>`);
 
 const sample = {
@@ -82,7 +82,7 @@ for (const [slug,title,suffix,description] of routes) {
     <a class="docAction" href="/playground?endpoint=train-information&amp;mode=${mode}&amp;provider=${provider}&amp;trainNo=12345">Try in Playground</a>
     <h2>Path parameters</h2>
     <table><thead><tr><th>Name</th><th>Type</th><th>Required</th><th>Accepted values</th></tr></thead><tbody>
-    ${suffix.includes(":provider") ? `<tr><td>provider</td><td>string</td><td>Yes</td><td>${providers.join(", ")} (case insensitive)</td></tr>` : ""}
+    ${suffix.includes(":provider") ? `<tr><td>provider</td><td>string</td><td>Yes</td><td>${providers.join(", ")}${mode === "stored" ? ", Consensus" : ""} (case insensitive)</td></tr>` : ""}
     <tr><td>trainNo</td><td>string</td><td>Yes</td><td>Five digits except 00000. Keep leading zeros.</td></tr>
     </tbody></table>${examples(path,true)}`, "GET");
 }

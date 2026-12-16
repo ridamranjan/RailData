@@ -1,6 +1,6 @@
 # RailData
 
-RailData lets you fetch an Indian train schedule from one provider, save it in SQLite, and compare it with schedules from four other providers. The browser playground shows which source supplied each field in the combined result.
+RailData fetches Indian train schedules from one provider or all five in parallel. Consensus combines fresh results and saves each successful schedule in SQLite. The playground’s Comparison tab shows which sources supplied each field in the stored combination.
 
 **Train information** is the first implemented endpoint in the [Node.js app](RailData/). The playground lists 37 other planned endpoints and marks them unavailable.
 
@@ -21,12 +21,12 @@ The first directory is the checkout. The second contains [package.json](RailData
 
 Running `npm start` again replaces the running server from this checkout. Active requests have up to two seconds to finish. If another application owns port 3000, RailData leaves it running and reports the conflict.
 
-Open [the playground](http://127.0.0.1:3000/playground). It starts with a local lookup for train `12345`. **A fresh checkout has no saved trains**, so a 404 is expected until you save a record.
+Open [the playground](http://127.0.0.1:3000/playground). Opening the page does not call providers. A fresh checkout has no saved trains.
 
 1. Select **Train information** and **Live provider**. Choose **NTES**, enter `12345`, and click **Run request**. This contacts NTES and saves a successful response.
 2. Repeat with another provider to compare results. Each request uses only the selected provider.
 3. Open **Comparison** to inspect train details and route stops. Green checks identify the selected source, amber highlights disagreements, and lavender marks missing values.
-4. Select **Combined** in the explorer to inspect the public response. Both Combined and Comparison use local data only.
+4. Select **Combined** in the explorer to inspect the public response. Combined contacts all five providers concurrently, saves each success and merges only fresh schedules. If all fail, it returns an error. Comparison stays local and can include older records.
 
 The playground also shows HTTP status, response time, JSON, a timetable preview and code snippets. The Cache control is reserved for future use. Choose **Stored provider** to read one saved record.
 
@@ -43,16 +43,16 @@ All routes use GET. The server listens on `127.0.0.1:3000`. Use five digits for 
 
 | Path | Behaviour |
 | --- | --- |
-| `/api/v1/train-information/request/Consensus/{trainNo}` | Combine saved schedules locally using the Consensus provider. |
+| `/api/v1/train-information/request/Consensus/{trainNo}` | Fetch all five providers and combine successful results. |
 | `/api/v1/train-information/request/{provider}/{trainNo}` | Fetch one live schedule and update that provider’s record on success. |
-| `/api/v1/train-information/database/{provider}/{trainNo}` | Read one saved provider response without refreshing it. |
+| `/api/v1/train-information/database/{provider}/{trainNo}` | Read a saved provider response. Use Consensus to combine stored schedules locally. |
 | `/api/v1/train-information/{trainNo}` | Compatibility alias for Consensus. |
 
-For example, after saving an NTES response, compare the stored and combined results with
+For example, after saving an NTES response, compare the stored and combined results locally with
 
 ```sh
 curl http://127.0.0.1:3000/api/v1/train-information/database/NTES/12345
-curl http://127.0.0.1:3000/api/v1/train-information/request/Consensus/12345
+curl http://127.0.0.1:3000/api/v1/train-information/database/Consensus/12345
 ```
 
 Success responses contain `success`, `data.trainInfo` and `data.route`. The [public field list](RailData/src/api/v1/train-information/public.js) defines the exact shape. Missing scalar values can be null. The first arrival and last departure use `--`. Running days use seven bits starting on Monday.

@@ -39,6 +39,7 @@ function readCombined(trainNumber, options) {
 }
 
 function readStored(trainNumber, { provider, databaseFile }) {
+    if (String(provider).toLowerCase() === "consensus") return readCombined(trainNumber, { databaseFile });
     const key = validateLookup(trainNumber, provider);
     const stored = database.read(key, trainNumber, databaseFile);
     if (!stored) throw new ApiError("TRAIN_NOT_FOUND");
@@ -46,7 +47,22 @@ function readStored(trainNumber, { provider, databaseFile }) {
 }
 
 async function request(trainNumber, { provider = "NTES", signal, timeoutMs, databaseFile } = {}) {
-    if (String(provider).toLowerCase() === "consensus") return readCombined(trainNumber, { databaseFile });
+    if (String(provider).toLowerCase() === "consensus") {
+        validateTrainNumber(trainNumber);
+        signal?.throwIfAborted();
+        // Preserve provider priority regardless of completion order. Never mix in stale records.
+        const attempts = await Promise.allSettled([...providers.keys()].map(async name => {
+            const { data } = await request(trainNumber, { provider: name, signal, timeoutMs, databaseFile });
+            return { provider: name, data };
+        }));
+        signal?.throwIfAborted();
+        const rows = attempts.filter(result => result.status === "fulfilled").map(result => result.value);
+        if (!rows.length) {
+            const failure = attempts.find(result => result.reason?.code !== "TRAIN_NOT_FOUND");
+            throw (failure ?? attempts[0]).reason;
+        }
+        return publicResponse(combine(rows));
+    }
     const key = validateLookup(trainNumber, provider);
     const schedule = await providers.get(key)(trainNumber, { signal, timeoutMs });
     const result = normalize(schedule, trainNumber);
