@@ -1,6 +1,6 @@
 "use strict";
 
-const { ApiError } = require("../../../common/error");
+const { ApiError, HttpError, formatError } = require("../../../common/error");
 const database = require("./database");
 const normalize = require("./normalize");
 const combine = require("./combine");
@@ -46,14 +46,24 @@ function readStored(trainNumber, { provider, databaseFile }) {
     return publicResponse(stored.response);
 }
 
-async function request(trainNumber, { provider = "NTES", signal, timeoutMs, databaseFile } = {}) {
+async function request(trainNumber, { provider = "NTES", signal, timeoutMs, databaseFile, providerLog } = {}) {
     if (String(provider).toLowerCase() === "consensus") {
         validateTrainNumber(trainNumber);
         signal?.throwIfAborted();
         // Preserve provider priority regardless of completion order. Never mix in stale records.
         const attempts = await Promise.allSettled([...providers.keys()].map(async name => {
-            const { data } = await request(trainNumber, { provider: name, signal, timeoutMs, databaseFile });
-            return { provider: name, data };
+            const entry = { provider: name, status: 200, source: "live" };
+            providerLog?.push(entry);
+            const start = performance.now();
+            try {
+                const { data } = await lookup(trainNumber, name, { signal, timeoutMs, databaseFile }, entry);
+                return { provider: name, data };
+            } catch (error) {
+                entry.status = error instanceof HttpError ? error.status : formatError(error).status;
+                throw error;
+            } finally {
+                entry.duration = performance.now() - start;
+            }
         }));
         signal?.throwIfAborted();
         const rows = attempts.filter(result => result.status === "fulfilled").map(result => result.value);
@@ -64,6 +74,16 @@ async function request(trainNumber, { provider = "NTES", signal, timeoutMs, data
         return publicResponse(combine(rows));
     }
     const key = validateLookup(trainNumber, provider);
+    return lookup(trainNumber, key, { signal, timeoutMs, databaseFile });
+}
+
+async function lookup(trainNumber, key, { signal, timeoutMs, databaseFile }, entry) {
+    signal?.throwIfAborted();
+    const stored = database.read(key, trainNumber, databaseFile);
+    if (stored) {
+        if (entry) entry.source = "local";
+        return publicResponse(stored.response);
+    }
     const schedule = await providers.get(key)(trainNumber, { signal, timeoutMs });
     const result = normalize(schedule, trainNumber);
     signal?.throwIfAborted();

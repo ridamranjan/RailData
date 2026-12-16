@@ -7,6 +7,23 @@ const combine = require("./combine");
 const providerOrder = ["IndianRailways", "NTES", "RailYatri", "ConfirmTKT", "eRail"];
 
 const defaultFile = path.resolve(__dirname, "../../../../database/train-information.sqlite");
+const maxAgeMs = 24 * 60 * 60 * 1000;
+
+// Existing databases already record UTC fetch times. Reads never extend the lifetime.
+function freshPayload(row, trainNumber, now) {
+    if (!row) return null;
+    const fetched = Date.parse(row.fetched_at);
+    if (!Number.isFinite(fetched) || fetched > now || now - fetched >= maxAgeMs ||
+        new Date(fetched).toISOString() !== row.fetched_at) return null;
+    let payload;
+    try { payload = JSON.parse(row.payload); } catch { return null; }
+    const data = payload?.data;
+    if (payload?.success !== true || data?.trainInfo?.train_no !== trainNumber ||
+        (data.trainInfo.classes != null && !Array.isArray(data.trainInfo.classes)) ||
+        !Array.isArray(data.route) || !data.route.length ||
+        !data.route.every(stop => typeof stop?.stnCode === "string" && stop.stnCode)) return null;
+    return payload;
+}
 
 function open(file = defaultFile) {
     mkdirSync(path.dirname(file), { recursive: true });
@@ -42,10 +59,12 @@ function open(file = defaultFile) {
 function rowsFor(db, trainNumber) {
     const rows = db.prepare(`SELECT provider, fetched_at, payload FROM train_information
         WHERE train_no = ?`).all(trainNumber);
-    return providerOrder.map(key => rows.find(row => row.provider === key)).filter(Boolean)
-        .map(row => ({
-            provider: row.provider, fetchedAt: row.fetched_at, data: JSON.parse(row.payload).data
-        }));
+    const now = Date.now();
+    return providerOrder.flatMap(provider => {
+        const row = rows.find(item => item.provider === provider);
+        const payload = freshPayload(row, trainNumber, now);
+        return payload ? [{ provider, fetchedAt: row.fetched_at, data: payload.data }] : [];
+    });
 }
 
 function saveComparison(db, trainNumber) {
@@ -98,7 +117,8 @@ function read(provider, trainNumber, file = defaultFile) {
         db.exec("PRAGMA busy_timeout = 3000");
         const row = db.prepare(`SELECT fetched_at, payload FROM train_information
             WHERE provider = ? AND train_no = ?`).get(provider, trainNumber);
-        return row ? { fetchedAt: row.fetched_at, response: JSON.parse(row.payload) } : null;
+        const response = freshPayload(row, trainNumber, Date.now());
+        return response ? { fetchedAt: row.fetched_at, response } : null;
     } finally {
         db.close();
     }

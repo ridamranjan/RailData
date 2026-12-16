@@ -5,15 +5,47 @@ const istDay = time => Math.floor((time + 19800000) / day);
 const date = new Intl.DateTimeFormat("en-GB",{day:"2-digit",month:"short",timeZone:"Asia/Kolkata"});
 const stamp = new Intl.DateTimeFormat("en-GB",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone:"Asia/Kolkata"});
 let logs = [], limit = 50;
+const requestCount = row => row.requestCount ?? (row.providers?.length || 1);
+const totalRequests = rows => rows.reduce((sum,row) => sum + requestCount(row), 0);
+function addRow(time, name, result) {
+    const row = $("entries").insertRow();
+    for (const value of [time,name,result.status,result.duration.toFixed(2)+" ms"]) {
+        row.insertCell().textContent = value;
+    }
+    row.cells[2].className = result.status < 400 ? "ok" : "bad";
+    return row;
+}
+
+function addBreakdown(parent, providers) {
+    const toggle = document.createElement("button");
+    const successes = providers.filter(p => p.status < 400).length;
+    toggle.className = "providerToggle";
+    toggle.textContent = `Consensus · ${successes}/${providers.length} succeeded`;
+    toggle.setAttribute("aria-expanded","false");
+    parent.cells[1].append(toggle);
+    const children = providers.map(item => {
+        const row = addRow(item.source === "local" ? "Local" : item.source === "live" ? "Live" : "",item.provider,item);
+        row.id = "provider-result-" + row.rowIndex;
+        row.className = "providerResult";
+        row.hidden = true;
+        return row;
+    });
+    toggle.setAttribute("aria-controls",children.map(row => row.id).join(" "));
+    toggle.onclick = () => {
+        const expand = toggle.getAttribute("aria-expanded") !== "true";
+        toggle.setAttribute("aria-expanded",String(expand));
+        for (const row of children) row.hidden = !expand;
+    };
+}
 function draw() {
     const days = Number($("range").value);
     const first = istDay(Date.now()) - days + 1;
     const counts = Array(days).fill(0);
     const recent = logs.filter(r=>istDay(r.time)>=first && istDay(r.time)<first+days);
-    for(const r of recent) counts[istDay(r.time)-first]++;
+    for(const r of recent) counts[istDay(r.time)-first] += requestCount(r);
     const max = Math.max(...counts);
     $("period").textContent = "Last "+days+" days · IST";
-    $("total").textContent = recent.length.toLocaleString();
+    $("total").textContent = totalRequests(recent).toLocaleString();
     $("peak").textContent = "Peak day · "+max;
     $("today").textContent = "Today · "+counts.at(-1);
     $("chart").replaceChildren();
@@ -42,12 +74,11 @@ function draw() {
     $("chart").scrollLeft = $("chart").scrollWidth;
     for(const b of $("ranges").children) b.setAttribute("aria-pressed",parseInt(b.textContent)===days);
     const rows=recent.filter(r=>!$("status").value || String(r.status)===$("status").value);
-    $("count").textContent=rows.length;
+    $("count").textContent=totalRequests(rows).toLocaleString();
     $("entries").replaceChildren();
     for(const r of rows.slice(0,limit)){
-        const tr=$("entries").insertRow();
-        for(const v of [stamp.format(r.time),r.path,r.status,r.duration.toFixed(2)+" ms"]) tr.insertCell().textContent=v;
-        tr.cells[2].className=r.status<400?"ok":"bad";
+        const tr = addRow(stamp.format(r.time),r.path,r);
+        if (r.providers?.length) addBreakdown(tr,r.providers);
     }
     $("more").hidden=rows.length<=limit;
     $("message").textContent=rows.length?"":"No requests match this period and status.";

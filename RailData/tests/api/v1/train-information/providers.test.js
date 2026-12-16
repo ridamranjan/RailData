@@ -9,6 +9,15 @@ const request = require("../../../../src/api/v1/train-information/request");
 const db = require("../../../../src/api/v1/train-information/database");
 const normalize = require("../../../../src/api/v1/train-information/normalize");
 const createServer = require("../../../../src/server");
+const { DatabaseSync } = require("node:sqlite");
+
+function expire(file, provider) {
+    const sql = new DatabaseSync(file);
+    try {
+        sql.prepare("UPDATE train_information SET fetched_at = ? WHERE provider = ?")
+            .run("2000-01-01T00:00:00.000Z", provider);
+    } finally { sql.close(); }
+}
 
 const table = {
     source_station_code: "AAA", destination_station_code: "BBB",
@@ -97,13 +106,26 @@ test("HTTP selects exactly one provider, persists separate schedules and preserv
     assert.equal(db.read("eRail", "01234", databaseFile).response.data.trainInfo.total_distance, 52);
     assert.equal(db.read("NTES", "01234", databaseFile), null);
     mock.mock.mockImplementation(async () => new Response("unavailable", { status: 503 }));
+    assert.equal((await lookup("RailYatri")).status, 200);
+    assert.equal(mock.mock.callCount(), 3);
+    assert.deepEqual(db.read("RailYatri", "01234", databaseFile), saved);
+    expire(databaseFile,"RailYatri");
     assert.equal((await lookup("RailYatri")).status, 502);
     assert.equal(mock.mock.callCount(), 4);
-    assert.deepEqual(db.read("RailYatri", "01234", databaseFile), saved);
+    assert.equal(db.read("RailYatri", "01234", databaseFile), null);
+    const sql = new DatabaseSync(databaseFile,{readOnly:true});
+    try {
+        const old = sql.prepare("SELECT payload FROM train_information WHERE provider='RailYatri'").get();
+        assert.deepEqual(JSON.parse(old.payload),saved.response);
+    } finally { sql.close(); }
+    mock.mock.mockImplementation(async () => new Response(pages.RailYatri));
+    assert.equal((await lookup("RailYatri")).status,200);
+    assert.equal(mock.mock.callCount(),5);
+    assert.ok(db.read("RailYatri","01234",databaseFile));
     await assert.rejects(request("01234", { provider: "unknown" }), { code: "BAD_REQUEST" });
 });
 
-test("both Consensus URLs refresh all five providers and exclude stale schedules", async t => {
+test("Consensus checks all five providers and only fetches missing or expired schedules", async t => {
     const folder = mkdtempSync(join(tmpdir(), "raildata-consensus-"));
     const databaseFile = join(folder, "test.sqlite");
     const server = createServer({ databaseFile });
@@ -130,13 +152,28 @@ test("both Consensus URLs refresh all five providers and exclude stale schedules
         const body = await response.json();
         assert.equal(body.data.trainInfo.total_distance,50);
         assert.deepEqual(Object.keys(body),["success","data"]);
-        assert.deepEqual(hosts.splice(0).sort(),["enquiry.indianrail.gov.in","erail.in","www.confirmtkt.com","www.indianrail.gov.in","www.railyatri.in"].sort());
+        const expected = ["enquiry.indianrail.gov.in","www.confirmtkt.com","www.indianrail.gov.in"];
+        if (path.startsWith("request")) expected.push("erail.in","www.railyatri.in");
+        assert.deepEqual(hosts.splice(0).sort(),expected.sort());
         const saved = db.read("eRail","01234",databaseFile).response;
         saved.data.trainInfo.total_distance = 999;
         db.save("NTES",saved,databaseFile);
+        expire(databaseFile,"NTES");
     }
+    expire(databaseFile,"RailYatri");
+    expire(databaseFile,"eRail");
     online = false;
     assert.equal((await lookup("request/Consensus/01234")).status,502);
     assert.equal(hosts.length,5);
-    assert.equal(db.read("NTES","01234",databaseFile).response.data.trainInfo.total_distance,999);
+    const logs = await (await client("http://127.0.0.1:" + server.address().port + "/logs/data")).json();
+    assert.equal(logs.length,4);
+    assert.deepEqual(logs.map(row=>row.requestCount),[5,5,5,1]);
+    assert.equal(logs[3].providers,undefined);
+    assert.deepEqual(logs[1].providers.filter(p=>p.source==="local").map(p=>p.provider),["RailYatri","eRail"]);
+    for (const row of logs.slice(0,3)) {
+        assert.deepEqual(row.providers.map(p=>p.provider),request.providers);
+        assert.deepEqual(row.providers.map(p=>p.status),row.status === 502 ? [503,503,503,503,503] : [503,503,200,503,200]);
+        assert.ok(row.providers.every(p=>p.duration >= 0 && p.duration <= row.duration));
+    }
+    assert.deepEqual(db.readAll("01234",databaseFile),[]);
 });

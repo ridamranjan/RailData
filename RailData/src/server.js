@@ -39,12 +39,13 @@ function createTrainServer({ databaseFile } = {}) {
             const path = req.url.split("?")[0];
             const match = path.match(/^\/api\/v1\/train-information\/(?:(request|database)\/([^/]+)\/)?([^/]+)\/?$/);
             const comparison = path.match(/^\/playground\/comparison\/(\d{5})$/);
+            const providerLog = [];
             if (match) {
                 const start = performance.now();
                 const safePath = "/api/v1/train-information/" + (match[1] ? match[1] + "/" +
                     ([...request.providers,"Consensus"].find(p=>p.toLowerCase()===match[2].toLowerCase()) ?? "unknown") + "/" : "") +
                     (/^\d{5}$/.test(match[3]) ? match[3] : "invalid");
-                res.once("finish", () => logs.record(safePath, res.statusCode, performance.now()-start));
+                res.once("finish", () => logs.record(safePath, res.statusCode, performance.now()-start, providerLog));
             }
             if (!match && !comparison && !assets.has(path) && path !== "/logs/data") throw new ApiError("NOT_FOUND");
             if (req.method !== "GET") {
@@ -79,7 +80,7 @@ function createTrainServer({ databaseFile } = {}) {
                 result = request.readStored(trainNumber, { provider, databaseFile });
             } else {
                 res.setHeader("Cache-Control", "no-store");
-                result = await request(trainNumber, { provider: provider ?? "Consensus", signal: controller.signal, databaseFile });
+                result = await request(trainNumber, { provider: provider ?? "Consensus", signal: controller.signal, databaseFile, providerLog });
             }
             res.end(JSON.stringify(result));
         } catch (error) {

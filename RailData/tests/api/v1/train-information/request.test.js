@@ -60,6 +60,6 @@ test("rejects mismatched, missing and truncated schedules", () => {
 
 test("stops before submitting an invalid form session", async t => {
     const mock = t.mock.method(globalThis, "fetch", async () => new Response("<html></html>"));
-    await assert.rejects(request("01234"), { code: "SERVICE_UNAVAILABLE" });
+    await assert.rejects(request("01234", { databaseFile: ":memory:" }), { code: "SERVICE_UNAVAILABLE" });
     assert.equal(mock.mock.callCount(), 2);
 });

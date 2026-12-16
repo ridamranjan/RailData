@@ -101,10 +101,8 @@
 <div class="choices">
 <label><input type="radio" name="mode" value="combined" checked><span data-icon="layers">Combined</span></label>
 <label><input type="radio" name="mode" value="request"><span data-icon="signal">Live provider</span></label>
-<label><input type="radio" name="mode" value="stored"><span data-icon="storage">Stored provider</span></label>
-<label title="Cache is not available yet"><input type="radio" name="mode" value="database" disabled><span data-icon="storage">Cache</span></label>
 </div>
-<div id="combinedUsage" data-icon="layers" title="Fetches all five providers and combines fresh results.">Consensus · 5x API Usage</div>
+<div id="combinedUsage" data-icon="layers" title="Checks all five providers and refreshes only missing or expired schedules.">Consensus · 5x API Usage</div>
 </fieldset>
 <fieldset id="provider" hidden><legend>Provider</legend>
 <div class="choices">
@@ -136,7 +134,7 @@
 <option value="combined">Combined · Train 12345</option>
 <option value="live">Live provider · NTES</option>
 <option value="invalid">Invalid train number · 400</option>
-<option value="missing">Missing stored train · 404</option>
+<option value="missing">Missing train · 404</option>
 </select></label>
 <code id="examplePath"></code><p id="exampleNote"></p>
 <div class="tools"><div id="languages"><button class="active">cURL</button><button>JavaScript</button><button>Python</button></div>

@@ -36,6 +36,25 @@ function schedule(info, route) {
     } };
 }
 
+test("local reads exclude expired, invalid and future timestamps without refreshing", async t => {
+    const { databaseFile, lookup, compare } = await setup(t);
+    db.save("NTES", schedule({}), databaseFile);
+    const sql = new (require("node:sqlite").DatabaseSync)(databaseFile);
+    const now = Date.now();
+    t.mock.method(Date, "now", () => now);
+    const cutoff = now - 24 * 60 * 60 * 1000;
+    try {
+        const update = sql.prepare("UPDATE train_information SET fetched_at = ?");
+        update.run(new Date(cutoff + 1).toISOString());
+        assert.equal((await lookup("NTES/01234")).status,200);
+        for (const time of [new Date(cutoff).toISOString(), "invalid", new Date(now + 1).toISOString()]) {
+            update.run(time);
+            assert.equal((await lookup("NTES/01234")).status,404);
+            assert.equal((await compare("01234")).status,404);
+        }
+    } finally { sql.close(); }
+});
+
 test("combined lookup merges five stored sources, reports conflicts and leaves records intact", async t => {
     const { databaseFile, combined, compare } = await setup(t);
     const records = {

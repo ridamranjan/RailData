@@ -262,6 +262,13 @@ nav .brand{display:flex;align-items:center;gap:9px;font-size:22px;font-weight:70
 .logPanel select{display:block;margin-top:6px;min-width:155px}
 .logPanel small,#reload{background:#eef3fc;padding:5px 10px;border-radius:8px}
 .logTable{overflow:auto}
+.logTable .providerToggle{background:#edf3ff;color:#204acf;font:600 12px "Segoe UI",sans-serif;margin-top:6px;text-align:left}
+.providerToggle::before{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);margin:0 3px}
+.providerToggle[aria-expanded=true]::before{transform:rotate(45deg)}
+.providerToggle:hover{background:#dbe7ff}
+.providerResult{background:#f6f9ff;font-variant-numeric:tabular-nums}
+.logTable .providerResult td:nth-child(2){font-family:inherit;font-weight:600}
+.providerResult td:nth-child(2)::before{content:"↳";color:#6382d1;margin-right:10px}
 .logTable th,.reference th{background:#f5f7fc}
 .pages th,.pages td{padding:13px 10px}
 .logTable td:nth-child(2),.reference td:last-child{font-family:var(--mono);overflow-wrap:anywhere}

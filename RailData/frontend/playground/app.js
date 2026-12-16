@@ -79,7 +79,7 @@ function compareRows(records, route) {
 }
 
 function available(endpoint, mode, version = "v1") {
-    return version === "v1" && endpoint === "train-information" && ["combined","request","stored"].includes(mode);
+    return version === "v1" && endpoint === "train-information" && ["combined","request"].includes(mode);
 }
 
 function matchesEndpoint(id, query) {
@@ -235,9 +235,8 @@ if (available(preset.get("endpoint"), preset.get("mode"))) {
 }
 closePicker();
 function endpoint() {
-    const operation = mode.value === "stored" ? "database" : "request";
     const provider = mode.value === "combined" ? "Consensus" : source.value;
-    return "/api/" + version() + "/" + select.value + "/" + operation + "/" + provider + "/" + $("number").value;
+    return "/api/" + version() + "/" + select.value + "/request/" + provider + "/" + $("number").value;
 }
 function status(id, enabled) {
     $(id).textContent = enabled ? "Available" : "Not available";
@@ -268,9 +267,11 @@ function refresh() {
         render();
         return;
     }
-    $("notice").hidden = mode.value === "stored";
-    $("notice").textContent = mode.value === "combined" ? "Contacts all five providers. IndianRailways may require a manual CAPTCHA. Only fresh results are combined." : "Contacts " + source.value + " and updates the stored record on success." +
-        (source.value === "IndianRailways" ? " Complete the manual CAPTCHA on the server when prompted." : "");
+    $("notice").hidden = false;
+    const combined = mode.value === "combined";
+    $("notice").textContent = (combined ? "Checks all five providers." : "Checks " + source.value + ".") +
+        " Schedules under 24 hours old are reused. Missing or expired schedules refresh automatically." +
+        (combined || source.value === "IndianRailways" ? " IndianRailways may require a manual CAPTCHA." : "");
     const path = endpoint();
     $("url").textContent = path;
     if (!controller && (!data || lastPath !== path)) {
@@ -432,8 +433,8 @@ function drawCode() {
     $("expectedTitle").textContent = "Expected output · " + (result?.status ?? 200);
     $("expected").textContent = JSON.stringify(result ?? sample,null,2);
     $("exampleNote").textContent = invalid ? "00000 is invalid and returns a validation error." :
-        missing ? "This response applies when 99999 has no stored schedule." :
-        (path.includes("/request/Consensus/") ? "Running this code contacts all five providers and saves successful results. " : live ? "Running this code contacts the provider and saves successful results. " :
+        missing ? "This response applies when 99999 has no unexpired local schedule." :
+        (path.includes("/request/Consensus/") ? "Checks five schedules locally and refreshes missing or expired ones. " : live ? "Reuses the schedule for 24 hours before refreshing it. " :
             "Reads SQLite only. Missing schedules return 404. ") +
         (actual ? "Showing the last response." : "Illustrative output with selected fields and one stop.");
 }

@@ -39,7 +39,7 @@ test("playground serves local assets and exposes registered providers only", asy
     assert.equal($("#endpointVersion input:checked").val(),"v1");
     assert.equal(available("train-information","combined","v2"),false);
     assert.equal($("#endpointType input[type=radio]:checked").val(), "combined");
-    assert.equal($("#endpointType input[value=database]").is(":disabled"), true);
+    assert.deepEqual($("#endpointType input").toArray().map(input=>$(input).val()), ["combined","request"]);
     assert.equal($("#compareTab").text(), "Comparison");
     assert.equal($("header #showCode").attr("href"), "/playground#code-examples");
     assert.equal($("main section#codeMenu[hidden] #snippet").length, 1);
@@ -77,7 +77,7 @@ test("docs link every catalog entry and distinguish implemented operations", asy
     for (const option of playground("#endpoint option").toArray()) {
         assert.ok(paths.includes("/api-docs/" + playground(option).val()));
     }
-    assert.equal(home("article tbody a").length,3);
+    assert.equal(home("article tbody a").length,2);
     for (const path of paths) {
         const res = await get(path);
         assert.equal(res.status,200,path);
@@ -93,7 +93,7 @@ test("docs link every catalog entry and distinguish implemented operations", asy
         if (badge === "GET") {
             const preset = new URL(action.attr("href"),"http://localhost");
             assert.equal(preset.pathname,"/playground");
-            const mode = path.endsWith("/database") ? "stored" : path.endsWith("/request") ? "request" : "combined";
+            const mode = path.endsWith("/request") ? "request" : "combined";
             assert.equal(preset.searchParams.get("mode"),mode);
             assert.ok(available(preset.searchParams.get("endpoint"),mode));
             assert.ok($("#curl").text().includes("/" + preset.searchParams.get("provider") + "/12345"));
