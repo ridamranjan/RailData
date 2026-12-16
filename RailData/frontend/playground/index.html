@@ -101,11 +101,11 @@
 <fieldset id="endpointType"><legend>Endpoint type <span id="typeStatus" class="availability" role="status"></span></legend>
 <div class="choices">
 <label><input type="radio" name="mode" value="combined" checked><span data-icon="layers">Combined</span></label>
-<label><input type="radio" name="mode" value="fallback"><span data-icon="signal">Fallback</span></label>
-<label><input type="radio" name="mode" value="request"><span data-icon="signal">Live provider</span></label>
+<label><input type="radio" name="mode" value="seqential"><span data-icon="signal">Seqential</span></label>
+<label><input type="radio" name="mode" value="request"><span data-icon="signal" id="requestLabel">Live provider</span></label>
 </div>
 <div id="combinedUsage" data-icon="layers">Consensus · 5x API Usage</div>
-<div id="fallbackUsage" data-icon="layers" hidden><span id="fallbackMessage">Fallback · Up to 5× API usage</span></div>
+<div id="seqentialUsage" data-icon="layers" hidden><span id="seqentialMessage">Seqential · Up to 5× API usage</span></div>
 </fieldset>
 <fieldset id="provider" hidden><legend>Provider</legend>
 <div class="choices">
@@ -116,6 +116,9 @@
 <label><input type="radio" name="source" value="eRail"><span data-icon="track">eRail</span></label>
 </div></fieldset>
 <label id="trainField">Train number<input id="number" value="12345" required pattern="[0-9]{5}" maxlength="5" inputmode="numeric" autocomplete="off" title="Enter a five-digit train number"></label>
+<label id="stationField" hidden>Station code<input id="stationCode" required pattern="[A-Za-z][A-Za-z0-9]{0,4}" maxlength="5" value="ASN" autocomplete="off" disabled></label>
+<label id="suggestField" hidden>Train name or number<input id="suggestQuery" list="trainSuggestions" value="208" maxlength="160" required autocomplete="off" placeholder="Try 208 or PURI" disabled></label>
+<datalist id="trainSuggestions"></datalist>
 <label id="nameField" hidden>Train name<input id="trainName" value="bbs" required maxlength="160" placeholder="Full or partial name" disabled></label>
 <label id="countField" hidden>Result count<input id="resultCount" type="number" min="1" max="100" step="1" required value="10" disabled></label>
 <div id="countUsage" hidden data-icon="layers"><span id="countMessage" aria-live="polite"></span></div>
@@ -146,7 +149,7 @@
 <button class="active" data-category="all">All</button>
 <button data-category="live">Live providers</button>
 <button data-category="combined">Consensus</button>
-<button data-category="fallback">Fallback</button>
+<button data-category="seqential">Seqential</button>
 <button data-category="errors">Errors</button>
 </div>
 <div id="languages" role="group" aria-label="Language"><button class="active">cURL</button><button>JavaScript</button><button>Python</button></div>

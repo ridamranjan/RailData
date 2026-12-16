@@ -26,7 +26,7 @@ function requireProvider({ provider = "NTES" } = {}) {
 }
 
 async function request(trainNumber, options) {
-    if (options?.provider?.toLowerCase() !== "fallback") requireProvider(options);
+    if (options?.provider?.toLowerCase() !== "seqential") requireProvider(options);
     return summary(await schedules(trainNumber, options));
 }
 

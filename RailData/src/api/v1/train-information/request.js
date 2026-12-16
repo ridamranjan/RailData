@@ -7,7 +7,7 @@ const combine = require("../../../common/trains/combine");
 const publicResponse = require("./public");
 
 const providers = require("../../../common/provider");
-const fallbackOrder = ["IndianRailways", "NTES", "ConfirmTKT", "eRail", "RailYatri"];
+const seqentialOrder = ["IndianRailways", "NTES", "ConfirmTKT", "eRail", "RailYatri"];
 
 function validateTrainNumber(trainNumber) {
     if (typeof trainNumber !== "string" || !/^\d{5}$/.test(trainNumber) || trainNumber === "00000") {
@@ -43,7 +43,7 @@ function readStored(trainNumber, { provider, databaseFile }) {
 
 async function request(trainNumber, { provider = "NTES", signal, timeoutMs, databaseFile, providerLog, onSelected } = {}) {
     const mode = String(provider).toLowerCase();
-    if (mode === "consensus" || mode === "fallback") {
+    if (mode === "consensus" || mode === "seqential") {
         validateTrainNumber(trainNumber);
         signal?.throwIfAborted();
         const attempt = async name => {
@@ -59,9 +59,9 @@ async function request(trainNumber, { provider = "NTES", signal, timeoutMs, data
                 entry.duration = performance.now() - start;
             }
         };
-        if (mode === "fallback") {
+        if (mode === "seqential") {
             let failure;
-            for (const name of fallbackOrder) {
+            for (const name of seqentialOrder) {
                 try {
                     const result = await attempt(name);
                     onSelected?.(name);

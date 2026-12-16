@@ -54,7 +54,7 @@ for (const button of providerButtons) {
         }
         const action = document.getElementById("tryProvider");
         const url = new URL(action.href);
-        url.searchParams.set("mode",provider === "Consensus" ? "combined" : provider === "Fallback" ? "fallback" : "request");
+        url.searchParams.set("mode",provider === "Consensus" ? "combined" : provider === "Seqential" ? "seqential" : "request");
         url.searchParams.set("provider",provider);
         action.href = url.href;
     };
@@ -66,7 +66,7 @@ if (saved.search) {
     search.oninput();
 }
 if (saved.sidebar != null) links.scrollTop = saved.sidebar;
-for (const button of providerButtons) if (button.dataset.provider === saved.provider) button.click();
+for (const button of providerButtons) if (button.dataset.provider === (saved.provider === "Fallback" ? "Seqential" : saved.provider)) button.click();
 for (const button of languages) if (button.dataset.lang === saved.language) button.click();
 const response = document.getElementById("response");
 if (response) response.scrollTop = saved.responseScroll || 0;

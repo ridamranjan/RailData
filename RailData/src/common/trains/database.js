@@ -180,4 +180,26 @@ function findByName(query, file, count = 10) {
     } finally { db.close(); }
 }
 
-module.exports = { save, read, readAll, backfill, importDirectory, searchDirectory, findByName };
+function autocomplete(query, count, file) {
+    const db = open(file);
+    try {
+        // Rank aliases first so the displayed name matches what the user typed.
+        return db.prepare(`WITH candidates AS (
+            SELECT train_no, train_name, CASE
+                WHEN train_no = $q OR train_name = $q THEN 0
+                WHEN instr(train_no,$q) = 1 OR instr(train_name,$q) = 1 THEN 1
+                WHEN instr(train_name,' ' || $q) > 0 THEN 2
+                ELSE 3 END AS priority
+            FROM train_directory
+            WHERE CASE WHEN $numeric THEN instr(train_no,$q) = 1 ELSE instr(train_name,$q) > 0 END
+        ), ranked AS (
+            SELECT *, row_number() OVER (PARTITION BY train_no ORDER BY priority,train_name) AS position
+            FROM candidates
+        )
+        SELECT train_no AS trainNo, train_name AS trainName FROM ranked
+        WHERE position = 1 ORDER BY priority,train_no LIMIT $count`)
+            .all({$q:query,$numeric:Number(/^\d+$/.test(query)),$count:count});
+    } finally { db.close(); }
+}
+
+module.exports = { autocomplete, save, read, readAll, backfill, importDirectory, searchDirectory, findByName };

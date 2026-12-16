@@ -30,9 +30,9 @@ test("playground serves local assets and exposes registered providers only", asy
         .filter(entry=>entry.isDirectory()).map(entry=>entry.name);
     assert.deepEqual(endpoints.sort(),folders.sort());
     for (const name of endpoints) {
-        assert.equal(available(name,"fallback"),["train-information","train-by-number","trains-by-name"].includes(name));
+        assert.equal(available(name,"seqential"),["train-information","train-by-number","trains-by-name"].includes(name));
         assert.equal(available(name,"combined"),name==="train-information");
-        assert.equal(available(name,"request"),["train-information","train-by-number","trains-by-name"].includes(name));
+        assert.equal(available(name,"request"),["station-amenities","train-autocomplete","train-information","train-by-number","trains-by-name"].includes(name));
         assert.equal(available(name,"database"),false);
     }
     assert.equal($("#endpoint").val(), "train-information");
@@ -40,14 +40,14 @@ test("playground serves local assets and exposes registered providers only", asy
     assert.equal($("#endpointVersion input:checked").val(),"v1");
     assert.equal(available("train-information","combined","v2"),false);
     assert.equal($("#resultCount").val(),"10");
-    assert.equal($("#countMessage, #fallbackMessage").length,2);
+    assert.equal($("#countMessage, #seqentialMessage").length,2);
     assert.equal($("#endpointType input[type=radio]:checked").val(), "combined");
-    assert.deepEqual($("#endpointType input").toArray().map(input=>$(input).val()), ["combined","fallback","request"]);
+    assert.deepEqual($("#endpointType input").toArray().map(input=>$(input).val()), ["combined","seqential","request"]);
     assert.equal($("#compareTab").text(), "Comparison");
     assert.equal($("header #showCode").attr("href"), "/playground#code-examples");
     assert.equal($("#codeMenu select").length,0);
     assert.equal($("#codeMenu #exampleCards").length,1);
-    assert.deepEqual($("#categories button").toArray().map(b=>$(b).text()),["All","Live providers","Consensus","Fallback","Errors"]);
+    assert.deepEqual($("#categories button").toArray().map(b=>$(b).text()),["All","Live providers","Consensus","Seqential","Errors"]);
     const samples = JSON.parse($("#exampleData").text());
     assert.equal(samples.unavailable.status,404);
     assert.equal(samples["train-by-number"].data.query,"22824");
@@ -85,7 +85,7 @@ test("docs link every catalog entry and distinguish implemented operations", asy
     for (const option of playground("#endpoint option").toArray()) {
         assert.ok(paths.includes("/api-docs/" + playground(option).val()));
     }
-    assert.equal(home("article tbody a").length,3);
+    assert.equal(home("article tbody a").length,5);
     for (const path of paths) {
         const res = await get(path);
         assert.equal(res.status,200,path);
@@ -103,6 +103,20 @@ test("docs link every catalog entry and distinguish implemented operations", asy
             assert.equal(preset.pathname,"/playground");
             const slug = path.split("/").at(-1);
             assert.equal(preset.searchParams.get("endpoint"),slug);
+            if (slug === "station-amenities") {
+                assert.equal(preset.searchParams.get("stationCode"),"ASN");
+                assert.ok($("#curl").text().includes("/station-amenities/request/RailDrishti/ASN"));
+                assert.equal(Object.keys(body.data).length,25);
+                continue;
+            }
+            if (slug === "train-autocomplete") {
+                assert.equal(preset.searchParams.get("query"),"20861");
+                assert.equal(preset.searchParams.get("mode"),"request");
+                assert.ok($("#curl").text().includes("/api/v1/train-autocomplete/20861?count=10"));
+                assert.equal(body.data.trains[0].trainNo,"20861");
+                assert.equal($("[data-provider]").length,0);
+                continue;
+            }
             assert.ok($("#curl").text().includes("/api/v1/" + slug + "/request/"));
             assert.equal(Object.hasOwn(body.data,"route"),slug === "train-information");
             const mode = slug === "train-information" ? "combined" : "request";
@@ -114,7 +128,7 @@ test("docs link every catalog entry and distinguish implemented operations", asy
             assert.ok($("#curl").text().includes("/" + preset.searchParams.get("provider") + "/" + query));
             assert.equal(body.data.trainInfo?.train_no ?? body.data.query,query);
             assert.ok($("article table").text().includes(input));
-            const providers = mode === "combined" ? ["Consensus","Fallback",...request.providers] : ["Fallback",...request.providers];
+            const providers = mode === "combined" ? ["Consensus","Seqential",...request.providers] : ["Seqential",...request.providers];
             assert.deepEqual($("[data-provider]").toArray().map(b=>$(b).attr("data-provider")).sort(),providers.sort());
             if (mode === "request") assert.ok(!$("article").text().includes("Consensus"));
         } else {

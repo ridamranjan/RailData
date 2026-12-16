@@ -178,8 +178,8 @@ test("Consensus checks all five providers and only fetches missing or expired sc
     assert.deepEqual(db.readAll("01234",databaseFile),[]);
 });
 
-test("Fallback tries one provider at a time, stops on success and logs only attempts", async t => {
-    const folder = mkdtempSync(join(tmpdir(), "raildata-fallback-"));
+test("Seqential tries one provider at a time, stops on success and logs only attempts", async t => {
+    const folder = mkdtempSync(join(tmpdir(), "raildata-seqential-"));
     const databaseFile = join(folder, "test.sqlite");
     const server = createServer({ databaseFile });
     t.after(() => {
@@ -189,7 +189,7 @@ test("Fallback tries one provider at a time, stops on success and logs only atte
     await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
     const client = globalThis.fetch;
     const base = "http://127.0.0.1:" + server.address().port;
-    const lookup = () => client(base + "/api/v1/train-information/request/fallback/01234");
+    const lookup = () => client(base + "/api/v1/train-information/request/seqential/01234");
     const hosts = [];
     let active = 0, peak = 0, online = true;
     t.mock.method(globalThis, "fetch", async url => {
@@ -220,14 +220,14 @@ test("Fallback tries one provider at a time, stops on success and logs only atte
     assert.equal(peak,1);
 });
 
-test("Fallback stops when the caller aborts", async t => {
+test("Seqential stops when the caller aborts", async t => {
     const controller = new AbortController();
     const providerLog = [];
     t.mock.method(globalThis, "fetch", async () => {
         controller.abort();
         throw controller.signal.reason;
     });
-    await assert.rejects(request("01234", {provider:"Fallback", databaseFile:":memory:",
+    await assert.rejects(request("01234", {provider:"Seqential", databaseFile:":memory:",
         signal:controller.signal, providerLog}), {name:"AbortError"});
     assert.deepEqual(providerLog.map(p=>p.provider),["IndianRailways"]);
 });

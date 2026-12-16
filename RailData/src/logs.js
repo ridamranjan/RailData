@@ -33,6 +33,7 @@ module.exports = function createLogs(file = join(__dirname,"../database/requests
         },
         read: () => open().prepare("SELECT * FROM requests WHERE time >= ? ORDER BY time DESC, rowid DESC")
             .all(cutoff()).map(({providers,usage_units,...row}) => {
+                row.path = row.path.replace("/request/Fallback/", "/request/Seqential/");
                 if (providers) row.providers = JSON.parse(providers);
                 // Name searches bill successful batches independently of provider attempts.
                 row.requestCount = usage_units ?? (row.providers?.length || 1);

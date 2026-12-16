@@ -34,11 +34,11 @@ function response({query,key,matches}) {
 }
 
 async function request(name, options = {}) {
-    const fallback = options.provider?.toLowerCase() === "fallback";
-    const result = search(name,fallback ? {...options,provider:undefined} : options);
+    const seqential = options.provider?.toLowerCase() === "seqential";
+    const result = search(name,seqential ? {...options,provider:undefined} : options);
     const {key,matches} = result;
-    if (!key && !fallback) return response(result);
-    const pending = matches.filter(match=>fallback || !match.schedules.has(key));
+    if (!key && !seqential) return response(result);
+    const pending = matches.filter(match=>seqential || !match.schedules.has(key));
     // Keep manual challenges sequential and bound parallel work for other providers.
     async function worker() {
         while (pending.length) {
@@ -47,7 +47,7 @@ async function request(name, options = {}) {
             const attempts = [];
             try {
                 await schedules(match.trainNo,{
-                    ...options,provider:fallback ? "Fallback" : key,providerLog:attempts,
+                    ...options,provider:seqential ? "Seqential" : key,providerLog:attempts,
                     onSelected:provider=>{ match.selected = provider; }
                 });
             } catch (error) {
@@ -66,7 +66,7 @@ async function request(name, options = {}) {
             if (saved) match.schedules.set(source,{info:saved.response.data.trainInfo,fetchedAt:saved.fetchedAt});
         }
     }
-    await Promise.all(Array.from({length:Math.min(pending.length,fallback || key === "IndianRailways" ? 1 : 3)},worker));
+    await Promise.all(Array.from({length:Math.min(pending.length,seqential || key === "IndianRailways" ? 1 : 3)},worker));
     return response({...result,matches:matches.filter(match=>!match.failed)});
 }
 

@@ -8,7 +8,9 @@
   "scripts": {
     "test": "node --test \"tests/**/*.{js,cjs,mjs}\"",
     "start": "node src/server.js",
-    "sync:trains": "node src/sync-trains.js"
+    "sync:trains": "node src/sync-trains.js",
+    "read:amenities": "node src/api/v1/station-amenities/database.js",
+    "sync:amenities": "node src/sync-amenities.js"
   },
   "keywords": [
     "indian-railways",
@@ -22,6 +24,7 @@
   },
   "type": "commonjs",
   "dependencies": {
-    "cheerio": "^1.2.0"
+    "cheerio": "^1.2.0",
+    "unpdf": "^3.1.0"
   }
 }

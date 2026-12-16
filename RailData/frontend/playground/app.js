@@ -97,8 +97,9 @@ function compareRows(records, route, byNumber = false) {
 }
 
 function available(endpoint, mode, version = "v1") {
-    return version === "v1" && (endpoint === "train-information" && ["combined","fallback","request"].includes(mode)
-        || ["train-by-number","trains-by-name"].includes(endpoint) && ["request","fallback"].includes(mode));
+    return version === "v1" && (["train-autocomplete","station-amenities"].includes(endpoint) && mode === "request"
+        || endpoint === "train-information" && ["combined","seqential","request"].includes(mode)
+        || ["train-by-number","trains-by-name"].includes(endpoint) && ["request","seqential"].includes(mode));
 }
 
 function matchesEndpoint(id, query) {
@@ -174,7 +175,9 @@ const search = $("endpointSearch");
 const list = $("endpointList");
 const select = $("endpoint");
 const byName = () => select.value === "trains-by-name";
-const queryInput = () => byName() ? $("trainName") : $("number");
+const suggesting = () => select.value === "train-autocomplete";
+const station = () => select.value === "station-amenities";
+const queryInput = () => station() ? $("stationCode") : suggesting() ? $("suggestQuery") : byName() ? $("trainName") : $("number");
 let active = -1;
 function closePicker() {
     list.hidden = true;
@@ -248,14 +251,17 @@ $("toggleEndpoints").onclick = ()=>{
     else { search.focus(); openPicker(); search.select(); }
 };
 const preset = new URLSearchParams(location.search);
+if (preset.get("mode") === "fallback") preset.set("mode","seqential");
 const saved = preset.has("endpoint") && !history.state?.railData ? {} : railSession.saved;
 $("showCode").href = "#code-examples";
 if (saved.endpoint && [...select.options].some(option=>option.value === saved.endpoint)) {
     select.value = saved.endpoint;
-    mode.value = saved.mode;
+    mode.value = saved.mode === "fallback" ? "seqential" : saved.mode;
     source.value = saved.source;
     $("number").value = saved.number;
     $("resultCount").value = saved.count ?? 10;
+    $("stationCode").value = saved.stationCode ?? "ASN";
+    $("suggestQuery").value = saved.query ?? "208";
     $("trainName").value = saved.trainName ?? "bbs";
     data = saved.data;
     lastPath = saved.lastPath;
@@ -270,6 +276,8 @@ if (saved.endpoint && [...select.options].some(option=>option.value === saved.en
     mode.value = preset.get("mode") || "request";
     source.value = providers.includes(preset.get("provider")) ? preset.get("provider") : "NTES";
     if (/^\d{5}$/.test(preset.get("trainNo"))) $("number").value = preset.get("trainNo");
+    if (preset.has("stationCode")) $("stationCode").value = preset.get("stationCode").slice(0,5);
+    if (preset.has("query")) $("suggestQuery").value = preset.get("query").slice(0,160);
     if (preset.has("count")) $("resultCount").value = preset.get("count");
     if (preset.get("trainName")) $("trainName").value = preset.get("trainName").slice(0,160);
 }
@@ -282,7 +290,9 @@ function countQuery() {
     return "?count=" + $("resultCount").valueAsNumber;
 }
 function endpoint() {
-    const provider = mode.value === "combined" ? "Consensus" : mode.value === "fallback" ? "Fallback" : source.value;
+    if (station()) return "/api/v1/station-amenities/request/RailDrishti/" + encodeURIComponent(queryInput().value.toUpperCase());
+    if (suggesting()) return "/api/" + version() + "/train-autocomplete/" + encodeURIComponent(queryInput().value.trim()) + countQuery();
+    const provider = mode.value === "combined" ? "Consensus" : mode.value === "seqential" ? "Seqential" : source.value;
     return "/api/" + version() + "/" + select.value + "/request/" + provider + "/" + encodeURIComponent(queryInput().value.trim()) + (byName() ? countQuery() : "");
 }
 function status(id, enabled) {
@@ -290,11 +300,19 @@ function status(id, enabled) {
     $(id).classList.toggle("offline", !enabled);
 }
 function refresh() {
-    const individual = select.value === "train-by-number" || byName();
+    const auto = suggesting();
+    const amenities = station();
+    $("stationField").hidden = !amenities;
+    $("stationCode").disabled = !amenities || !!controller;
+    $("compareTab").hidden = auto || amenities;
+    $("requestLabel").lastChild.textContent = amenities ? "Default" : auto ? "Directory" : "Live provider";
+    $("suggestField").hidden = !auto;
+    $("suggestQuery").disabled = !auto || !!controller;
+    const individual = amenities || auto || select.value === "train-by-number" || byName();
     const combined = $("endpointType").querySelector('[value="combined"]');
     combined.closest("label").hidden = individual;
-    $("endpointType").querySelector('[value="fallback"]').closest("label").hidden = !available(select.value,"fallback");
-    if ((individual && mode.value === "combined") || (mode.value === "fallback" && !available(select.value,"fallback"))) mode.value = "request";
+    $("endpointType").querySelector('[value="seqential"]').closest("label").hidden = !available(select.value,"seqential");
+    if ((individual && mode.value === "combined") || (mode.value === "seqential" && !available(select.value,"seqential"))) mode.value = "request";
     const versions = [...$("endpointVersion").querySelectorAll("input")].filter(radio=>{
         const supported = available(select.value, mode.value, radio.value);
         radio.closest("label").hidden = !supported;
@@ -306,22 +324,23 @@ function refresh() {
     status("endpointStatus", Array.from(mode).some(r=>available($("endpoint").value,r.value)));
     status("typeStatus", enabled);
     $("run").disabled = !enabled;
-    $("number").disabled = byName() || !enabled || !!controller;
+    $("number").disabled = amenities || auto || byName() || !enabled || !!controller;
     $("trainName").disabled = !byName() || !enabled || !!controller;
     const count = $("resultCount");
-    $("countField").hidden = $("countUsage").hidden = !byName();
-    count.disabled = !byName() || !enabled || !!controller;
+    $("countField").hidden = !auto && !byName();
+    $("countUsage").hidden = !byName();
+    count.disabled = (!auto && !byName()) || !enabled || !!controller;
     $("countMessage").textContent = count.validity.valid
         ? "Up to " + Math.ceil(count.valueAsNumber / 10) + "× API usage · 1× per 10 successful results, rounded up. Failed lookups are free."
         : "Enter a whole number from 1 to 100.";
     if (byName() && lastPath === endpoint() && data) showUsage(data.data?.count ?? 0);
-    $("fallbackMessage").textContent = byName() ? "Fallback · Up to 5 provider attempts per train" : "Fallback · Up to 5× API usage";
-    $("fallbackUsage").hidden = !enabled || mode.value !== "fallback";
+    $("seqentialMessage").textContent = byName() ? "Seqential · Up to 5 provider attempts per train" : "Seqential · Up to 5× API usage";
+    $("seqentialUsage").hidden = !enabled || mode.value !== "seqential";
     $("nameField").hidden = !byName();
-    $("trainField").hidden = byName() || !enabled;
-    const examples = byName() ? ["bbs","rajdhani","duronto"] : ["12345","12002","22436"];
+    $("trainField").hidden = amenities || auto || byName() || !enabled;
+    const examples = amenities ? ["ASN","NDLS","HWH"] : auto ? ["208","puri","bbs"] : byName() ? ["bbs","rajdhani","duronto"] : ["12345","12002","22436"];
     $("examples").querySelectorAll("button").forEach((b,i)=>b.textContent=examples[i]);
-    $("provider").hidden = mode.value !== "request" || !enabled;
+    $("provider").hidden = amenities || auto || mode.value !== "request" || !enabled;
     $("combinedUsage").hidden = !enabled || mode.value !== "combined";
     for (const id of ["examples","pathBar"]) $(id).hidden = !enabled;
     if (!enabled) {
@@ -341,7 +360,30 @@ function refresh() {
         render();
     }
 }
-$("form").oninput = () => {
+let suggestionTimer, suggestionRequest;
+function updateSuggestions() {
+    clearTimeout(suggestionTimer);
+    suggestionRequest?.abort();
+    const list = $("trainSuggestions");
+    list.replaceChildren();
+    if (!suggesting() || !queryInput().value.trim() || !$("resultCount").validity.valid) return;
+    const path = endpoint();
+    suggestionTimer = setTimeout(async () => {
+        const request = suggestionRequest = new AbortController();
+        try {
+            const preview = "/playground/suggestions/train-autocomplete/" + encodeURIComponent($("suggestQuery").value.trim()) + countQuery();
+            const response = await fetch(preview,{signal:request.signal});
+            if (!response.ok) return;
+            const {data} = await response.json();
+            if (request.signal.aborted || endpoint() !== path) return;
+            for (const train of data.trains) list.append(new Option(train.trainName,train.trainNo));
+        } catch {
+            // The explicit Run action displays request errors.
+        }
+    },250);
+}
+$("form").oninput = event => {
+    if (["suggestQuery","resultCount"].includes(event.target.id)) updateSuggestions();
     $("number").value = $("number").value.replace(/\D/g,"");
     refresh();
 };
@@ -375,7 +417,7 @@ function render() {
     output.scrollTop = output.scrollLeft = 0;
     if (!data) {
         output.replaceChildren(el("div",!canRun() ? "Select an available endpoint to run a request." :
-            controller ? "Fetching train information…" : "Run a request to see the response.","summary"));
+            controller ? "Fetching data…" : "Run a request to see the response.","summary"));
         return;
     }
     if ($("views").querySelector(".active").textContent === "JSON") return jsonView();
@@ -385,12 +427,32 @@ function render() {
         box.append(el("h3",data.error.code),el("p",data.error.message));
         return;
     }
+    if (station()) {
+        box.append(el("h3",$("stationCode").value.toUpperCase() + " · Station amenities"));
+        const stats = el("div","","stats");
+        for (const [key,value] of Object.entries(data.data)) {
+            const label = key.replace(/([A-Z])/g," $1").replace(/^./,c=>c.toUpperCase());
+            const stat = el("div","");
+            const display = value == null ? "Unknown" : typeof value === "boolean" ? (value ? "Yes" : "No") : String(value);
+            stat.append(el("small",label),el("div",display));
+            stats.append(stat);
+        }
+        box.append(stats);
+        return;
+    }
     if (data.data.trains) {
         const {query,count,trains} = data.data;
         box.append(el("h3",query + " · " + count + (count === 1 ? " match" : " matches")));
         if (!count) box.append(el("p","No trains found. Try a shorter name."));
         for (const train of trains) {
             const card = el("div","","ticket");
+            if (suggesting()) {
+                const link = el("a",train.trainNo + " · " + train.trainName);
+                link.href = "/playground?endpoint=train-information&mode=request&provider=NTES&trainNo=" + train.trainNo;
+                card.append(link);
+                box.append(card);
+                continue;
+            }
             card.append(el("h3",train.trainNo + " · " + (train.trainName || "Unknown")),
                 el("div",train.trainType || "Type unavailable"));
             if (train.sourceDeparture) card.append(el("div","Departs " + train.sourceDeparture));
@@ -448,6 +510,8 @@ async function run(event) {
     event?.preventDefault();
     if (controller) return controller.abort();
     if (!canRun()) return;
+    clearTimeout(suggestionTimer);
+    suggestionRequest?.abort();
     controller = new AbortController();
     const path = endpoint();
     lastPath = path;
@@ -487,7 +551,7 @@ const samples = JSON.parse($("exampleData").textContent);
 const exampleEndpoints = [...select.options];
 let exampleSlug = exampleEndpoints.some(o=>o.value === saved.exampleSlug) ? saved.exampleSlug : select.value;
 let explorerSlug = select.value;
-let category = saved.category || "all";
+let category = saved.category === "fallback" ? "seqential" : saved.category || "all";
 const exampleList = $("exampleEndpoints");
 function badge(enabled) {
     return el("span",enabled ? "Available" : "Unavailable","availability" + (enabled ? "" : " offline"));
@@ -561,9 +625,14 @@ function drawCode() {
     for (const b of exampleList.querySelectorAll("button")) {
         b.setAttribute("aria-pressed",String(b.dataset.endpoint === slug));
     }
+    const auto = slug === "train-autocomplete";
+    const amenities = slug === "station-amenities";
+    if (amenities && category === "seqential") category = "all";
+    if (auto && ["live","seqential"].includes(category)) category = "all";
     if (!enabled || (!combined && category === "combined")) category = "all";
     for (const b of $("categories").children) {
-        b.hidden = (!enabled && b.dataset.category !== "all") || (b.dataset.category === "combined" && !combined);
+        if (b.dataset.category === "live") b.textContent = amenities ? "Default" : "Live providers";
+        b.hidden = (amenities && b.dataset.category === "seqential") || (auto && ["seqential","live"].includes(b.dataset.category)) || (!enabled && b.dataset.category !== "all") || (b.dataset.category === "combined" && !combined);
         b.classList.toggle("active",b.dataset.category === category);
         b.setAttribute("aria-pressed",String(b.dataset.category === category));
     }
@@ -571,8 +640,10 @@ function drawCode() {
     const language = $("languages").querySelector(".active").textContent;
     const cards = [];
     if (enabled) {
-        for (const provider of providers) cards.push({kind:"live",title:provider,path:base+"/request/"+provider+"/"+number,output:samples[slug]});
-        if (available(slug,"fallback")) cards.push({kind:"fallback",title:"Fallback",path:base+"/request/Fallback/"+number,output:samples[slug]});
+        if (amenities) cards.push({kind:"live",title:"Default",path:base+"/request/RailDrishti/ASN",output:samples[slug]});
+        else if (auto) cards.push({kind:"directory",title:"Train suggestions",path:base+"/20861?count=10",output:samples[slug]});
+        else for (const provider of providers) cards.push({kind:"live",title:provider,path:base+"/request/"+provider+"/"+number,output:samples[slug]});
+        if (available(slug,"seqential")) cards.push({kind:"seqential",title:"Seqential",path:base+"/request/Seqential/"+number,output:samples[slug]});
         if (combined) cards.push({kind:"combined",title:"Consensus",path:base+"/request/Consensus/"+number,output:samples[slug]});
         if (slug === select.value && canRun() && queryInput().checkValidity()) {
             const path = endpoint();
@@ -582,7 +653,7 @@ function drawCode() {
                 else cards.unshift({kind:mode.value === "combined" ? "combined" : "live",title:"Current request",path,output:data,actual:true});
             }
         }
-        const errors = slug === "trains-by-name" ? samples.nameErrors : samples.errors;
+        const errors = amenities ? samples.stationErrors : auto ? samples.autocompleteErrors : slug === "trains-by-name" ? samples.nameErrors : samples.errors;
         for (const error of errors) cards.push({...error,kind:"errors",path:base+"/"+error.path.replace("/12345","/"+number)});
     } else {
         cards.push({title:"Endpoint unavailable",path:base,output:samples.unavailable});
@@ -715,7 +786,7 @@ async function compare(event) {
 }
 function showMode() {
     const examples = location.hash === "#code-examples";
-    const comparing = location.hash === "#comparison";
+    const comparing = !station() && !suggesting() && location.hash === "#comparison";
     $("codeMenu").hidden = !examples;
     $("explorer").hidden = comparing || examples;
     $("comparison").hidden = !comparing;
@@ -758,7 +829,7 @@ document.querySelector('.navActions a[href="/playground"]').onclick = event=>{
 };
 window.addEventListener("hashchange",showMode);
 railSession.capture(()=>({
-    endpoint:select.value,mode:mode.value,source:source.value,number:$("number").value,trainName:$("trainName").value,count:$("resultCount").value,
+    endpoint:select.value,mode:mode.value,source:source.value,number:$("number").value,trainName:$("trainName").value,query:$("suggestQuery").value,stationCode:$("stationCode").value,count:$("resultCount").value,
     data,lastPath,metrics:Array.from($("metrics").children,node=>node.textContent),
     views:$("views").querySelector(".active").textContent,
     languages:$("languages").querySelector(".active").textContent,category,exampleSlug,

@@ -106,7 +106,7 @@ test("provider enrichment supplies DAILY and reuses the actual fetch timestamp",
     assert.equal(mock.mock.callCount(),3);
 });
 
-test("Fallback usage counts successful batches independently of failed attempts", async t=>{
+test("Seqential usage counts successful batches independently of failed attempts", async t=>{
     const databaseFile = setup(t);
     db.importDirectory(Array.from({length:12},(_,i)=>(10000+i)+" - BBS EXPRESS"),databaseFile);
     for(let i=1;i<=11;i++) {
@@ -122,7 +122,7 @@ test("Fallback usage counts successful batches independently of failed attempts"
     const client = globalThis.fetch;
     t.mock.method(globalThis,"fetch",async()=>new Response("",{status:503}));
     for(const [suffix,count,units] of [["?count=1",0,0],["",9,1],["?count=11",10,1],["?count=12",11,2]]) {
-        const res = await client(origin+"/api/v1/trains-by-name/request/Fallback/bbs"+suffix);
+        const res = await client(origin+"/api/v1/trains-by-name/request/Seqential/bbs"+suffix);
         assert.equal(res.status,200);
         assert.equal(res.headers.get("X-API-Usage"),String(units));
         const {data} = await res.json();

@@ -2,7 +2,7 @@
 
 RailData provides Indian train schedules from five providers. Consensus combines their results into one timetable. The playground’s Comparison tab shows which sources supplied each field in the stored combination.
 
-The [Node.js app](RailData/) supports **Train information** for full schedules, **Train by number** for summaries and **Trains by name** for name searches. The playground marks 35 other endpoints as planned.
+The [Node.js app](RailData/) supports **Train information** for full schedules, **Train by number** for summaries, **Trains by name** for name searches and **Train autocomplete** for suggestions. Select **Default** under **Station amenities** to look up a station by code. The playground marks 33 other endpoints as planned.
 
 ## Run the playground
 
@@ -32,12 +32,30 @@ The playground also shows HTTP status, response time, JSON, a timetable preview 
 
 ## Explore the API
 
-- In the [Train information docs](http://127.0.0.1:3000/api-docs/train-information), select **Consensus**, **Fallback**, or one of the five individual providers. The route and code examples update with your selection. **Try in Playground** carries it over to the explorer. Click **Run request** to execute it.
+- In the [Train information docs](http://127.0.0.1:3000/api-docs/train-information), select **Consensus**, **Seqential**, or one of the five individual providers. The route and code examples update with your selection. **Try in Playground** carries it over to the explorer. Click **Run request** to execute it.
 - [Code examples](http://127.0.0.1:3000/playground#code-examples) shows separate provider and error cards with cURL, JavaScript and Python requests alongside expected JSON. Green and red indicators show endpoint availability.
-- [Logs](http://127.0.0.1:3000/logs) shows seven or fourteen days of activity in IST. Fallback tries IndianRailways, NTES, ConfirmTKT, eRail and RailYatri in order until one succeeds. Name searches count successful batches. Other Fallback routes count attempted lookups. Each Consensus request counts as five lookups, including failed lookups. Expand its history row to see each provider’s status and duration. Stored train information and number lookups count once. RailData saves sanitized paths, timestamps, statuses and timings in `RailData/database/requests.sqlite`. Old rows are removed on the next logged request after 14 days.
+- [Logs](http://127.0.0.1:3000/logs) shows seven or fourteen days of activity in IST. Seqential tries IndianRailways, NTES, ConfirmTKT, eRail and RailYatri in order until one succeeds. Name searches count successful batches. Other Seqential routes count attempted lookups. Each Consensus request counts as five lookups, including failed lookups. Expand its history row to see each provider’s status and duration. Stored train information and number lookups count once. RailData saves sanitized paths, timestamps, statuses and timings in `RailData/database/requests.sqlite`. Old rows are removed on the next logged request after 14 days.
 - To use another port, run `npm start -- --port=3001` and adjust the links accordingly.
 
+## Station amenities
+
+[Rail Drishti](https://raildrishti.indianrailways.gov.in/raildrishti/raildrishtiv3/) supplies station facilities without an API key. Use [Station amenities](http://127.0.0.1:3000/api-docs/station-amenities) or `GET /api/v1/station-amenities/request/RailDrishti/ASN`. The short form is `/api/v1/station-amenities/ASN`. Codes start with a letter and accept up to five letters or digits. The independent provider cache is fresh for 24 hours. Use `/api/v1/station-amenities/database/RailDrishti/ASN` for stored results only. The station summary supplies 14 fields. [IRPSM passenger amenities reports](https://ircep.gov.in/IRPSM/JasperReportController?pamsRepSel=1&rName=PassAmen&rNumber=33&stnCodeRep=ASN) fill up to six gaps. Platform rows supply fan and lift totals. Water facilities count taps and hand pumps. The report also identifies food plazas, electronic train indication and parking. [Eastern Railway](https://older.indianrailways.gov.in/cris/uploads/files/1397642100012-PRS%20OFFICE.pdf) and [East Coast Railway](https://oldeastcoastrail.indianrailways.gov.in/uploads/files/1626842416935-BBS%20STN%20PDF_2.pdf) reports identify reservation counters at selected stations. These are published inventory figures and may be dated. A failed report lookup leaves the station summary available. Missing or invalid fields return `null`. Valid zero counts and `false` availability flags are preserved.
+
+### Read a station snapshot
+
+From RailData, run `npm run read:amenities -- ASN` to inspect `database/station-amenities.db` locally. The reader opens the file read-only, looks up `station_amenities.station_code`, and normalizes the JSON in `data`. It preserves zero and false. Unrecognized availability flags such as `"A"` become null. The inspection command never contacts a provider.
+
+Station routes prefer the optional read-only `.db` snapshot, which is excluded from Git. When the snapshot or station is absent, they consult `station-amenities.sqlite`. The database-only route never contacts a provider. Live routes can refresh missing or expired cache entries.
+
+### Import station amenities
+
+Run `npm run sync:amenities` from RailData to populate `database/station-amenities.sqlite`. The first run combines the [NTES](https://enquiry.indianrail.gov.in/mntes/) and [eRail](https://erail.in/) directories by station code. Add `-- --refresh` to update that list. The import writes each source separately, skips recent successes and confirmed missing results, and retries incomplete lookups on the next run. Use `npm run sync:amenities -- --source=irpsm` to resume just the report import. Run one importer per source at a time. A full pass can take hours.
+
+The `station_amenities_latest` view contains the latest 25-field JSON payload for each station with data and source timestamps in Unix milliseconds. It retains the last successful records even when they are older than the HTTP cache. A [Railway Board classification annexure](https://railduniya.in/wp-content/uploads/2024/09/newcategorisationletter20242510920242762238.pdf) provides the 2023–24 station category only when no current source reports one. A classification alone does not verify any facility. Use `station_directory` for all known station codes and `station_sync` for per-source outcomes. A missing report does not establish that a facility is absent.
+
 ## Train lookup APIs
+
+[Train autocomplete](http://127.0.0.1:3000/api-docs/train-autocomplete) searches the internal directory without making provider requests. Use `GET /api/v1/train-autocomplete/208?count=5` for a number prefix or `GET /api/v1/train-autocomplete/puri` for a partial name. Typing and adjusting the suggestion count do not add usage or log entries. Submitting a search counts one unit per block of up to 10 returned trains. Each suggestion contains `trainNo` and `trainName`. The default limit is 10, adjustable from 1 to 100. Run `npm run sync:trains` to populate an empty directory.
 
 ### Trains by name
 
@@ -49,7 +67,7 @@ Run `npm run sync:trains` to populate the internal directory on a new installati
 | `/api/v1/trains-by-name/request/NTES/bbs` | Search the directory and obtain missing timetable details from NTES. |
 | `/api/v1/trains-by-name/database/NTES/bbs` | Search with saved NTES details only. |
 
-Each result includes `trainNo`, `trainName`, `daysOfRun`, `trainType`, `sourceDeparture`, `travelMinutes` and `scheduleFetchedAt`. Missing details are null. An unmatched query returns an empty list. All five individual providers are supported. `/api/v1/trains-by-name/request/Fallback/bbs?count=20` tries providers in order for each of up to 20 matches.
+Each result includes `trainNo`, `trainName`, `daysOfRun`, `trainType`, `sourceDeparture`, `travelMinutes` and `scheduleFetchedAt`. Missing details are null. An unmatched query returns an empty list. All five individual providers are supported. `/api/v1/trains-by-name/request/Seqential/bbs?count=20` tries providers in order for each of up to 20 matches.
 
 ### Train information and Train by number
 
@@ -57,7 +75,7 @@ All routes use GET. The server listens on `127.0.0.1:3000`. Use five digits for 
 
 | Path | Behaviour |
 | --- | --- |
-| `/api/v1/train-information/request/{provider}/{trainNo}` | Choose `Consensus`, `Fallback` or an individual provider. |
+| `/api/v1/train-information/request/{provider}/{trainNo}` | Choose `Consensus`, `Seqential` or an individual provider. |
 | `/api/v1/train-information/database/{provider}/{trainNo}` | Read an unexpired response without refreshing it. Use Consensus to combine stored schedules locally. |
 | `/api/v1/train-information/{trainNo}` | Compatibility alias for Consensus. |
 
@@ -65,11 +83,11 @@ For example, after saving an NTES response, compare the stored and combined resu
 
 ```sh
 curl http://127.0.0.1:3000/api/v1/train-information/database/NTES/12345
-curl http://127.0.0.1:3000/api/v1/train-information/request/Fallback/12345
+curl http://127.0.0.1:3000/api/v1/train-information/request/Seqential/12345
 curl http://127.0.0.1:3000/api/v1/train-information/database/Consensus/12345
 ```
 
-[Train by number](http://127.0.0.1:3000/api-docs/train-by-number) supports individual providers and Fallback. The short route defaults to NTES. For example, `GET /api/v1/train-by-number/request/NTES/22824` returns `success`, `data.query`, `data.count` and `data.trains`. Each train has `trainNo`, `trainName`, `daysOfRun` and `trainType`. All three endpoints share provider records. Try `GET /api/v1/train-by-number/request/Fallback/20861` for the first available summary.
+[Train by number](http://127.0.0.1:3000/api-docs/train-by-number) supports individual providers and Seqential. The short route defaults to NTES. For example, `GET /api/v1/train-by-number/request/NTES/22824` returns `success`, `data.query`, `data.count` and `data.trains`. Each train has `trainNo`, `trainName`, `daysOfRun` and `trainType`. All three endpoints share provider records. Try `GET /api/v1/train-by-number/request/Seqential/20861` for the first available summary.
 
 Train information returns `data.trainInfo` and `data.route`. The [public field list](RailData/src/api/v1/train-information/public.js) defines the exact shape. Missing scalar values can be null. The first arrival and last departure use `--`. Running days use seven bits starting on Monday.
 
