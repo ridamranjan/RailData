@@ -6,7 +6,12 @@ const { errorResponse } = require("./common/response");
 const schedules = require("./api/v1/train-information/request");
 const byNumber = require("./api/v1/train-by-number/request");
 const stationAmenities = require("./api/v1/station-amenities/request");
-const autocomplete = require("./api/v1/train-autocomplete/request");
+const stationByCode = require("./api/v1/station-by-code/request");
+const directorySearches = new Map([
+    ["station-autocomplete", require("./api/v1/station-autocomplete/request")],
+    ["train-autocomplete", require("./api/v1/train-autocomplete/request")],
+    ["stations-by-name", require("./api/v1/stations-by-name/request")]
+]);
 const byName = require("./api/v1/trains-by-name/request");
 const { readFile } = require("node:fs/promises");
 const { join } = require("node:path");
@@ -45,22 +50,24 @@ function createTrainServer({ databaseFile } = {}) {
         res.setHeader("Content-Type", "application/json; charset=utf-8");
         try {
             const path = req.url.split("?")[0];
-            const match = path.match(/^\/api\/v1\/(train-information|train-by-number|trains-by-name|train-autocomplete|station-amenities)\/(?:(request|database)\/([^/]+)\/)?([^/]+)\/?$/);
+            const match = path.match(/^\/api\/v1\/(train-information|train-by-number|trains-by-name|train-autocomplete|station-autocomplete|stations-by-name|station-by-code|station-amenities)\/(?:(request|database)\/([^/]+)\/)?([^/]+)\/?$/);
             const [, endpoint, mode, requestedProvider, value] = match ?? [];
-            const suggest = endpoint === "train-autocomplete";
-            if (suggest && mode) throw new ApiError("NOT_FOUND");
+            const suggest = directorySearches.has(endpoint);
+            const exactStation = endpoint === "station-by-code";
+            if ((suggest || exactStation) && mode) throw new ApiError("NOT_FOUND");
             const provider = requestedProvider?.toLowerCase() === "fallback" ? "Seqential" : requestedProvider;
             const request = endpoint === "station-amenities" ? stationAmenities : endpoint === "trains-by-name" ? byName : endpoint === "train-by-number" ? byNumber : schedules;
-            const preview = path.match(/^\/playground\/suggestions\/train-autocomplete\/([^/]+)$/);
+            const preview = path.match(/^\/playground\/suggestions\/(train-autocomplete|station-autocomplete)\/([^/]+)$/);
+            const directorySearch = directorySearches.get(preview?.[1] ?? endpoint);
             const nameComparison = path.match(/^\/playground\/comparison\/trains-by-name\/([^/]+)$/);
             const comparison = path.match(/^\/playground\/comparison\/(\d{5})$/);
             const providerLog = [];
-            let usage = suggest || request === byName ? 0 : null;
+            let usage = exactStation || suggest || request === byName ? 0 : null;
             if (match) {
                 const start = performance.now();
                 const safePath = "/api/v1/" + endpoint + "/" + (mode ? mode + "/" +
                     ([...request.providers,"Consensus","Seqential"].find(p=>p.toLowerCase()===provider.toLowerCase()) ?? "unknown") + "/" : "") +
-                    (request === stationAmenities ? (/^[a-zA-Z][a-zA-Z0-9]{0,4}$/.test(value) ? value.toUpperCase() : "invalid") : suggest ? ":query" : request === byName ? ":name" : /^\d{5}$/.test(value) ? value : "invalid");
+                    (exactStation || request === stationAmenities ? (/^[a-zA-Z][a-zA-Z0-9]{0,4}$/.test(value) ? value.toUpperCase() : "invalid") : suggest ? ":query" : request === byName ? ":name" : /^\d{5}$/.test(value) ? value : "invalid");
                 res.once("finish", () => logs.record(safePath, res.statusCode, performance.now()-start, providerLog, usage));
             }
             if (!match && !preview && !comparison && !nameComparison && !assets.has(path) && path !== "/logs/data") throw new ApiError("NOT_FOUND");
@@ -94,6 +101,14 @@ function createTrainServer({ databaseFile } = {}) {
             if (comparison) {
                 return res.end(JSON.stringify(schedules.readComparison(comparison[1], { databaseFile })));
             }
+            if (exactStation) {
+                res.setHeader("Cache-Control","no-store");
+                res.setHeader("X-API-Usage","0");
+                const result = stationByCode(value,{databaseFile});
+                usage = 1;
+                res.setHeader("X-API-Usage","1");
+                return res.end(JSON.stringify(result));
+            }
             if (request === stationAmenities) {
                 res.setHeader("Cache-Control","no-store");
                 const result = await request(value,{provider,databaseFile,signal:controller.signal,storedOnly:mode === "database"});
@@ -101,7 +116,7 @@ function createTrainServer({ databaseFile } = {}) {
             }
             if (preview || suggest || nameComparison || request === byName) {
                 let name;
-                try { name = decodeURIComponent(preview?.[1] ?? nameComparison?.[1] ?? value); }
+                try { name = decodeURIComponent(preview?.[2] ?? nameComparison?.[1] ?? value); }
                 catch { throw new ApiError("BAD_REQUEST"); }
                 const counts = new URLSearchParams(req.url.slice(path.length)).getAll("count");
                 if (counts.length > 1) throw new ApiError("BAD_REQUEST");
@@ -109,9 +124,9 @@ function createTrainServer({ databaseFile } = {}) {
                 if (preview) {
                     res.setHeader("Cache-Control","no-store");
                     res.setHeader("X-API-Usage","0");
-                    return res.end(JSON.stringify(autocomplete(name,{databaseFile,count:counts[0]})));
+                    return res.end(JSON.stringify(directorySearch(name,{databaseFile,count:counts[0]})));
                 }
-                const lookup = suggest ? autocomplete : nameComparison ? byName.compare : mode === "request" ? byName : byName.readStored;
+                const lookup = suggest ? directorySearch : nameComparison ? byName.compare : mode === "request" ? byName : byName.readStored;
                 res.setHeader("Cache-Control","no-store");
                 const result = await lookup(name,{provider,count:counts[0],providerLog,databaseFile,signal:controller.signal});
                 if (!nameComparison) {

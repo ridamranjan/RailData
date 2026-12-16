@@ -30,9 +30,9 @@ test("playground serves local assets and exposes registered providers only", asy
         .filter(entry=>entry.isDirectory()).map(entry=>entry.name);
     assert.deepEqual(endpoints.sort(),folders.sort());
     for (const name of endpoints) {
-        assert.equal(available(name,"seqential"),["train-information","train-by-number","trains-by-name"].includes(name));
+        assert.equal(available(name,"seqential"),name === "train-information");
         assert.equal(available(name,"combined"),name==="train-information");
-        assert.equal(available(name,"request"),["station-amenities","train-autocomplete","train-information","train-by-number","trains-by-name"].includes(name));
+        assert.equal(available(name,"request"),["stations-by-name","station-by-code","station-autocomplete","station-amenities","train-autocomplete","train-information","train-by-number","trains-by-name"].includes(name));
         assert.equal(available(name,"database"),false);
     }
     assert.equal($("#endpoint").val(), "train-information");
@@ -85,7 +85,7 @@ test("docs link every catalog entry and distinguish implemented operations", asy
     for (const option of playground("#endpoint option").toArray()) {
         assert.ok(paths.includes("/api-docs/" + playground(option).val()));
     }
-    assert.equal(home("article tbody a").length,5);
+    assert.equal(home("article tbody a").length,8);
     for (const path of paths) {
         const res = await get(path);
         assert.equal(res.status,200,path);
@@ -109,6 +109,24 @@ test("docs link every catalog entry and distinguish implemented operations", asy
                 assert.equal(Object.keys(body.data).length,25);
                 continue;
             }
+            if (slug === "stations-by-name") {
+                assert.equal(preset.searchParams.get("query"),"howrah");
+                assert.ok($("#curl").text().includes("/api/v1/stations-by-name/howrah?count=10"));
+                assert.equal(body.data.stations[0].stationCode,"HWH");
+                continue;
+            }
+            if (slug === "station-by-code") {
+                assert.equal(preset.searchParams.get("stationCode"),"ASN");
+                assert.ok($("#curl").text().includes("/api/v1/station-by-code/ASN"));
+                assert.equal(body.data.stations[0].stationName,"ASANSOL JN");
+                continue;
+            }
+            if (slug === "station-autocomplete") {
+                assert.equal(preset.searchParams.get("query"),"NDLS");
+                assert.ok($("#curl").text().includes("/api/v1/station-autocomplete/NDLS?count=10"));
+                assert.equal(body.data.stations[0].stationCode,"NDLS");
+                continue;
+            }
             if (slug === "train-autocomplete") {
                 assert.equal(preset.searchParams.get("query"),"20861");
                 assert.equal(preset.searchParams.get("mode"),"request");
@@ -117,7 +135,7 @@ test("docs link every catalog entry and distinguish implemented operations", asy
                 assert.equal($("[data-provider]").length,0);
                 continue;
             }
-            assert.ok($("#curl").text().includes("/api/v1/" + slug + "/request/"));
+            assert.ok($("#curl").text().includes("/api/v1/" + slug + "/"));
             assert.equal(Object.hasOwn(body.data,"route"),slug === "train-information");
             const mode = slug === "train-information" ? "combined" : "request";
             assert.equal(preset.searchParams.get("mode"),mode);
@@ -125,10 +143,15 @@ test("docs link every catalog entry and distinguish implemented operations", asy
             const input = slug === "trains-by-name" ? "trainName" : "trainNo";
             const query = slug === "trains-by-name" ? "bbs" : slug === "train-by-number" ? "22824" : "12345";
             assert.equal(preset.searchParams.get(input),query);
-            assert.ok($("#curl").text().includes("/" + preset.searchParams.get("provider") + "/" + query));
+            if (mode === "request") {
+                assert.equal(preset.searchParams.has("provider"),false);
+                assert.ok($("#curl").text().includes("/api/v1/" + slug + "/" + query));
+                assert.ok($("article").text().includes("Default"));
+                assert.ok(!$("article").text().includes("Seqential"));
+            } else assert.ok($("#curl").text().includes("/request/Consensus/" + query));
             assert.equal(body.data.trainInfo?.train_no ?? body.data.query,query);
             assert.ok($("article table").text().includes(input));
-            const providers = mode === "combined" ? ["Consensus","Seqential",...request.providers] : ["Seqential",...request.providers];
+            const providers = mode === "combined" ? ["Consensus","Seqential",...request.providers] : [];
             assert.deepEqual($("[data-provider]").toArray().map(b=>$(b).attr("data-provider")).sort(),providers.sort());
             if (mode === "request") assert.ok(!$("article").text().includes("Consensus"));
         } else {

@@ -9,13 +9,16 @@ const { providers } = require("./api/v1/train-information/request");
 
 const base = "/api/v1/train-information";
 const routes = [
+    ["stations-by-name","Stations by name","/:query","Search full or partial station names without regard to case. Exact names appear first, followed by prefixes and other matches. Each block of up to 10 returned stations counts as one usage unit. Empty results are free."],
+    ["station-by-code","Station by code","/:stationCode","Find a station by its exact code. Each successful lookup counts as one API request."],
+    ["station-autocomplete","Station autocomplete","/:query","Search by station code prefix or partial name. Exact matches appear first. Playground suggestions are free. Run request counts one unit for every 10 results, rounded up."],
     ["station-amenities","Station amenities","/request/:provider/:stationCode","Look up station facilities, passenger volumes, seating, accessibility and ticketing."],
     ["train-information", "Train information", "/request/:provider/:trainNo",
         "Get a train’s timetable, running days, travel classes and route. Choose Consensus to combine five sources or select an individual provider. Seqential tries IndianRailways, NTES, ConfirmTKT, eRail and RailYatri in order and returns the first successful schedule."],
-    ["train-by-number", "Train by number", "/request/:provider/:trainNo",
+    ["train-by-number", "Train by number", "/:trainNo",
         "Look up a train’s number, name, running days and type. For the complete schedule, use <a href='/api-docs/train-information'>Train information</a>."],
-    ["trains-by-name","Trains by name","/request/:provider/:trainName",
-        "Find distinct train numbers by full or partial name, ordered by number. The selected provider supplies timetable details. Only successfully retrieved schedules are returned. No matches returns an empty trains array."],
+    ["trains-by-name","Trains by name","/:trainName",
+        "Find distinct train numbers by full or partial name, ordered by number. Only successfully retrieved schedules are returned. No matches returns an empty trains array."],
     ["train-autocomplete","Train autocomplete","/:query","Find trains by number prefix or partial name. Exact matches appear first, then prefixes and other name matches. Each train number appears once. Playground suggestions are free. Run request counts one usage unit per block of up to 10 returned trains."]
 ];
 const pages = new Map();
@@ -73,6 +76,13 @@ const exampleData = {
     "train-information": sample,
     "train-by-number": numberSample,
     "trains-by-name": {success:true,data:{query:"bbs",count:nameTrains.length,trains:nameTrains}},
+    "stations-by-name": {success:true,data:{query:"howrah",count:1,stations:[{stationCode:"HWH",stationName:"HOWRAH JN"}]}},
+    "station-by-code": {success:true,data:{query:"ASN",count:1,stations:[{stationCode:"ASN",stationName:"ASANSOL JN"}]}},
+    codeErrors: [
+        {title:"Invalid station code",path:"123",output:errorResponse(new ApiError("INVALID_STATION_CODE"))},
+        {title:"Station not found",path:"ZZZZZ",output:errorResponse(new ApiError("STATION_NOT_FOUND"))}
+    ],
+    "station-autocomplete": {success:true,data:{query:"NDLS",count:1,stations:[{stationCode:"NDLS",stationName:"NEW DELHI"}]}},
     "train-autocomplete": {success:true,data:{query:"20861",count:1,trains:[{trainNo:"20861",trainName:"PURI ADI SF"}]}},
     autocompleteErrors: [{title:"Invalid count",path:"20861?count=0",output:errorResponse(new ApiError("BAD_REQUEST"))}],
     "station-amenities": {success:true,data:require("./api/v1/station-amenities/normalize")({
@@ -83,9 +93,12 @@ const exampleData = {
         waterFacilityCount:116,parkingAvailable:true
     }).data},
     stationErrors: [{title:"Invalid station code",path:"request/RailDrishti/123",output:errorResponse(new ApiError("INVALID_STATION_CODE"))}],
+    numberErrors: [
+        {title:"Invalid train number",path:"00000",output:errorResponse(new ApiError("INVALID_TRAIN_NUMBER"))}
+    ],
     nameErrors: [
-        {title:"Blank train name",path:"request/NTES/%20",output:errorResponse(new ApiError("BAD_REQUEST"))},
-        {title:"Unknown provider",path:"request/Unknown/bbs",output:errorResponse(new ApiError("BAD_REQUEST"))}
+        {title:"Blank train name",path:"%20",output:errorResponse(new ApiError("BAD_REQUEST"))},
+        {title:"Invalid count",path:"bbs?count=0",output:errorResponse(new ApiError("BAD_REQUEST"))}
     ],
     errors: [
         ["Invalid train number","request/NTES/00000","INVALID_TRAIN_NUMBER"],
@@ -97,7 +110,7 @@ const exampleData = {
 };
 function examples(path, available, slug) {
     const summary = slug !== "train-information" && available;
-    const url = "http://127.0.0.1:3000" + path.replace(":stationCode","ASN").replace(":query","20861?count=10").replace(":provider",slug === "station-amenities" ? "RailDrishti" : summary ? "NTES" : "Consensus").replace(":trainNo",summary ? "22824" : "12345").replace(":trainName","bbs?count=10");
+    const url = "http://127.0.0.1:3000" + path.replace(":stationCode","ASN").replace(":query",(exampleData[slug]?.data?.query ?? "") + "?count=10").replace(":provider",slug === "station-amenities" ? "RailDrishti" : summary ? "NTES" : "Consensus").replace(":trainNo",summary ? "22824" : "12345").replace(":trainName","bbs?count=10");
     const response = available ? exampleData[slug] : exampleData.unavailable;
     return `<h2>Code examples</h2>
     <div class="docTools"><button aria-pressed="true" data-lang="curl">cURL</button><button aria-pressed="false" data-lang="js">JavaScript</button><button aria-pressed="false" data-lang="py">Python</button><button data-copy="request">Copy</button></div>
@@ -117,11 +130,19 @@ except HTTPError as error:
     <h2>Expected response</h2>
     <div class="docTools"><b>${available ? "200 OK" : "404 Not Found"} · JSON</b><button data-copy="response">Copy</button></div>
     <pre id="response">${JSON.stringify(response,null,2)}</pre>
-    ${slug === "station-amenities" ? "<p>Illustrative values. Missing or invalid fields are null. Zero and false are reported explicitly.</p>" : slug === "train-autocomplete" ? "<p>No matches return an empty trains array.</p>" : summary ? "<p>Running days start on Monday. Unavailable values can be null.</p>" : available ? "<p>Stops appear in route order. Running days start on Monday. Unavailable values can be null. The first arrival and last departure use two dashes.</p>" : ""}
+    ${slug === "station-amenities" ? "<p>Illustrative values. Missing or invalid fields are null. Zero and false are reported explicitly.</p>" : slug === "station-by-code" ? "<p>Invalid codes return 400. Unknown codes return 404.</p>" : ["stations-by-name","station-autocomplete"].includes(slug) ? "<p>No matches return an empty stations array.</p>" : slug === "train-autocomplete" ? "<p>No matches return an empty trains array.</p>" : summary ? "<p>Running days start on Monday. Unavailable values can be null.</p>" : available ? "<p>Stops appear in route order. Running days start on Monday. Unavailable values can be null. The first arrival and last departure use two dashes.</p>" : ""}
     <a href="/api-docs/status-codes">Status codes and errors →</a>`;
 }
 for (const [slug,title,suffix,description] of routes) {
     const path = "/api/v1/" + slug + suffix;
+    if (slug === "station-by-code") {
+        add(slug,title,"Stations",`<p>${description} For partial matches use <a href="/api-docs/station-autocomplete">Station autocomplete</a>.</p>
+        <div class="routeLine"><b>GET</b> <code>${path}</code></div>
+        <a class="docAction" href="/playground?endpoint=station-by-code&amp;mode=request&amp;stationCode=ASN">Try in Playground</a>
+        <h2>Parameters</h2><table><tbody><tr><th>stationCode</th><td>Required path parameter. Use 1–5 letters or digits beginning with a letter. Case insensitive.</td></tr></tbody></table>
+        ${examples(path,true,slug)}`, "GET");
+        continue;
+    }
     if (slug === "station-amenities") {
         add(slug,title,"Stations",`<p>${description} The Default endpoint type uses Rail Drishti for the station summary. Indian Railways passenger amenities reports add platform fans and lifts, taps and hand pumps, food plaza, electronic train indication and parking information where reported. Eastern Railway and East Coast Railway records confirm reservation windows at selected stations. These figures reflect published inventories and may be dated. When no other information is available, a result can contain just the 2023–24 station category. Unreported values are null.</p>
         <div class="routeLine"><b>GET</b> <code id="docRoute">/api/v1/station-amenities/request/RailDrishti/:stationCode</code></div>
@@ -131,32 +152,35 @@ for (const [slug,title,suffix,description] of routes) {
         ${examples(path,true,slug)}`, "GET");
         continue;
     }
-    if (slug === "train-autocomplete") {
-        add(slug,title,"Schedules",`<p>${description} Run <code>npm run sync:trains</code> to populate a new directory.</p>
+    if (slug.endsWith("-autocomplete") || slug === "stations-by-name") {
+        const station = slug !== "train-autocomplete";
+        add(slug,title,station ? "Stations" : "Schedules",`<p>${description} Run <code>npm run sync:${station ? "amenities" : "trains"}</code> to populate a new directory.</p>
         <div class="routeLine"><b>GET</b> <code>${path}</code></div>
-        <a class="docAction" href="/playground?endpoint=train-autocomplete&amp;mode=request&amp;query=20861">Try in Playground</a>
+        <a class="docAction" href="/playground?endpoint=${slug}&amp;mode=request&amp;query=${exampleData[slug].data.query}">Try in Playground</a>
         <h2>Parameters</h2><table><thead><tr><th>Name</th><th>Location</th><th>Accepted values</th></tr></thead>
-        <tbody><tr><td>query</td><td>Path</td><td>1–160 characters. Keep leading zeros. Encode spaces as %20.</td></tr>
+        <tbody><tr><td>query</td><td>Path</td><td>1–160 characters. ${slug === "stations-by-name" ? "Try Howrah or New Delhi." : station ? "Try NDLS or New Delhi." : "Keep leading zeros."} Encode spaces as %20.</td></tr>
         <tr><td>count</td><td>Query</td><td>Optional, 1–100. Defaults to 10.</td></tr></tbody></table>
         ${examples(path,true,slug)}`, "GET");
         continue;
     }
     const byName = slug === "trains-by-name";
     const individual = slug !== "train-information";
-    const choices = individual ? ["NTES", "Seqential", ...providers.filter(name=>name !== "NTES")] : ["Consensus", "Seqential", ...providers];
+    const choices = ["Consensus", "Seqential", ...providers];
     add(slug,title,"Schedules",`<p>${description}</p>
-    ${individual ? "<p>Seqential tries IndianRailways, NTES, ConfirmTKT, eRail and RailYatri in order, stopping at the first successful schedule for each train.</p>" : ""}
-    <div class="providerPanel">
+    ${individual ? `<p>Endpoint type · Default</p>
+    <div class="routeLine"><b>GET</b> <code>${path}</code></div>
+    <a class="docAction" href="/playground?endpoint=${slug}&amp;mode=request&amp;${byName ? "trainName=bbs" : "trainNo=22824"}">Try in Playground</a>` :
+    `<div class="providerPanel">
         <div class="providerHeading"><strong>Provider</strong><small>${choices.length} options</small></div>
         <div class="providerPills" role="group" aria-label="Provider">
         ${choices.map((name,i)=>`<button data-provider="${name}" aria-pressed="${i===0}">${name}</button>`).join("")}
         </div>
         <div class="routeLine"><b>GET</b> <code id="docRoute">${path.replace(":provider",choices[0])}</code></div>
-        <a id="tryProvider" class="docAction" href="/playground?endpoint=${slug}&amp;mode=${individual ? "request" : "combined"}&amp;provider=${choices[0]}&amp;${byName ? "trainName=bbs" : individual ? "trainNo=22824" : "trainNo=12345"}">Try in Playground</a>
-    </div>
+        <a id="tryProvider" class="docAction" href="/playground?endpoint=${slug}&amp;mode=combined&amp;provider=${choices[0]}&amp;trainNo=12345">Try in Playground</a>
+    </div>`}
     <h2>Path parameters</h2>
     <table><thead><tr><th>Name</th><th>Type</th><th>Required</th><th>Accepted values</th></tr></thead><tbody>
-    <tr><td>provider</td><td>string</td><td>Yes</td><td>${choices.join(", ")} (case insensitive)</td></tr>
+    ${individual ? "" : `<tr><td>provider</td><td>string</td><td>Yes</td><td>${choices.join(", ")} (case insensitive)</td></tr>`}
     ${byName ? "<tr><td>trainName</td><td>string</td><td>Yes</td><td>1–160 characters. Case insensitive. Encode spaces as %20.</td></tr>" :
         "<tr><td>trainNo</td><td>string</td><td>Yes</td><td>Five digits except 00000. Keep leading zeros.</td></tr>"}
     </tbody></table>

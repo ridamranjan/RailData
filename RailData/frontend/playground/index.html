@@ -117,6 +117,9 @@
 </div></fieldset>
 <label id="trainField">Train number<input id="number" value="12345" required pattern="[0-9]{5}" maxlength="5" inputmode="numeric" autocomplete="off" title="Enter a five-digit train number"></label>
 <label id="stationField" hidden>Station code<input id="stationCode" required pattern="[A-Za-z][A-Za-z0-9]{0,4}" maxlength="5" value="ASN" autocomplete="off" disabled></label>
+<label id="stationNameField" hidden>Station name<input id="stationName" value="Delhi" maxlength="160" required autocomplete="off" placeholder="Try Delhi or Howrah" disabled></label>
+<label id="stationQueryField" hidden>Station name or code<input id="stationQuery" list="stationSuggestions" value="NDLS" maxlength="160" required autocomplete="off" placeholder="Try NDLS or Delhi" disabled></label>
+<datalist id="stationSuggestions"></datalist>
 <label id="suggestField" hidden>Train name or number<input id="suggestQuery" list="trainSuggestions" value="208" maxlength="160" required autocomplete="off" placeholder="Try 208 or PURI" disabled></label>
 <datalist id="trainSuggestions"></datalist>
 <label id="nameField" hidden>Train name<input id="trainName" value="bbs" required maxlength="160" placeholder="Full or partial name" disabled></label>

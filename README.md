@@ -2,7 +2,7 @@
 
 RailData provides Indian train schedules from five providers. Consensus combines their results into one timetable. The playground’s Comparison tab shows which sources supplied each field in the stored combination.
 
-The [Node.js app](RailData/) supports **Train information** for full schedules, **Train by number** for summaries, **Trains by name** for name searches and **Train autocomplete** for suggestions. Select **Default** under **Station amenities** to look up a station by code. The playground marks 33 other endpoints as planned.
+The [Node.js app](RailData/) supports **Train information** for full schedules, **Train by number** for summaries, **Trains by name** for name searches and **Train autocomplete** for suggestions. Use **Station by code** for an exact lookup, **Stations by name** for a name search, **Station autocomplete** for suggestions and **Station amenities** for facilities. All lookups except Train information use **Default** in the playground. The playground marks 30 other endpoints as planned.
 
 ## Run the playground
 
@@ -55,6 +55,12 @@ The `station_amenities_latest` view contains the latest 25-field JSON payload fo
 
 ## Train lookup APIs
 
+[Stations by name](http://127.0.0.1:3000/api-docs/stations-by-name) searches full or partial station names in the station directory. Try `GET /api/v1/stations-by-name/new%20delhi?count=5`. The search ignores case and ranks exact names before prefixes and other matches. The limit defaults to 10 and accepts 1–100. Each block of up to 10 returned stations counts as one usage unit. No matches return an empty `stations` array with zero usage.
+
+[Station by code](http://127.0.0.1:3000/api-docs/station-by-code) accepts an exact code such as `GET /api/v1/station-by-code/ndls`. It returns the uppercase query, a count of one and a single entry in `data.stations` with `stationCode` and `stationName`. Invalid codes return 400 and unknown codes return 404. Only successful lookups count toward usage.
+
+[Station autocomplete](http://127.0.0.1:3000/api-docs/station-autocomplete) searches the station directory in `database/station-amenities.sqlite`. Try `GET /api/v1/station-autocomplete/NDLS` or `GET /api/v1/station-autocomplete/delhi?count=5`. Each match in `data.stations` contains `stationCode` and `stationName`. The limit defaults to 10 and accepts 1–100. Typing is free. Submitted requests count one unit per 10 results, rounded up. An empty directory returns no matches. Run `npm run sync:amenities` to populate it.
+
 [Train autocomplete](http://127.0.0.1:3000/api-docs/train-autocomplete) searches the internal directory without making provider requests. Use `GET /api/v1/train-autocomplete/208?count=5` for a number prefix or `GET /api/v1/train-autocomplete/puri` for a partial name. Typing and adjusting the suggestion count do not add usage or log entries. Submitting a search counts one unit per block of up to 10 returned trains. Each suggestion contains `trainNo` and `trainName`. The default limit is 10, adjustable from 1 to 100. Run `npm run sync:trains` to populate an empty directory.
 
 ### Trains by name
@@ -64,10 +70,9 @@ Run `npm run sync:trains` to populate the internal directory on a new installati
 | GET path | Behaviour |
 | --- | --- |
 | `/api/v1/trains-by-name/bbs` | Search across the directory using available schedules. |
-| `/api/v1/trains-by-name/request/NTES/bbs` | Search the directory and obtain missing timetable details from NTES. |
-| `/api/v1/trains-by-name/database/NTES/bbs` | Search with saved NTES details only. |
 
-Each result includes `trainNo`, `trainName`, `daysOfRun`, `trainType`, `sourceDeparture`, `travelMinutes` and `scheduleFetchedAt`. Missing details are null. An unmatched query returns an empty list. All five individual providers are supported. `/api/v1/trains-by-name/request/Seqential/bbs?count=20` tries providers in order for each of up to 20 matches.
+Each result includes `trainNo`, `trainName`, `daysOfRun`, `trainType`, `sourceDeparture`, `travelMinutes` and `scheduleFetchedAt`. Missing details are null. An unmatched query returns an empty list. The playground offers only Default for this lookup.
+
 
 ### Train information and Train by number
 
@@ -87,7 +92,8 @@ curl http://127.0.0.1:3000/api/v1/train-information/request/Seqential/12345
 curl http://127.0.0.1:3000/api/v1/train-information/database/Consensus/12345
 ```
 
-[Train by number](http://127.0.0.1:3000/api-docs/train-by-number) supports individual providers and Seqential. The short route defaults to NTES. For example, `GET /api/v1/train-by-number/request/NTES/22824` returns `success`, `data.query`, `data.count` and `data.trains`. Each train has `trainNo`, `trainName`, `daysOfRun` and `trainType`. All three endpoints share provider records. Try `GET /api/v1/train-by-number/request/Seqential/20861` for the first available summary.
+[Train by number](http://127.0.0.1:3000/api-docs/train-by-number) uses Default in the playground. `GET /api/v1/train-by-number/22824` uses NTES and returns `success`, `data.query`, `data.count` and `data.trains`. Each train has `trainNo`, `trainName`, `daysOfRun` and `trainType`. Existing provider-specific URLs remain supported for both lookups.
+
 
 Train information returns `data.trainInfo` and `data.route`. The [public field list](RailData/src/api/v1/train-information/public.js) defines the exact shape. Missing scalar values can be null. The first arrival and last departure use `--`. Running days use seven bits starting on Monday.
 
