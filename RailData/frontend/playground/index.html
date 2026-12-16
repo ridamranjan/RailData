@@ -126,22 +126,25 @@
 <div id="output" tabindex="0"></div>
 </section></div>
 
-<section class="panel" id="codeMenu" hidden aria-labelledby="codeTitle">
-<h2 id="codeTitle" data-icon="code">Train information</h2>
-<div class="codeBody">
-<label>Example<select id="scenario">
-<option value="current">Current request</option>
-<option value="combined">Combined · Train 12345</option>
-<option value="live">Live provider · NTES</option>
-<option value="invalid">Invalid train number · 400</option>
-<option value="missing">Missing train · 404</option>
-</select></label>
-<code id="examplePath"></code>
-<div class="tools"><div id="languages"><button class="active">cURL</button><button>JavaScript</button><button>Python</button></div>
-<button id="copyCode" data-icon="copy" title="Copy code" aria-label="Copy code"></button></div>
-<pre id="snippet"></pre>
-<div class="tools"><strong id="expectedTitle">Expected output</strong><button id="copyExpected" data-icon="copy" aria-label="Copy expected output" title="Copy expected output"></button></div>
-<pre id="expected"></pre>
-</div></section></main>
+<section id="codeMenu" hidden aria-label="Code examples">
+<div id="exampleData" hidden><!-- examples --></div>
+<aside class="panel exampleSidebar">
+<label>Endpoints<input type="search" id="exampleSearch" placeholder="Find an endpoint" autocomplete="off"></label>
+<div id="exampleEndpoints" role="group" aria-label="Endpoint"></div>
+</aside>
+<div class="exampleMain">
+<div class="panel exampleControls">
+<h2 id="codeTitle"></h2>
+<div class="exampleFilters">
+<div id="categories" role="group" aria-label="Example category">
+<button class="active" data-category="all">All</button>
+<button data-category="live">Live providers</button>
+<button data-category="combined">Consensus</button>
+<button data-category="errors">Errors</button>
+</div>
+<div id="languages" role="group" aria-label="Language"><button class="active">cURL</button><button>JavaScript</button><button>Python</button></div>
+</div></div>
+<div id="exampleCards"></div></div>
+</section></main>
 <div role="status" id="toast" hidden></div>
 </body></html>

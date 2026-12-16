@@ -8,10 +8,11 @@ const { errorResponse } = require("./common/response");
 const { providers } = require("./api/v1/train-information/request");
 
 const base = "/api/v1/train-information";
-const choices = ["Consensus", ...providers];
 const routes = [
     ["train-information", "Train information", "/request/:provider/:trainNo",
-        "Get a train’s timetable, running days, travel classes and route. Choose Consensus to combine five sources or select an individual provider."]
+        "Get a train’s timetable, running days, travel classes and route. Choose Consensus to combine five sources or select an individual provider."],
+    ["train-by-number", "Train by number", "/request/:provider/:trainNo",
+        "Look up a train’s number, name, running days and type. For the complete schedule, use <a href='/api-docs/train-information'>Train information</a>."]
 ];
 const pages = new Map();
 function add(slug, title, group, body, badge = "") {
@@ -23,7 +24,7 @@ add("", "Introduction", "Getting started", `
 <a class="docAction" href="/api-docs/quick-start">Quick start →</a> <a class="docAction" href="/playground">Open playground ↗</a>
 <h2>Available endpoints</h2>
 <table><thead><tr><th>Operation</th><th>REST route</th></tr></thead><tbody>
-${routes.map(([slug,title,path])=>`<tr><td><a href="/api-docs/${slug}">${title} →</a></td><td><b>GET</b> ${base}${path}</td></tr>`).join("")}
+${routes.map(([slug,title,path])=>`<tr><td><a href="/api-docs/${slug}">${title} →</a></td><td><b>GET</b> /api/v1/${slug}${path}</td></tr>`).join("")}
 </tbody></table><p>Pages marked Planned describe unavailable operations. Their inputs and response formats have yet to be defined.</p>`);
 add("installation","Installation","Getting started",`
 <p>Install Node.js 22.13 or newer. From the RailData directory containing package.json, run these commands.</p>
@@ -46,9 +47,24 @@ const sample = {
             stationNameHindi:"हावड़ा जं",division:"HWH",daysOfArrival:"DAILY",directionChangeCount:0}]
     }
 };
-function examples(path, available) {
-    const url = "http://127.0.0.1:3000" + path.replace(":provider","Consensus").replace(":trainNo","12345");
-    const response = available ? sample : errorResponse(new ApiError("NOT_FOUND"));
+const numberSample = {success:true,data:{query:"22824",count:1,trains:[
+        {trainNo:"22824",trainName:"BBS TEJAS RAJ",daysOfRun:"TUE, WED, THU, SAT",trainType:"RAJDHANI"}
+    ]}};
+const exampleData = {
+    unavailable: errorResponse(new ApiError("NOT_FOUND")),
+    "train-information": sample,
+    "train-by-number": numberSample,
+    errors: [
+        ["Invalid train number","request/NTES/00000","INVALID_TRAIN_NUMBER"],
+        ["Unknown provider","request/Unknown/12345","BAD_REQUEST"],
+        ["Missing train","database/NTES/99999","TRAIN_NOT_FOUND"],
+        ["CAPTCHA required","request/IndianRailways/12345","CAPTCHA_REQUIRED"],
+        ["Provider unavailable","request/NTES/12345","SERVICE_UNAVAILABLE"]
+    ].map(([title,path,code])=>({title,path,output:errorResponse(new ApiError(code))}))
+};
+function examples(path, available, summary = false) {
+    const url = "http://127.0.0.1:3000" + path.replace(":provider",summary ? "NTES" : "Consensus").replace(":trainNo",summary ? "22824" : "12345");
+    const response = summary ? numberSample : available ? sample : errorResponse(new ApiError("NOT_FOUND"));
     return `<h2>Code examples</h2>
     <div class="docTools"><button aria-pressed="true" data-lang="curl">cURL</button><button aria-pressed="false" data-lang="js">JavaScript</button><button aria-pressed="false" data-lang="py">Python</button><button data-copy="request">Copy</button></div>
     <pre id="curl" data-example>curl "${url}"</pre>
@@ -67,25 +83,27 @@ except HTTPError as error:
     <h2>Expected response</h2>
     <div class="docTools"><b>${available ? "200 OK" : "404 Not Found"} · JSON</b><button data-copy="response">Copy</button></div>
     <pre id="response">${JSON.stringify(response,null,2)}</pre>
-    ${available ? "<p>Stops appear in route order. Running days start on Monday. Unavailable values can be null. The first arrival and last departure use two dashes.</p>" : ""}
+    ${summary ? "<p>Running days start on Monday. Unavailable values can be null.</p>" : available ? "<p>Stops appear in route order. Running days start on Monday. Unavailable values can be null. The first arrival and last departure use two dashes.</p>" : ""}
     <a href="/api-docs/status-codes">Status codes and errors →</a>`;
 }
 for (const [slug,title,suffix,description] of routes) {
-    const path = base + suffix;
+    const path = "/api/v1/" + slug + suffix;
+    const byNumber = slug === "train-by-number";
+    const choices = byNumber ? ["NTES", ...providers.filter(name=>name !== "NTES")] : ["Consensus", ...providers];
     add(slug,title,"Schedules",`<p>${description}</p>
     <div class="providerPanel">
         <div class="providerHeading"><strong>Provider</strong><small>${choices.length} options</small></div>
         <div class="providerPills" role="group" aria-label="Provider">
         ${choices.map((name,i)=>`<button data-provider="${name}" aria-pressed="${i===0}">${name}</button>`).join("")}
         </div>
-        <div class="routeLine"><b>GET</b> <code id="docRoute">${path.replace(":provider","Consensus")}</code></div>
-        <a id="tryProvider" class="docAction" href="/playground?endpoint=train-information&amp;mode=combined&amp;provider=Consensus&amp;trainNo=12345">Try in Playground</a>
+        <div class="routeLine"><b>GET</b> <code id="docRoute">${path.replace(":provider",choices[0])}</code></div>
+        <a id="tryProvider" class="docAction" href="/playground?endpoint=${slug}&amp;mode=${byNumber ? "request" : "combined"}&amp;provider=${choices[0]}&amp;trainNo=${byNumber ? "22824" : "12345"}">Try in Playground</a>
     </div>
     <h2>Path parameters</h2>
     <table><thead><tr><th>Name</th><th>Type</th><th>Required</th><th>Accepted values</th></tr></thead><tbody>
     <tr><td>provider</td><td>string</td><td>Yes</td><td>${choices.join(", ")} (case insensitive)</td></tr>
     <tr><td>trainNo</td><td>string</td><td>Yes</td><td>Five digits except 00000. Keep leading zeros.</td></tr>
-    </tbody></table>${examples(path,true)}`, "GET");
+    </tbody></table>${examples(path,true,slug === "train-by-number")}`, "GET");
 }
 add("status-codes","Status codes","Reference",`
 <p>Check the HTTP status and the JSON success flag. Errors include a code and a message.</p>
@@ -112,4 +130,4 @@ function render(template,slug) {
         .replace("<!-- sidebar -->",links)
         .replace("<!-- page -->",`<small>${page.group} / ${page.badge || "RailData"}</small><h1>${slug ? page.title : "API documentation"}</h1>${page.body}`);
 }
-module.exports = {pages,render};
+module.exports = {pages,render,exampleData};

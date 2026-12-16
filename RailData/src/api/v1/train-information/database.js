@@ -8,6 +8,7 @@ const providerOrder = ["IndianRailways", "NTES", "RailYatri", "ConfirmTKT", "eRa
 
 const defaultFile = path.resolve(__dirname, "../../../../database/train-information.sqlite");
 const maxAgeMs = 24 * 60 * 60 * 1000;
+const directory = require("./directory");
 
 // Existing databases already record UTC fetch times. Reads never extend the lifetime.
 function freshPayload(row, trainNumber, now) {
@@ -49,6 +50,7 @@ function open(file = defaultFile) {
                 PRIMARY KEY (provider, train_no)
             ) STRICT;
         `);
+        directory.initialize(db);
         return db;
     } catch (error) {
         db.close();
@@ -99,6 +101,7 @@ function save(provider, result, file, schedule) {
             VALUES (?, ?, ?, ?) ON CONFLICT(provider, train_no) DO UPDATE SET
             fetched_at = excluded.fetched_at, payload = excluded.payload`)
             .run(provider, number, now, JSON.stringify(result));
+        directory.save(db, provider, number, result.data.trainInfo.train_name, now);
         if (schedule) {
             db.prepare("INSERT OR REPLACE INTO provider_schedules VALUES (?, ?, ?, ?)")
                 .run(provider, number, now, JSON.stringify(schedule));
@@ -136,4 +139,18 @@ function readAll(trainNumber, file = defaultFile) {
     }
 }
 
-module.exports = { save, read, readAll, backfill };
+function importDirectory(entries, file) {
+    const db = open(file);
+    try {
+        return directory.importList(db, entries);
+    } finally { db.close(); }
+}
+
+function searchDirectory(params, file) {
+    const db = open(file);
+    try {
+        return directory.search(db, params, providerOrder);
+    } finally { db.close(); }
+}
+
+module.exports = { save, read, readAll, backfill, importDirectory, searchDirectory };

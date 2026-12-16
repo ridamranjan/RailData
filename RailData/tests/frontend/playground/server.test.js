@@ -31,7 +31,7 @@ test("playground serves local assets and exposes registered providers only", asy
     assert.deepEqual(endpoints.sort(),folders.sort());
     for (const name of endpoints) {
         assert.equal(available(name,"combined"),name==="train-information");
-        assert.equal(available(name,"request"),name==="train-information");
+        assert.equal(available(name,"request"),["train-information","train-by-number"].includes(name));
         assert.equal(available(name,"database"),false);
     }
     assert.equal($("#endpoint").val(), "train-information");
@@ -42,8 +42,13 @@ test("playground serves local assets and exposes registered providers only", asy
     assert.deepEqual($("#endpointType input").toArray().map(input=>$(input).val()), ["combined","request"]);
     assert.equal($("#compareTab").text(), "Comparison");
     assert.equal($("header #showCode").attr("href"), "/playground#code-examples");
-    assert.equal($("main section#codeMenu[hidden] #snippet").length, 1);
-    assert.equal($("#codeMenu #expected").length, 1);
+    assert.equal($("#codeMenu select").length,0);
+    assert.equal($("#codeMenu #exampleCards").length,1);
+    assert.deepEqual($("#categories button").toArray().map(b=>$(b).text()),["All","Live providers","Consensus","Errors"]);
+    const samples = JSON.parse($("#exampleData").text());
+    assert.equal(samples.unavailable.status,404);
+    assert.equal(samples["train-by-number"].data.query,"22824");
+    assert.ok(samples.errors.every(item=>item.output.status >= 400));
     assert.equal($("dialog#codeMenu").length, 0);
     for (const [path, type] of [
         ["/", "text/html"], ["/playground/", "text/html"],
@@ -77,7 +82,7 @@ test("docs link every catalog entry and distinguish implemented operations", asy
     for (const option of playground("#endpoint option").toArray()) {
         assert.ok(paths.includes("/api-docs/" + playground(option).val()));
     }
-    assert.equal(home("article tbody a").length,1);
+    assert.equal(home("article tbody a").length,2);
     for (const path of paths) {
         const res = await get(path);
         assert.equal(res.status,200,path);
@@ -93,18 +98,29 @@ test("docs link every catalog entry and distinguish implemented operations", asy
         if (badge === "GET") {
             const preset = new URL(action.attr("href"),"http://localhost");
             assert.equal(preset.pathname,"/playground");
-            const mode = "combined";
+            const slug = path.split("/").at(-1);
+            assert.equal(preset.searchParams.get("endpoint"),slug);
+            assert.ok($("#curl").text().includes("/api/v1/" + slug + "/request/"));
+            assert.equal(Object.hasOwn(body.data,"route"),slug === "train-information");
+            const mode = slug === "train-by-number" ? "request" : "combined";
             assert.equal(preset.searchParams.get("mode"),mode);
             assert.ok(available(preset.searchParams.get("endpoint"),mode));
-            assert.ok($("#curl").text().includes("/" + preset.searchParams.get("provider") + "/12345"));
-            assert.ok(body.data.trainInfo.train_no);
+            const number = slug === "train-by-number" ? "22824" : "12345";
+            assert.equal(preset.searchParams.get("trainNo"),number);
+            assert.ok($("#curl").text().includes("/" + preset.searchParams.get("provider") + "/" + number));
+            assert.equal(body.data.trainInfo?.train_no ?? body.data.trains[0].trainNo,number);
             assert.ok($("article table").text().includes("trainNo"));
-            assert.deepEqual($("[data-provider]").toArray().map(b=>$(b).attr("data-provider")),["Consensus",...request.providers]);
+            const providers = mode === "combined" ? ["Consensus",...request.providers] : [...request.providers];
+            assert.deepEqual($("[data-provider]").toArray().map(b=>$(b).attr("data-provider")).sort(),providers.sort());
+            if (slug === "train-by-number") assert.ok(!$("article").text().includes("Consensus"));
         } else {
             assert.equal(body.error.code,"NOT_FOUND");
         }
     }
     assert.equal((await get("/docs/unknown")).status,404);
+    assert.equal((await get("/docs/train-directory")).status,404);
+    assert.equal((await get("/api-docs/train-directory")).status,404);
+    assert.ok(!paths.includes("/api-docs/train-directory"));
     assert.equal((await get("/docs/train-information/request")).status,200);
     assert.deepEqual(await (await get("/logs/data")).json(),[]);
 });

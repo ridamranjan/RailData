@@ -20,7 +20,7 @@ async function loadSchedules(number, providers, get = fetch) {
     }
 }
 
-function compareRows(records, route) {
+function compareRows(records, route, byNumber = false) {
     const rows = [];
     const selected = records.at(-1)?.selected;
     function add(group, label, values, source) {
@@ -36,6 +36,14 @@ function compareRows(records, route) {
         rows.push({group, label, values, missing, conflict, gap, source});
     }
     const read = getter => records.map(r => r.data && getter(r.data));
+    if (byNumber) {
+        for (const [field,label] of Object.entries({train_no:"Train number",train_name:"Train name",running_days:"Days of run",type:"Train type"})) {
+            add("", label, read(({trainInfo}) => field === "running_days"
+                ? ["MON","TUE","WED","THU","FRI","SAT","SUN"].filter((_,i)=>trainInfo.running_days?.[i]==="1").join(", ") || null
+                : trainInfo[field]), selected?.trainInfo[field]);
+        }
+        return rows;
+    }
     if (!route) {
         const labels = {
             train_no:"Train number",train_name:"Train name",type:"Train type",type_code:"Type code",
@@ -79,7 +87,8 @@ function compareRows(records, route) {
 }
 
 function available(endpoint, mode, version = "v1") {
-    return version === "v1" && endpoint === "train-information" && ["combined","request"].includes(mode);
+    return version === "v1" && (endpoint === "train-information" && ["combined","request"].includes(mode)
+        || endpoint === "train-by-number" && mode === "request");
 }
 
 function matchesEndpoint(id, query) {
@@ -227,10 +236,24 @@ $("toggleEndpoints").onclick = ()=>{
     else { search.focus(); openPicker(); search.select(); }
 };
 const preset = new URLSearchParams(location.search);
-if (location.pathname === "/playground") $("showCode").href = "#code-examples";
-if (available(preset.get("endpoint"), preset.get("mode"))) {
+const saved = preset.has("endpoint") && !history.state?.railData ? {} : railSession.saved;
+$("showCode").href = "#code-examples";
+if (saved.endpoint && [...select.options].some(option=>option.value === saved.endpoint)) {
+    select.value = saved.endpoint;
+    mode.value = saved.mode;
+    source.value = saved.source;
+    $("number").value = saved.number;
+    data = saved.data;
+    lastPath = saved.lastPath;
+    $("section").selectedIndex = saved.section;
+    $("diffOnly").checked = saved.diff;
+    for (const id of ["languages","views"]) {
+        for (const button of $(id).children) button.classList.toggle("active",button.textContent === saved[id]);
+    }
+    if (data) $("metrics").replaceChildren(...saved.metrics.map(text=>el("span",text)));
+} else if (available(preset.get("endpoint"), preset.get("mode")) || preset.get("endpoint")==="train-by-number") {
     select.value = preset.get("endpoint");
-    mode.value = preset.get("mode");
+    mode.value = select.value === "train-by-number" ? "request" : preset.get("mode");
     source.value = providers.includes(preset.get("provider")) ? preset.get("provider") : "NTES";
     if (/^\d{5}$/.test(preset.get("trainNo"))) $("number").value = preset.get("trainNo");
 }
@@ -244,6 +267,10 @@ function status(id, enabled) {
     $(id).classList.toggle("offline", !enabled);
 }
 function refresh() {
+    const byNumber = select.value === "train-by-number";
+    const combined = $("endpointType").querySelector('[value="combined"]');
+    combined.closest("label").hidden = byNumber;
+    if (byNumber) mode.value = "request";
     const versions = [...$("endpointVersion").querySelectorAll("input")].filter(radio=>{
         const supported = available(select.value, mode.value, radio.value);
         radio.closest("label").hidden = !supported;
@@ -252,7 +279,6 @@ function refresh() {
     $("endpointVersion").hidden = !versions.length;
     if (versions.length && !versions.some(r=>r.checked)) versions[0].checked = true;
     const enabled = canRun();
-    const live = mode.value === "request";
     status("endpointStatus", Array.from(mode).some(r=>available($("endpoint").value,r.value)));
     status("typeStatus", enabled);
     $("run").disabled = !enabled;
@@ -319,6 +345,19 @@ function render() {
     output.replaceChildren(box);
     if (!data.success) {
         box.append(el("h3",data.error.code),el("p",data.error.message));
+        return;
+    }
+    if (data.data.trains) {
+        const {query,count,trains} = data.data;
+        box.append(el("h3",query + " · " + count + (count === 1 ? " match" : " matches")));
+        for (const train of trains) {
+            const card = el("div","","ticket");
+            card.append(el("h3",train.trainNo + " · " + (train.trainName || "Unknown")),
+                el("div",train.trainType || "Type unavailable"));
+            const days = el("div","Runs on","classList");
+            for (const day of train.daysOfRun?.split(", ") ?? ["Unknown"]) days.append(el("span",day));
+            box.append(card,days);
+        }
         return;
     }
     const {trainInfo:t,route} = data.data;
@@ -401,46 +440,128 @@ document.addEventListener("keydown",event=>{
         ($("comparison").hidden ? $("form") : $("compareForm")).requestSubmit();
     }
 });
-function drawCode() {
-    const example = $("scenario").value;
-    const path = example === "current" ? endpoint() : "/api/v1/train-information/" +
-        ({combined:"request/Consensus/12345", live:"request/NTES/12345", invalid:"request/Consensus/00000", missing:"database/Consensus/99999"})[example];
-    const url = location.origin + path;
-    const number = path.split("/").at(-1);
-    $("examplePath").textContent = "GET " + path;
-    const language = $("languages").querySelector(".active").textContent;
-    $("snippet").textContent = {
-        cURL: 'curl -X GET "' + url + '"',
-        JavaScript: 'const response = await fetch("' + url + '");\nconsole.log(await response.json());',
-        Python: 'import requests\n\nresponse = requests.get("' + url + '", timeout=130)\nprint(response.json())'
-    }[language];
-    const invalid = number === "00000";
-    const missing = example === "missing";
-    const actual = path === lastPath && data && !missing;
-    let result = actual ? data : null;
-    if (invalid || missing) result = {
-        success:false, status:invalid ? 400 : 404,
-        error: invalid ? {code:"INVALID_TRAIN_NUMBER",message:"The train number is invalid."}
-            : {code:"TRAIN_NOT_FOUND",message:"The train was not found."}
+const samples = JSON.parse($("exampleData").textContent);
+const exampleEndpoints = [...select.options];
+let exampleSlug = exampleEndpoints.some(o=>o.value === saved.exampleSlug) ? saved.exampleSlug : select.value;
+let explorerSlug = select.value;
+let category = saved.category || "all";
+const exampleList = $("exampleEndpoints");
+function badge(enabled) {
+    return el("span",enabled ? "Available" : "Unavailable","availability" + (enabled ? "" : " offline"));
+}
+function filterExamples() {
+    const query = $("exampleSearch").value;
+    let matches = 0;
+    for (const button of exampleList.querySelectorAll("button")) {
+        button.hidden = !matchesEndpoint(button.dataset.endpoint,query);
+        if (!button.hidden) matches++;
+    }
+    $("noExamples").hidden = matches > 0;
+}
+for (const option of exampleEndpoints) {
+    const button = el("button",option.textContent);
+    button.dataset.endpoint = option.value;
+    button.append(badge(available(option.value,"request")));
+    button.onclick = ()=>{
+        exampleSlug = option.value;
+        category = "all";
+        drawCode();
+        window.scrollTo(0,0);
     };
-    const info = {train_no:number};
-    if (number === "12345") Object.assign(info,{train_name:"SARAIGHAT EXP",from_stn_code:"HWH",to_stn_code:"GHY"});
-    const sample = {success:true,data:{trainInfo:info,route:[{stnCode:number==="12345"?"HWH":"EXAMPLE",arrival:"--"}]}};
-    $("expectedTitle").textContent = (actual ? "Last response · " : "Expected output · ") + (result?.status ?? 200);
-    $("expected").textContent = JSON.stringify(result ?? sample,null,2);
+    exampleList.append(button);
+}
+exampleList.append(el("p","No matching endpoints","noExamples"));
+exampleList.lastChild.id = "noExamples";
+$("exampleSearch").value = saved.exampleSearch || "";
+$("exampleSearch").oninput = filterExamples;
+filterExamples();
+
+function codeBlock(title, text, label) {
+    const box = el("div","","codeBlock");
+    const bar = el("div","","tools");
+    const button = el("button","Copy");
+    button.setAttribute("aria-label","Copy " + title + " for " + label);
+    icon(button,"copy");
+    button.onclick = ()=>copy(text);
+    bar.append(el("b",title),button);
+    box.append(bar,el("pre",text));
+    return box;
+}
+function exampleCard(item, language) {
+    const card = el("article","","panel exampleCard");
+    const heading = el("h3",item.title);
+    const status = item.output.status || 200;
+    icon(heading,status >= 400 ? "braces" : item.kind === "combined" ? "layers" : "signal");
+    heading.append(el("span",String(status),status >= 400 ? "failure" : "success"));
+    const path = el("code",item.path,"examplePath");
+    path.prepend(el("b","GET"));
+    const url = location.origin + item.path;
+    const snippet = {
+        cURL:'curl -X GET "' + url + '"',
+        JavaScript:'const response = await fetch("' + url + '");\nconst result = await response.json();\nconsole.log(result);',
+        Python:'import requests\n\nresponse = requests.get("' + url + '", timeout=130)\nprint(response.json())'
+    }[language];
+    const body = el("div","","exampleBody");
+    body.append(codeBlock(language,snippet,item.title),
+        codeBlock(item.actual ? "Last response" : "Expected output",JSON.stringify(item.output,null,2),item.title));
+    card.append(heading,path,body);
+    return card;
+}
+function drawCode() {
+    const slug = exampleSlug;
+    const enabled = available(slug,"request");
+    const combined = available(slug,"combined");
+    const base = "/api/v1/" + slug;
+    const number = slug === "train-by-number" ? "22824" : "12345";
+    const option = exampleEndpoints.find(o=>o.value === slug);
+    $("codeTitle").replaceChildren(option.textContent,badge(enabled));
+    for (const b of exampleList.querySelectorAll("button")) {
+        b.setAttribute("aria-pressed",String(b.dataset.endpoint === slug));
+    }
+    if (!enabled || (!combined && category === "combined")) category = "all";
+    for (const b of $("categories").children) {
+        b.hidden = (!enabled && b.dataset.category !== "all") || (b.dataset.category === "combined" && !combined);
+        b.classList.toggle("active",b.dataset.category === category);
+        b.setAttribute("aria-pressed",String(b.dataset.category === category));
+    }
+    for (const b of $("languages").children) b.setAttribute("aria-pressed",String(b.classList.contains("active")));
+    const language = $("languages").querySelector(".active").textContent;
+    const cards = [];
+    if (enabled) {
+        for (const provider of providers) cards.push({kind:"live",title:provider,path:base+"/request/"+provider+"/"+number,output:samples[slug]});
+        if (combined) cards.push({kind:"combined",title:"Consensus",path:base+"/request/Consensus/"+number,output:samples[slug]});
+        if (slug === select.value && canRun() && $("number").checkValidity() && $("number").value !== "00000") {
+            const path = endpoint();
+            const current = cards.find(item=>item.path === path);
+            if (data && lastPath === path) {
+                if (current) Object.assign(current,{output:data,actual:true});
+                else cards.unshift({kind:mode.value === "combined" ? "combined" : "live",title:"Current request",path,output:data,actual:true});
+            }
+        }
+        for (const error of samples.errors) cards.push({...error,kind:"errors",path:base+"/"+error.path.replace("/12345","/"+number)});
+    } else {
+        cards.push({title:"Endpoint unavailable",path:base,output:samples.unavailable});
+    }
+    const visible = cards.filter(item=>category === "all" || item.kind === category);
+    $("exampleCards").replaceChildren(...visible.map(item=>exampleCard(item,language)));
 }
 function prepareCode() {
-    const valid = canRun() && $("number").checkValidity();
-    $("scenario").options[0].disabled = !valid;
-    $("scenario").value = valid ? "current" : "combined";
+    if (explorerSlug !== select.value) {
+        exampleSlug = explorerSlug = select.value;
+        $("exampleSearch").value = "";
+        filterExamples();
+        category = "all";
+    }
     drawCode();
+    if (saved.exampleSidebar != null) exampleList.scrollTop = saved.exampleSidebar;
 }
-$("scenario").onchange = drawCode;
+for (const button of $("categories").children) button.onclick = ()=>{
+    category = button.dataset.category;
+    drawCode();
+};
 tabs("languages",drawCode);
-$("copyExpected").onclick = ()=>copy($("expected").textContent);
 tabs("views",render);
 $("copyUrl").onclick = ()=>copy(location.origin+endpoint());
-$("copyCode").onclick = ()=>copy($("snippet").textContent);
 $("copy").onclick = ()=>copy(JSON.stringify(data,null,2));
 $("download").onclick = ()=>{
     const a = document.createElement("a");
@@ -450,11 +571,12 @@ $("download").onclick = ()=>{
     setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 let records = [];
-let currentNumber;
+let currentNumber = saved.currentNumber;
+let previousInput = saved.number;
 function drawComparison() {
-    const rows = compareRows(records, $("section").selectedIndex === 1);
+    const rows = compareRows(records, $("section").selectedIndex === 1, select.value === "train-by-number");
     const changed = rows.filter(r=>r.conflict || r.gap);
-    const available = records.slice(0,-1).filter(r=>r.data).length;
+    const available = records.filter(r=>r.provider !== "Combined" && r.data).length;
     $("counts").textContent = available + " of " + providers.length + " providers · " +
         changed.length + " differing fields";
     const table = el("table","");
@@ -524,6 +646,7 @@ async function compare(event) {
     const controls = $("comparison").querySelectorAll("input,button,select");
     controls.forEach(c=>c.disabled=true);
     records = await loadSchedules(currentNumber,providers);
+    if (select.value === "train-by-number") records = records.filter(r=>r.provider !== "Combined");
     controls.forEach(c=>c.disabled=false);
     drawComparison();
 }
@@ -536,7 +659,7 @@ function showMode() {
     document.querySelector(".modes").hidden = examples;
     document.querySelector(".hero h1").textContent = examples ? "Code examples" : "API Playground";
     document.querySelector(".hero p").textContent = examples
-        ? "Choose a request and language to see the code and expected response."
+        ? "Browse endpoints, provider requests and error responses."
         : "Test train information requests and compare provider data.";
     const playground = document.querySelector('.navActions a[href="/playground"]');
     (examples ? playground : $("showCode")).removeAttribute("aria-current");
@@ -545,7 +668,14 @@ function showMode() {
     $("compareTab").setAttribute("aria-pressed",String(comparing));
     if (examples) prepareCode();
     if (comparing && !$("compareNumber").disabled) {
-        $("compareNumber").value = $("number").checkValidity() ? $("number").value : currentNumber || "12345";
+        $("section").hidden = select.value === "train-by-number";
+        if ($("section").hidden) $("section").selectedIndex = 0;
+        document.querySelector(".legend span:nth-child(3)").hidden = $("section").hidden;
+        if (!currentNumber || previousInput !== $("number").value) {
+            currentNumber = $("number").checkValidity() ? $("number").value : "12345";
+        }
+        previousInput = $("number").value;
+        $("compareNumber").value = currentNumber;
         compare();
     }
 }
@@ -560,7 +690,18 @@ document.querySelector('.navActions a[href="/playground"]').onclick = event=>{
     location.hash = "";
 };
 window.addEventListener("hashchange",showMode);
+railSession.capture(()=>({
+    endpoint:select.value,mode:mode.value,source:source.value,number:$("number").value,
+    data,lastPath,metrics:Array.from($("metrics").children,node=>node.textContent),
+    views:$("views").querySelector(".active").textContent,
+    languages:$("languages").querySelector(".active").textContent,category,exampleSlug,
+    exampleSearch:$("exampleSearch").value,exampleSidebar:exampleList.scrollTop,
+    section:$("section").selectedIndex,diff:$("diffOnly").checked,currentNumber,
+    comparison:!$("comparison").hidden,outputScroll:output.scrollTop
+}));
 refresh();
 showMode();
 render();
+output.scrollTop = saved.outputScroll || 0;
+if (saved.endpoint) railSession.scroll();
 }

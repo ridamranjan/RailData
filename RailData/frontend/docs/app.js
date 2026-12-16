@@ -59,3 +59,21 @@ for (const button of providerButtons) {
         action.href = url.href;
     };
 }
+
+const saved = railSession.saved;
+if (saved.search) {
+    search.value = saved.search;
+    search.oninput();
+}
+if (saved.sidebar != null) links.scrollTop = saved.sidebar;
+for (const button of providerButtons) if (button.dataset.provider === saved.provider) button.click();
+for (const button of languages) if (button.dataset.lang === saved.language) button.click();
+const response = document.getElementById("response");
+if (response) response.scrollTop = saved.responseScroll || 0;
+railSession.capture(()=>({
+    search:search.value,sidebar:links.scrollTop,
+    provider:document.querySelector('[data-provider][aria-pressed="true"]')?.dataset.provider,
+    language:document.querySelector('[data-lang][aria-pressed="true"]')?.dataset.lang,
+    responseScroll:response?.scrollTop
+}));
+railSession.scroll();

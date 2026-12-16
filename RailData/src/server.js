@@ -3,13 +3,15 @@
 const { createServer } = require("node:http");
 const { ApiError } = require("./common/error");
 const { errorResponse } = require("./common/response");
-const request = require("./api/v1/train-information/request");
+const schedules = require("./api/v1/train-information/request");
+const byNumber = require("./api/v1/train-by-number/request");
 const { readFile } = require("node:fs/promises");
 const { join } = require("node:path");
 const createLogs = require("./logs");
 const docs = require("./docs");
 
 const assets = new Map([
+    ["/session.js", ["session.js", "text/javascript"]],
     ["/logs", ["../logs/index.html", "text/html"]],
     ["/logs/app.js", ["../logs/app.js", "text/javascript"]],
     ["/docs/app.js", ["../docs/app.js", "text/javascript"]],
@@ -40,14 +42,16 @@ function createTrainServer({ databaseFile } = {}) {
         res.setHeader("Content-Type", "application/json; charset=utf-8");
         try {
             const path = req.url.split("?")[0];
-            const match = path.match(/^\/api\/v1\/train-information\/(?:(request|database)\/([^/]+)\/)?([^/]+)\/?$/);
+            const match = path.match(/^\/api\/v1\/(train-information|train-by-number)\/(?:(request|database)\/([^/]+)\/)?([^/]+)\/?$/);
+            const [, endpoint, mode, provider, trainNumber] = match ?? [];
+            const request = endpoint === "train-by-number" ? byNumber : schedules;
             const comparison = path.match(/^\/playground\/comparison\/(\d{5})$/);
             const providerLog = [];
             if (match) {
                 const start = performance.now();
-                const safePath = "/api/v1/train-information/" + (match[1] ? match[1] + "/" +
-                    ([...request.providers,"Consensus"].find(p=>p.toLowerCase()===match[2].toLowerCase()) ?? "unknown") + "/" : "") +
-                    (/^\d{5}$/.test(match[3]) ? match[3] : "invalid");
+                const safePath = "/api/v1/" + endpoint + "/" + (mode ? mode + "/" +
+                    ([...request.providers,"Consensus"].find(p=>p.toLowerCase()===provider.toLowerCase()) ?? "unknown") + "/" : "") +
+                    (/^\d{5}$/.test(trainNumber) ? trainNumber : "invalid");
                 res.once("finish", () => logs.record(safePath, res.statusCode, performance.now()-start, providerLog));
             }
             if (!match && !comparison && !assets.has(path) && path !== "/logs/data") throw new ApiError("NOT_FOUND");
@@ -69,21 +73,25 @@ function createTrainServer({ databaseFile } = {}) {
                     const nav = header.replace('<a href="' + active + '"', '<a aria-current="page" href="' + active + '"');
                     content = content.toString().replace("<!-- navigation -->",nav);
                     if (slug !== undefined) content = docs.render(content,slug);
+                    if (name === "index.html") {
+                        const examples = JSON.stringify(docs.exampleData).replaceAll("&","&amp;").replaceAll("<","&lt;");
+                        content = content.replace("<!-- examples -->",()=>examples);
+                    }
                 }
                 res.setHeader("Content-Type", type + "; charset=utf-8");
                 res.setHeader("Content-Security-Policy", "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
                 return res.end(content);
             }
             if (comparison) {
-                return res.end(JSON.stringify(request.readComparison(comparison[1], { databaseFile })));
+                return res.end(JSON.stringify(schedules.readComparison(comparison[1], { databaseFile })));
             }
-            const [, mode, provider, trainNumber] = match;
             let result;
             if (mode === "database") {
                 result = request.readStored(trainNumber, { provider, databaseFile });
             } else {
                 res.setHeader("Cache-Control", "no-store");
-                result = await request(trainNumber, { provider: provider ?? "Consensus", signal: controller.signal, databaseFile, providerLog });
+                const defaultProvider = endpoint === "train-by-number" ? "NTES" : "Consensus";
+                result = await request(trainNumber, { provider: provider ?? defaultProvider, signal: controller.signal, databaseFile, providerLog });
             }
             res.end(JSON.stringify(result));
         } catch (error) {

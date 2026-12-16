@@ -5,6 +5,11 @@ const istDay = time => Math.floor((time + 19800000) / day);
 const date = new Intl.DateTimeFormat("en-GB",{day:"2-digit",month:"short",timeZone:"Asia/Kolkata"});
 const stamp = new Intl.DateTimeFormat("en-GB",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone:"Asia/Kolkata"});
 let logs = [], limit = 50;
+const saved = railSession.saved;
+if (saved.range) $("range").value = saved.range;
+const expanded = new Set(saved.expanded);
+railSession.capture(()=>({range:$("range").value,status:$("status").value,limit,
+    expanded:[...expanded],chartScroll:$("chart").scrollLeft}));
 const requestCount = row => row.requestCount ?? (row.providers?.length || 1);
 const totalRequests = rows => rows.reduce((sum,row) => sum + requestCount(row), 0);
 function addRow(time, name, result) {
@@ -16,23 +21,25 @@ function addRow(time, name, result) {
     return row;
 }
 
-function addBreakdown(parent, providers) {
+function addBreakdown(parent, providers, key) {
     const toggle = document.createElement("button");
     const successes = providers.filter(p => p.status < 400).length;
     toggle.className = "providerToggle";
     toggle.textContent = `Consensus · ${successes}/${providers.length} succeeded`;
-    toggle.setAttribute("aria-expanded","false");
+    toggle.setAttribute("aria-expanded",String(expanded.has(key)));
     parent.cells[1].append(toggle);
     const children = providers.map(item => {
         const row = addRow(item.source === "local" ? "Local" : item.source === "live" ? "Live" : "",item.provider,item);
         row.id = "provider-result-" + row.rowIndex;
         row.className = "providerResult";
-        row.hidden = true;
+        row.hidden = !expanded.has(key);
         return row;
     });
     toggle.setAttribute("aria-controls",children.map(row => row.id).join(" "));
     toggle.onclick = () => {
         const expand = toggle.getAttribute("aria-expanded") !== "true";
+        if (expand) expanded.add(key);
+        else expanded.delete(key);
         toggle.setAttribute("aria-expanded",String(expand));
         for (const row of children) row.hidden = !expand;
     };
@@ -78,7 +85,7 @@ function draw() {
     $("entries").replaceChildren();
     for(const r of rows.slice(0,limit)){
         const tr = addRow(stamp.format(r.time),r.path,r);
-        if (r.providers?.length) addBreakdown(tr,r.providers);
+        if (r.providers?.length) addBreakdown(tr,r.providers,[r.time,r.path,r.duration].join("|"));
     }
     $("more").hidden=rows.length<=limit;
     $("message").textContent=rows.length?"":"No requests match this period and status.";
@@ -87,19 +94,24 @@ function reset(){limit=50; draw();}
 $("range").onchange=$("status").onchange=reset;
 for(const b of $("ranges").children) b.onclick=()=>{$("range").value=parseInt(b.textContent);reset();};
 $("more").onclick=()=>{limit+=50;draw();};
-async function refresh(){
+async function refresh(restore = false){
     $("reload").disabled=true;
     try {
         const res=await fetch("/logs/data",{cache:"no-store"});
         if(!res.ok) throw Error();
         logs=await res.json();
-        const selected=$("status").value;
+        const selected=restore ? saved.status : $("status").value;
         const codes=[...new Set(logs.map(r=>String(r.status)))].sort();
         $("status").replaceChildren(new Option("All statuses",""),...codes.map(c=>new Option(c,c)));
         if(codes.includes(selected)) $("status").value=selected;
-        reset();
+        limit = restore && saved.limit || 50;
+        draw();
+        if (restore) {
+            if (saved.chartScroll != null) $("chart").scrollLeft = saved.chartScroll;
+            railSession.scroll();
+        }
     } catch { $("message").textContent="Could not load requests. Try refreshing."; }
     finally { $("reload").disabled=false; }
 }
-$("reload").onclick=refresh;
-refresh();
+$("reload").onclick=()=>refresh();
+refresh(true);

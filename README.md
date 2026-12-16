@@ -2,7 +2,7 @@
 
 RailData provides Indian train schedules from five providers. Consensus combines their results into one timetable. The playground’s Comparison tab shows which sources supplied each field in the stored combination.
 
-**Train information** is the first implemented endpoint in the [Node.js app](RailData/). The playground lists 37 other planned endpoints and marks them unavailable.
+The [Node.js app](RailData/) supports **Train information** for full schedules and **Train by number** for summaries. The playground marks 36 other endpoints as planned.
 
 ## Run the playground
 
@@ -33,11 +33,11 @@ The playground also shows HTTP status, response time, JSON, a timetable preview 
 ## Explore the API
 
 - In the [Train information docs](http://127.0.0.1:3000/api-docs/train-information), select **Consensus** or one of the five individual providers. The route and code examples update with your selection. **Try in Playground** carries it over to the explorer. Click **Run request** to execute it.
-- [Code examples](http://127.0.0.1:3000/playground#code-examples) shows cURL, JavaScript and Python requests alongside expected JSON.
+- [Code examples](http://127.0.0.1:3000/playground#code-examples) shows separate provider and error cards with cURL, JavaScript and Python requests alongside expected JSON. Green and red indicators show endpoint availability.
 - [Logs](http://127.0.0.1:3000/logs) shows seven or fourteen days of activity in IST. Each Consensus request counts as five lookups, including failed lookups. Expand its history row to see each provider’s status and duration. Stored lookups count once. RailData saves sanitized paths, timestamps, statuses and timings in `RailData/database/requests.sqlite`. Old rows are removed on the next logged request after 14 days.
 - To use another port, run `npm start -- --port=3001` and adjust the links accordingly.
 
-## Train information API
+## Train lookup APIs
 
 All routes use GET. The server listens on `127.0.0.1:3000`. Use five digits for the train number and preserve leading zeros. `00000` is invalid.
 
@@ -54,7 +54,9 @@ curl http://127.0.0.1:3000/api/v1/train-information/database/NTES/12345
 curl http://127.0.0.1:3000/api/v1/train-information/database/Consensus/12345
 ```
 
-Success responses contain `success`, `data.trainInfo` and `data.route`. The [public field list](RailData/src/api/v1/train-information/public.js) defines the exact shape. Missing scalar values can be null. The first arrival and last departure use `--`. Running days use seven bits starting on Monday.
+[Train by number](http://127.0.0.1:3000/api-docs/train-by-number) supports individual providers only. The short route defaults to NTES. For example, `GET /api/v1/train-by-number/request/NTES/22824` returns `success`, `data.query`, `data.count` and `data.trains`. Each train has `trainNo`, `trainName`, `daysOfRun` and `trainType`. Both endpoints share provider records.
+
+Train information returns `data.trainInfo` and `data.route`. The [public field list](RailData/src/api/v1/train-information/public.js) defines the exact shape. Missing scalar values can be null. The first arrival and last departure use `--`. Running days use seven bits starting on Monday.
 
 Errors include `status`, `error.code` and `error.message`. Invalid inputs return 400. A missing stored schedule returns 404. Live requests can fail when an upstream service changes its page, rejects a request or times out.
 
@@ -63,6 +65,8 @@ Errors include `status`, `error.code` and `error.message`. Invalid inputs return
 Live provider names are `NTES`, `IndianRailways`, `RailYatri`, `ConfirmTKT` and `eRail`. Names are case-insensitive. Live access depends on provider availability and permission. This is an unofficial project. Verify journey details with the operator before travelling.
 
 The IndianRailways adapter may require a manual CAPTCHA. Its optional local Python helper is excluded from the repository. Without the helper, a challenge cannot be completed. The other adapters and offline tests work independently.
+
+Run `npm run sync:trains` to update the internal IndianRailways name and number mappings. Successful schedule saves also update these mappings. They persist independently of timetable expiry.
 
 The first successful save creates `RailData/database/train-information.sqlite`. RailData keeps the latest successful result per train and provider, the parsed provider schedule and comparison metadata. Failed requests leave previous records intact. Records expire 24 hours after the successful fetch. Reads never extend that window. Expired records remain on disk until replaced and are excluded from responses, including local-only lookups.
 

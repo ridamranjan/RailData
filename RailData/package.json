@@ -7,7 +7,8 @@
   },
   "scripts": {
     "test": "node --test \"tests/**/*.{js,cjs,mjs}\"",
-    "start": "node src/server.js"
+    "start": "node src/server.js",
+    "sync:trains": "node src/sync-trains.js"
   },
   "keywords": [
     "indian-railways",
