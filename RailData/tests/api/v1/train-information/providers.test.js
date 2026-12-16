@@ -6,7 +6,7 @@ const { mkdtempSync, rmSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const request = require("../../../../src/api/v1/train-information/request");
-const db = require("../../../../src/api/v1/train-information/database");
+const db = require("../../../../src/common/trains/database");
 const normalize = require("../../../../src/api/v1/train-information/normalize");
 const createServer = require("../../../../src/server");
 const { DatabaseSync } = require("node:sqlite");
@@ -176,4 +176,58 @@ test("Consensus checks all five providers and only fetches missing or expired sc
         assert.ok(row.providers.every(p=>p.duration >= 0 && p.duration <= row.duration));
     }
     assert.deepEqual(db.readAll("01234",databaseFile),[]);
+});
+
+test("Fallback tries one provider at a time, stops on success and logs only attempts", async t => {
+    const folder = mkdtempSync(join(tmpdir(), "raildata-fallback-"));
+    const databaseFile = join(folder, "test.sqlite");
+    const server = createServer({ databaseFile });
+    t.after(() => {
+        server.close();
+        rmSync(folder, { recursive: true, force: true });
+    });
+    await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+    const client = globalThis.fetch;
+    const base = "http://127.0.0.1:" + server.address().port;
+    const lookup = () => client(base + "/api/v1/train-information/request/fallback/01234");
+    const hosts = [];
+    let active = 0, peak = 0, online = true;
+    t.mock.method(globalThis, "fetch", async url => {
+        const host = new URL(url).hostname;
+        hosts.push(host);
+        peak = Math.max(peak, ++active);
+        await new Promise(resolve => setImmediate(resolve));
+        active--;
+        return online && host === "erail.in" ? new Response(pages.eRail) : new Response("", {status:503});
+    });
+    const order = ["www.indianrail.gov.in","enquiry.indianrail.gov.in","www.confirmtkt.com","erail.in","www.railyatri.in"];
+    const result = await lookup();
+    assert.equal(result.status,200);
+    assert.equal((await result.json()).data.trainInfo.total_distance,52);
+    assert.deepEqual(hosts.splice(0),order.slice(0,4));
+    const [log] = await (await client(base + "/logs/data")).json();
+    assert.equal(log.requestCount,4);
+    assert.deepEqual(log.providers.map(p=>p.status),[503,503,503,200]);
+    online = false;
+    const saved = db.read("eRail","01234",databaseFile).response;
+    db.save("IndianRailways",saved,databaseFile);
+    assert.equal((await lookup()).status,200);
+    assert.deepEqual(hosts,[]);
+    expire(databaseFile,"IndianRailways");
+    expire(databaseFile,"eRail");
+    assert.equal((await lookup()).status,502);
+    assert.deepEqual(hosts,order);
+    assert.equal(peak,1);
+});
+
+test("Fallback stops when the caller aborts", async t => {
+    const controller = new AbortController();
+    const providerLog = [];
+    t.mock.method(globalThis, "fetch", async () => {
+        controller.abort();
+        throw controller.signal.reason;
+    });
+    await assert.rejects(request("01234", {provider:"Fallback", databaseFile:":memory:",
+        signal:controller.signal, providerLog}), {name:"AbortError"});
+    assert.deepEqual(providerLog.map(p=>p.provider),["IndianRailways"]);
 });

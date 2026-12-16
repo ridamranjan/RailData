@@ -10,9 +10,11 @@ const { providers } = require("./api/v1/train-information/request");
 const base = "/api/v1/train-information";
 const routes = [
     ["train-information", "Train information", "/request/:provider/:trainNo",
-        "Get a train’s timetable, running days, travel classes and route. Choose Consensus to combine five sources or select an individual provider."],
+        "Get a train’s timetable, running days, travel classes and route. Choose Consensus to combine five sources or select an individual provider. Fallback tries IndianRailways, NTES, ConfirmTKT, eRail and RailYatri in order and returns the first successful schedule."],
     ["train-by-number", "Train by number", "/request/:provider/:trainNo",
-        "Look up a train’s number, name, running days and type. For the complete schedule, use <a href='/api-docs/train-information'>Train information</a>."]
+        "Look up a train’s number, name, running days and type. For the complete schedule, use <a href='/api-docs/train-information'>Train information</a>."],
+    ["trains-by-name","Trains by name","/request/:provider/:trainName",
+        "Find distinct train numbers by full or partial name, ordered by number. The selected provider supplies timetable details. Only successfully retrieved schedules are returned. No matches returns an empty trains array."]
 ];
 const pages = new Map();
 function add(slug, title, group, body, badge = "") {
@@ -50,10 +52,29 @@ const sample = {
 const numberSample = {success:true,data:{query:"22824",count:1,trains:[
         {trainNo:"22824",trainName:"BBS TEJAS RAJ",daysOfRun:"TUE, WED, THU, SAT",trainType:"RAJDHANI"}
     ]}};
+const nameTrains = [
+    ["02811","BBS-YPR SPECIAL","SAT","TRAIN ON DEMAND","19:15",1740,"12.271"],
+    ["02812","YPR-BBS SPECIAL","MON","TRAIN ON DEMAND","04:30",1530,"12.292"],
+    ["12073","BBS JANSHATABDI","DAILY","JAN SHATABDI","13:25",405,"26.115"],
+    ["12282","BBS DURONTO EXP","THU","DURONTO EXPRESS","12:35",1385,"28.227"],
+    ["12820","BBS S KRANTI EXP","TUE, FRI","SUPERFAST","08:00",1725,"34.186"],
+    ["12845","BBS SMVB S F","SUN","SUPERFAST","07:30",1505,"34.454"],
+    ["12879","LTT BBS EXPRESS","WED, SAT","SUPERFAST","00:15",1860,"34.786"],
+    ["12880","BBS LTT S F","MON, THU","SUPERFAST","07:20",1780,"34.803"],
+    ["12893","BBS PUKK SF EXP","DAILY","SUPERFAST","06:35",635,"34.905"],
+    ["12894","PUKK BBS SF EXP","DAILY","SUPERFAST","11:15",630,"34.936"]
+].map(([trainNo,trainName,daysOfRun,trainType,sourceDeparture,travelMinutes,seconds])=>({
+    trainNo,trainName,daysOfRun,trainType,sourceDeparture,travelMinutes,scheduleFetchedAt:"2026-10-28T18:24:"+seconds+"Z"
+}));
 const exampleData = {
     unavailable: errorResponse(new ApiError("NOT_FOUND")),
     "train-information": sample,
     "train-by-number": numberSample,
+    "trains-by-name": {success:true,data:{query:"bbs",count:nameTrains.length,trains:nameTrains}},
+    nameErrors: [
+        {title:"Blank train name",path:"request/NTES/%20",output:errorResponse(new ApiError("BAD_REQUEST"))},
+        {title:"Unknown provider",path:"request/Unknown/bbs",output:errorResponse(new ApiError("BAD_REQUEST"))}
+    ],
     errors: [
         ["Invalid train number","request/NTES/00000","INVALID_TRAIN_NUMBER"],
         ["Unknown provider","request/Unknown/12345","BAD_REQUEST"],
@@ -62,9 +83,10 @@ const exampleData = {
         ["Provider unavailable","request/NTES/12345","SERVICE_UNAVAILABLE"]
     ].map(([title,path,code])=>({title,path,output:errorResponse(new ApiError(code))}))
 };
-function examples(path, available, summary = false) {
-    const url = "http://127.0.0.1:3000" + path.replace(":provider",summary ? "NTES" : "Consensus").replace(":trainNo",summary ? "22824" : "12345");
-    const response = summary ? numberSample : available ? sample : errorResponse(new ApiError("NOT_FOUND"));
+function examples(path, available, slug) {
+    const summary = slug !== "train-information" && available;
+    const url = "http://127.0.0.1:3000" + path.replace(":provider",summary ? "NTES" : "Consensus").replace(":trainNo",summary ? "22824" : "12345").replace(":trainName","bbs?count=10");
+    const response = available ? exampleData[slug] : exampleData.unavailable;
     return `<h2>Code examples</h2>
     <div class="docTools"><button aria-pressed="true" data-lang="curl">cURL</button><button aria-pressed="false" data-lang="js">JavaScript</button><button aria-pressed="false" data-lang="py">Python</button><button data-copy="request">Copy</button></div>
     <pre id="curl" data-example>curl "${url}"</pre>
@@ -88,22 +110,27 @@ except HTTPError as error:
 }
 for (const [slug,title,suffix,description] of routes) {
     const path = "/api/v1/" + slug + suffix;
-    const byNumber = slug === "train-by-number";
-    const choices = byNumber ? ["NTES", ...providers.filter(name=>name !== "NTES")] : ["Consensus", ...providers];
+    const byName = slug === "trains-by-name";
+    const individual = slug !== "train-information";
+    const choices = individual ? ["NTES", "Fallback", ...providers.filter(name=>name !== "NTES")] : ["Consensus", "Fallback", ...providers];
     add(slug,title,"Schedules",`<p>${description}</p>
+    ${individual ? "<p>Fallback tries IndianRailways, NTES, ConfirmTKT, eRail and RailYatri in order, stopping at the first successful schedule for each train.</p>" : ""}
     <div class="providerPanel">
         <div class="providerHeading"><strong>Provider</strong><small>${choices.length} options</small></div>
         <div class="providerPills" role="group" aria-label="Provider">
         ${choices.map((name,i)=>`<button data-provider="${name}" aria-pressed="${i===0}">${name}</button>`).join("")}
         </div>
         <div class="routeLine"><b>GET</b> <code id="docRoute">${path.replace(":provider",choices[0])}</code></div>
-        <a id="tryProvider" class="docAction" href="/playground?endpoint=${slug}&amp;mode=${byNumber ? "request" : "combined"}&amp;provider=${choices[0]}&amp;trainNo=${byNumber ? "22824" : "12345"}">Try in Playground</a>
+        <a id="tryProvider" class="docAction" href="/playground?endpoint=${slug}&amp;mode=${individual ? "request" : "combined"}&amp;provider=${choices[0]}&amp;${byName ? "trainName=bbs" : individual ? "trainNo=22824" : "trainNo=12345"}">Try in Playground</a>
     </div>
     <h2>Path parameters</h2>
     <table><thead><tr><th>Name</th><th>Type</th><th>Required</th><th>Accepted values</th></tr></thead><tbody>
     <tr><td>provider</td><td>string</td><td>Yes</td><td>${choices.join(", ")} (case insensitive)</td></tr>
-    <tr><td>trainNo</td><td>string</td><td>Yes</td><td>Five digits except 00000. Keep leading zeros.</td></tr>
-    </tbody></table>${examples(path,true,slug === "train-by-number")}`, "GET");
+    ${byName ? "<tr><td>trainName</td><td>string</td><td>Yes</td><td>1–160 characters. Case insensitive. Encode spaces as %20.</td></tr>" :
+        "<tr><td>trainNo</td><td>string</td><td>Yes</td><td>Five digits except 00000. Keep leading zeros.</td></tr>"}
+    </tbody></table>
+    ${byName ? "<h2>Query parameters</h2><p><code>count</code> limits results to 1–100 trains. The default is 10. Each block of up to 10 successful results costs 1× API usage. Zero results cost nothing. The X-API-Usage header reports the total.</p>" : ""}
+    ${examples(path,true,slug)}`, "GET");
 }
 add("status-codes","Status codes","Reference",`
 <p>Check the HTTP status and the JSON success flag. Errors include a code and a message.</p>

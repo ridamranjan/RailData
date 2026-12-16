@@ -143,8 +143,8 @@ header{background:#ffffffef}
 /* Endpoint controls */
 #endpointVersion .choices{display:flex;flex-wrap:wrap}
 #endpointVersion label{min-height:36px;padding:6px 18px;gap:8px;font:600 14px var(--mono)}
-#combinedUsage{display:flex;align-items:center;gap:7px;margin-top:8px;padding:6px 11px;border-radius:7px;background:linear-gradient(105deg,#eaeaff,#f0f6ff);color:#493dbf;font-size:12px;font-weight:600}
-#combinedUsage svg{width:15px;height:15px}
+:is(#combinedUsage,#fallbackUsage,#countUsage){display:flex;align-items:center;gap:7px;margin-top:8px;padding:6px 11px;border-radius:7px;background:linear-gradient(105deg,#eaeaff,#f0f6ff);color:#493dbf;font-size:12px;font-weight:600}
+:is(#combinedUsage,#fallbackUsage,#countUsage) svg{width:15px;height:15px}
 .fields fieldset{margin:0;padding:0;border:none;min-width:0}
 .fields legend{font-size:13px;font-weight:600;padding:0;margin-bottom:8px}
 .availability{display:inline-flex;align-items:center;gap:6px;margin-left:8px;color:#097550;font-size:12px;font-weight:500}
@@ -171,9 +171,12 @@ header{background:#ffffffef}
 #run:disabled{background:#e3e7ee;color:#748096;box-shadow:none;cursor:not-allowed;opacity:1}
 #run:disabled kbd{color:#748096;border-color:#c4cbd6}
 @media(max-width:1080px) and (min-width:831px),(max-width:480px){
-#endpointType .choices{grid-template-columns:repeat(2,minmax(0,1fr))}
-#endpointType .choices span{flex-direction:column}
-#endpointType .choices label{flex-direction:column;gap:4px}
+#countUsage{line-height:1.5;margin-top:-8px;background:#eaf6ff;color:#18568b}
+#countUsage svg{flex-shrink:0}
+#endpointType .choices{display:flex;flex-wrap:nowrap;gap:6px;container-type:inline-size}
+#endpointType .choices span{flex-direction:column;white-space:nowrap;gap:3px}
+#endpointType .choices label{flex:1 0 auto;flex-direction:column;min-height:50px;padding:6px 2px;font-size:clamp(10px,4cqi,12px)}
+#endpointType .choices label:has([value="fallback"]){flex-grow:.55}
 #endpointType .choices input{position:absolute;top:6px;right:5px;width:11px;height:11px}
 #provider label{padding:8px 5px;gap:4px}
 }

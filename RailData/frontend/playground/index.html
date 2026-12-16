@@ -15,6 +15,7 @@
 <section id="comparison" hidden>
 <form id="compareForm">
 <label>Train number<input id="compareNumber" value="12345" required pattern="[0-9]{5}" maxlength="5" inputmode="numeric" autocomplete="off" title="Enter a five-digit train number"></label>
+<label hidden>Train name<input id="compareName" value="bbs" required maxlength="160" disabled></label>
 <button class="primary" data-icon="compare">Compare</button>
 <span class="local" data-icon="storage">Stored data only</span>
 </form>
@@ -100,9 +101,11 @@
 <fieldset id="endpointType"><legend>Endpoint type <span id="typeStatus" class="availability" role="status"></span></legend>
 <div class="choices">
 <label><input type="radio" name="mode" value="combined" checked><span data-icon="layers">Combined</span></label>
+<label><input type="radio" name="mode" value="fallback"><span data-icon="signal">Fallback</span></label>
 <label><input type="radio" name="mode" value="request"><span data-icon="signal">Live provider</span></label>
 </div>
 <div id="combinedUsage" data-icon="layers">Consensus · 5x API Usage</div>
+<div id="fallbackUsage" data-icon="layers" hidden><span id="fallbackMessage">Fallback · Up to 5× API usage</span></div>
 </fieldset>
 <fieldset id="provider" hidden><legend>Provider</legend>
 <div class="choices">
@@ -113,6 +116,9 @@
 <label><input type="radio" name="source" value="eRail"><span data-icon="track">eRail</span></label>
 </div></fieldset>
 <label id="trainField">Train number<input id="number" value="12345" required pattern="[0-9]{5}" maxlength="5" inputmode="numeric" autocomplete="off" title="Enter a five-digit train number"></label>
+<label id="nameField" hidden>Train name<input id="trainName" value="bbs" required maxlength="160" placeholder="Full or partial name" disabled></label>
+<label id="countField" hidden>Result count<input id="resultCount" type="number" min="1" max="100" step="1" required value="10" disabled></label>
+<div id="countUsage" hidden data-icon="layers"><span id="countMessage" aria-live="polite"></span></div>
 <div id="examples">Try <button type="button">12345</button><button type="button">12002</button><button type="button">22436</button></div>
 <div id="pathBar" class="url"><b>GET</b><code id="url"></code><button type="button" data-icon="copy" id="copyUrl" aria-label="Copy URL" title="Copy URL"></button></div>
 <small id="notice" hidden></small>
@@ -140,6 +146,7 @@
 <button class="active" data-category="all">All</button>
 <button data-category="live">Live providers</button>
 <button data-category="combined">Consensus</button>
+<button data-category="fallback">Fallback</button>
 <button data-category="errors">Errors</button>
 </div>
 <div id="languages" role="group" aria-label="Language"><button class="active">cURL</button><button>JavaScript</button><button>Python</button></div>

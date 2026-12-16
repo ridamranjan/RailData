@@ -1,18 +1,13 @@
 "use strict";
 
 const { ApiError, HttpError, formatError } = require("../../../common/error");
-const database = require("./database");
+const database = require("../../../common/trains/database");
 const normalize = require("./normalize");
-const combine = require("./combine");
+const combine = require("../../../common/trains/combine");
 const publicResponse = require("./public");
 
-const providers = new Map([
-    ["IndianRailways", require("./provider/IndianRailways/request")],
-    ["NTES", require("./provider/NTES/request")],
-    ["RailYatri", require("./provider/RailYatri/request")],
-    ["ConfirmTKT", require("./provider/ConfirmTKT/request")],
-    ["eRail", require("./provider/eRail/request")]
-]);
+const providers = require("../../../common/provider");
+const fallbackOrder = ["IndianRailways", "NTES", "ConfirmTKT", "eRail", "RailYatri"];
 
 function validateTrainNumber(trainNumber) {
     if (typeof trainNumber !== "string" || !/^\d{5}$/.test(trainNumber) || trainNumber === "00000") {
@@ -46,25 +41,41 @@ function readStored(trainNumber, { provider, databaseFile }) {
     return publicResponse(stored.response);
 }
 
-async function request(trainNumber, { provider = "NTES", signal, timeoutMs, databaseFile, providerLog } = {}) {
-    if (String(provider).toLowerCase() === "consensus") {
+async function request(trainNumber, { provider = "NTES", signal, timeoutMs, databaseFile, providerLog, onSelected } = {}) {
+    const mode = String(provider).toLowerCase();
+    if (mode === "consensus" || mode === "fallback") {
         validateTrainNumber(trainNumber);
         signal?.throwIfAborted();
-        // Preserve provider priority regardless of completion order. Never mix in stale records.
-        const attempts = await Promise.allSettled([...providers.keys()].map(async name => {
+        const attempt = async name => {
             const entry = { provider: name, status: 200, source: "live" };
             providerLog?.push(entry);
             const start = performance.now();
             try {
-                const { data } = await lookup(trainNumber, name, { signal, timeoutMs, databaseFile }, entry);
-                return { provider: name, data };
+                return await lookup(trainNumber, name, { signal, timeoutMs, databaseFile }, entry);
             } catch (error) {
                 entry.status = error instanceof HttpError ? error.status : formatError(error).status;
                 throw error;
             } finally {
                 entry.duration = performance.now() - start;
             }
-        }));
+        };
+        if (mode === "fallback") {
+            let failure;
+            for (const name of fallbackOrder) {
+                try {
+                    const result = await attempt(name);
+                    onSelected?.(name);
+                    return result;
+                } catch (error) {
+                    signal?.throwIfAborted();
+                    if (!failure || failure.code === "TRAIN_NOT_FOUND") failure = error;
+                }
+            }
+            throw failure;
+        }
+        const attempts = await Promise.allSettled([...providers.keys()].map(async provider => ({
+            provider, data: (await attempt(provider)).data
+        })));
         signal?.throwIfAborted();
         const rows = attempts.filter(result => result.status === "fulfilled").map(result => result.value);
         if (!rows.length) {

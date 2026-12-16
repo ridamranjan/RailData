@@ -6,7 +6,7 @@ const { mkdtempSync, rmSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const createServer = require("../../../../src/server");
-const db = require("../../../../src/api/v1/train-information/database");
+const db = require("../../../../src/common/trains/database");
 const { providers } = require("../../../../src/api/v1/train-by-number/request");
 
 test("train by number returns only the four lookup fields and preserves full schedules", async t => {
@@ -38,6 +38,8 @@ test("train by number returns only the four lookup fields and preserves full sch
     }
     const rows = await (await client(origin + "/logs/data")).json();
     assert.ok(rows.every(row=>row.requestCount===1 && !row.providers));
+    assert.deepEqual(await (await get("request/Fallback/22824")).json(),expected);
+    assert.equal((await get("database/Fallback/22824")).status,400);
     assert.equal((await get("request/Consensus/22824")).status,400);
     assert.equal((await get("database/consensus/22824")).status,400);
     assert.deepEqual(db.read("NTES","22824",databaseFile).response,record);

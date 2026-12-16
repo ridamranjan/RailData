@@ -2,7 +2,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const parse = require("../../../../src/api/v1/train-information/provider/IndianRailways/parse");
+const parse = require("../../../../src/common/provider/IndianRailways/parse");
 const normalize = require("../../../../src/api/v1/train-information/normalize");
 
 const schedule = {

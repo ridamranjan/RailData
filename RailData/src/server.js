@@ -5,6 +5,7 @@ const { ApiError } = require("./common/error");
 const { errorResponse } = require("./common/response");
 const schedules = require("./api/v1/train-information/request");
 const byNumber = require("./api/v1/train-by-number/request");
+const byName = require("./api/v1/trains-by-name/request");
 const { readFile } = require("node:fs/promises");
 const { join } = require("node:path");
 const createLogs = require("./logs");
@@ -42,19 +43,21 @@ function createTrainServer({ databaseFile } = {}) {
         res.setHeader("Content-Type", "application/json; charset=utf-8");
         try {
             const path = req.url.split("?")[0];
-            const match = path.match(/^\/api\/v1\/(train-information|train-by-number)\/(?:(request|database)\/([^/]+)\/)?([^/]+)\/?$/);
-            const [, endpoint, mode, provider, trainNumber] = match ?? [];
-            const request = endpoint === "train-by-number" ? byNumber : schedules;
+            const match = path.match(/^\/api\/v1\/(train-information|train-by-number|trains-by-name)\/(?:(request|database)\/([^/]+)\/)?([^/]+)\/?$/);
+            const [, endpoint, mode, provider, value] = match ?? [];
+            const request = endpoint === "trains-by-name" ? byName : endpoint === "train-by-number" ? byNumber : schedules;
+            const nameComparison = path.match(/^\/playground\/comparison\/trains-by-name\/([^/]+)$/);
             const comparison = path.match(/^\/playground\/comparison\/(\d{5})$/);
             const providerLog = [];
+            let usage = request === byName ? 0 : null;
             if (match) {
                 const start = performance.now();
                 const safePath = "/api/v1/" + endpoint + "/" + (mode ? mode + "/" +
-                    ([...request.providers,"Consensus"].find(p=>p.toLowerCase()===provider.toLowerCase()) ?? "unknown") + "/" : "") +
-                    (/^\d{5}$/.test(trainNumber) ? trainNumber : "invalid");
-                res.once("finish", () => logs.record(safePath, res.statusCode, performance.now()-start, providerLog));
+                    ([...request.providers,"Consensus","Fallback"].find(p=>p.toLowerCase()===provider.toLowerCase()) ?? "unknown") + "/" : "") +
+                    (request === byName ? ":name" : /^\d{5}$/.test(value) ? value : "invalid");
+                res.once("finish", () => logs.record(safePath, res.statusCode, performance.now()-start, providerLog, usage));
             }
-            if (!match && !comparison && !assets.has(path) && path !== "/logs/data") throw new ApiError("NOT_FOUND");
+            if (!match && !comparison && !nameComparison && !assets.has(path) && path !== "/logs/data") throw new ApiError("NOT_FOUND");
             if (req.method !== "GET") {
                 res.setHeader("Allow", "GET");
                 throw new ApiError("METHOD_NOT_ALLOWED");
@@ -85,6 +88,22 @@ function createTrainServer({ databaseFile } = {}) {
             if (comparison) {
                 return res.end(JSON.stringify(schedules.readComparison(comparison[1], { databaseFile })));
             }
+            if (nameComparison || request === byName) {
+                let name;
+                try { name = decodeURIComponent(nameComparison?.[1] ?? value); }
+                catch { throw new ApiError("BAD_REQUEST"); }
+                const counts = new URLSearchParams(req.url.slice(path.length)).getAll("count");
+                if (counts.length > 1) throw new ApiError("BAD_REQUEST");
+                const lookup = nameComparison ? byName.compare : mode === "request" ? byName : byName.readStored;
+                res.setHeader("Cache-Control","no-store");
+                const result = await lookup(name,{provider,count:counts[0],providerLog,databaseFile,signal:controller.signal});
+                if (!nameComparison) {
+                    usage = Math.ceil(result.data.count / 10);
+                    res.setHeader("X-API-Usage", String(usage));
+                }
+                return res.end(JSON.stringify(result));
+            }
+            const trainNumber = value;
             let result;
             if (mode === "database") {
                 result = request.readStored(trainNumber, { provider, databaseFile });

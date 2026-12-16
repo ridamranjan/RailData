@@ -3,7 +3,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const request = require("../../../../src/api/v1/train-information/request");
-const parse = require("../../../../src/api/v1/train-information/provider/NTES/parse");
+const parse = require("../../../../src/common/provider/NTES/parse");
 
 const html = [
     ["01234 TEST EXPRESS"],
@@ -62,4 +62,11 @@ test("stops before submitting an invalid form session", async t => {
     const mock = t.mock.method(globalThis, "fetch", async () => new Response("<html></html>"));
     await assert.rejects(request("01234", { databaseFile: ":memory:" }), { code: "SERVICE_UNAVAILABLE" });
     assert.equal(mock.mock.callCount(), 2);
+});
+
+test("NTES separates train reversal labels from station codes", () => {
+    const schedule = parse(html.replace("BETA BBB","TITLAGARH TIG Train Reversal Point(2)"),"01234");
+    assert.equal(schedule.stops[1].name,"TITLAGARH");
+    assert.equal(schedule.stops[1].code,"TIG");
+    assert.equal(schedule.stops[1].directionChangeCount,2);
 });

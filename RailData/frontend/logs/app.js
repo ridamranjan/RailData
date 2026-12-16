@@ -21,15 +21,15 @@ function addRow(time, name, result) {
     return row;
 }
 
-function addBreakdown(parent, providers, key) {
+function addBreakdown(parent, providers, key, path) {
     const toggle = document.createElement("button");
     const successes = providers.filter(p => p.status < 400).length;
     toggle.className = "providerToggle";
-    toggle.textContent = `Consensus · ${successes}/${providers.length} succeeded`;
+    toggle.textContent = `${path.includes("/Fallback/") ? "Fallback" : "Consensus"} · ${successes}/${providers.length} succeeded`;
     toggle.setAttribute("aria-expanded",String(expanded.has(key)));
     parent.cells[1].append(toggle);
     const children = providers.map(item => {
-        const row = addRow(item.source === "local" ? "Local" : item.source === "live" ? "Live" : "",item.provider,item);
+        const row = addRow(item.source === "local" ? "Local" : item.source === "live" ? "Live" : "",item.trainNo ? item.trainNo + " · " + item.provider : item.provider,item);
         row.id = "provider-result-" + row.rowIndex;
         row.className = "providerResult";
         row.hidden = !expanded.has(key);
@@ -85,7 +85,7 @@ function draw() {
     $("entries").replaceChildren();
     for(const r of rows.slice(0,limit)){
         const tr = addRow(stamp.format(r.time),r.path,r);
-        if (r.providers?.length) addBreakdown(tr,r.providers,[r.time,r.path,r.duration].join("|"));
+        if (r.providers?.length) addBreakdown(tr,r.providers,[r.time,r.path,r.duration].join("|"),r.path);
     }
     $("more").hidden=rows.length<=limit;
     $("message").textContent=rows.length?"":"No requests match this period and status.";

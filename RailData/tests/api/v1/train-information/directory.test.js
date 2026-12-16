@@ -6,7 +6,7 @@ const { mkdtempSync, rmSync } = require("node:fs");
 const { join } = require("node:path");
 const { tmpdir } = require("node:os");
 const { DatabaseSync } = require("node:sqlite");
-const db = require("../../../../src/api/v1/train-information/database");
+const db = require("../../../../src/common/trains/database");
 const createServer = require("../../../../src/server");
 
 test("directory survives schedule expiry, handles aliases, and keeps distinct numbers sharing a name", async t => {

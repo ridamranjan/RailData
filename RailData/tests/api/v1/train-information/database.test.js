@@ -6,7 +6,7 @@ const { existsSync, mkdtempSync, rmSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const createServer = require("../../../../src/server");
-const db = require("../../../../src/api/v1/train-information/database");
+const db = require("../../../../src/common/trains/database");
 
 async function setup(t) {
     const dir = mkdtempSync(join(tmpdir(), "raildata-test-"));

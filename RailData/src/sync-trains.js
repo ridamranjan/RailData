@@ -1,7 +1,7 @@
 "use strict";
 
 const fetchData = require("./common/fetch");
-const { importDirectory } = require("./api/v1/train-information/database");
+const { importDirectory } = require("./common/trains/database");
 
 async function sync() {
     const entries = await fetchData("https://www.indianrail.gov.in/enquiry/FetchTrainData", {

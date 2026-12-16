@@ -54,7 +54,7 @@ for (const button of providerButtons) {
         }
         const action = document.getElementById("tryProvider");
         const url = new URL(action.href);
-        url.searchParams.set("mode",provider === "Consensus" ? "combined" : "request");
+        url.searchParams.set("mode",provider === "Consensus" ? "combined" : provider === "Fallback" ? "fallback" : "request");
         url.searchParams.set("provider",provider);
         action.href = url.href;
     };

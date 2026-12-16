@@ -1,6 +1,6 @@
 # Contributing to RailData
 
-The Node.js application lives in `RailData/`. Its API handlers are in `src/api/v1/`, shared utilities in `src/common/`, and the browser interface in `frontend/`. Tests mirror the implementation under `tests/`.
+The Node.js application lives in `RailData/`. Its API handlers are in `src/api/v1/`, shared utilities in `src/common/`, and the browser interface in `frontend/`. Shared adapters live in `src/common/provider/`. Schedule storage, the directory and combination logic live in `src/common/trains/`. Tests live under `tests/`. Keep `.gitkeep` files only in empty API directories.
 
 1. Create a branch and keep changes scoped to one feature or fix.
 2. Run `npm ci` and `npm test` inside `RailData/`.

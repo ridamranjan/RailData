@@ -15,24 +15,27 @@ module.exports = function createLogs(file = join(__dirname,"../database/requests
         if (!db.prepare("PRAGMA table_info(requests)").all().some(column => column.name === "providers")) {
             db.exec("ALTER TABLE requests ADD COLUMN providers TEXT");
         }
+        if (!db.prepare("PRAGMA table_info(requests)").all().some(column => column.name === "usage_units")) {
+            db.exec("ALTER TABLE requests ADD COLUMN usage_units INTEGER");
+        }
         return db;
     }
     const cutoff = () => Date.now() - 14 * 86400000;
     return {
-        record(path,status,duration,providers = []) {
+        record(path,status,duration,providers = [], usage = null) {
             try {
                 open().prepare("DELETE FROM requests WHERE time < ?").run(cutoff());
-                db.prepare("INSERT INTO requests(time,path,status,duration,providers) VALUES(?,?,?,?,?)")
-                    .run(Date.now(),path,status,duration,providers.length ? JSON.stringify(providers) : null);
+                db.prepare("INSERT INTO requests(time,path,status,duration,providers,usage_units) VALUES(?,?,?,?,?,?)")
+                    .run(Date.now(),path,status,duration,providers.length ? JSON.stringify(providers) : null,usage);
             } catch {
                 console.warn("Could not save the request log.");
             }
         },
         read: () => open().prepare("SELECT * FROM requests WHERE time >= ? ORDER BY time DESC, rowid DESC")
-            .all(cutoff()).map(({providers,...row}) => {
+            .all(cutoff()).map(({providers,usage_units,...row}) => {
                 if (providers) row.providers = JSON.parse(providers);
-                // Count each attempt once, including failures, without counting the wrapper.
-                row.requestCount = row.providers?.length || 1;
+                // Name searches bill successful batches independently of provider attempts.
+                row.requestCount = usage_units ?? (row.providers?.length || 1);
                 return row;
             }),
         close: () => db?.close()

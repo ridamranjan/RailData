@@ -27,6 +27,11 @@ references/
 *.zip
 *.tgz
 
+# Keep placeholders only for unfinished API routes and their tests
+.gitkeep
+!/RailData/src/api/**/.gitkeep
+!/RailData/tests/api/**/.gitkeep
+
 # Dependencies and generated output
 node_modules/
 coverage/

@@ -36,6 +36,16 @@ function compareRows(records, route, byNumber = false) {
         rows.push({group, label, values, missing, conflict, gap, source});
     }
     const read = getter => records.map(r => r.data && getter(r.data));
+    if (byNumber === "name") {
+        const numbers = new Set(records.flatMap(record=>[...record.data?.keys() ?? []]));
+        for (const number of [...numbers].sort()) {
+            for (const [key,label] of Object.entries({trainName:"Train name",daysOfRun:"Days of run",trainType:"Train type",
+                sourceDeparture:"Departure",travelMinutes:"Travel time (min)",scheduleFetchedAt:"Schedule fetched"})) {
+                add(number,label,read(trains=>trains.get(number)?.[key]));
+            }
+        }
+        return rows;
+    }
     if (byNumber) {
         for (const [field,label] of Object.entries({train_no:"Train number",train_name:"Train name",running_days:"Days of run",type:"Train type"})) {
             add("", label, read(({trainInfo}) => field === "running_days"
@@ -87,8 +97,8 @@ function compareRows(records, route, byNumber = false) {
 }
 
 function available(endpoint, mode, version = "v1") {
-    return version === "v1" && (endpoint === "train-information" && ["combined","request"].includes(mode)
-        || endpoint === "train-by-number" && mode === "request");
+    return version === "v1" && (endpoint === "train-information" && ["combined","fallback","request"].includes(mode)
+        || ["train-by-number","trains-by-name"].includes(endpoint) && ["request","fallback"].includes(mode));
 }
 
 function matchesEndpoint(id, query) {
@@ -163,6 +173,8 @@ const canRun = () => available($("endpoint").value, mode.value, version());
 const search = $("endpointSearch");
 const list = $("endpointList");
 const select = $("endpoint");
+const byName = () => select.value === "trains-by-name";
+const queryInput = () => byName() ? $("trainName") : $("number");
 let active = -1;
 function closePicker() {
     list.hidden = true;
@@ -243,6 +255,8 @@ if (saved.endpoint && [...select.options].some(option=>option.value === saved.en
     mode.value = saved.mode;
     source.value = saved.source;
     $("number").value = saved.number;
+    $("resultCount").value = saved.count ?? 10;
+    $("trainName").value = saved.trainName ?? "bbs";
     data = saved.data;
     lastPath = saved.lastPath;
     $("section").selectedIndex = saved.section;
@@ -253,24 +267,34 @@ if (saved.endpoint && [...select.options].some(option=>option.value === saved.en
     if (data) $("metrics").replaceChildren(...saved.metrics.map(text=>el("span",text)));
 } else if (available(preset.get("endpoint"), preset.get("mode")) || preset.get("endpoint")==="train-by-number") {
     select.value = preset.get("endpoint");
-    mode.value = select.value === "train-by-number" ? "request" : preset.get("mode");
+    mode.value = preset.get("mode") || "request";
     source.value = providers.includes(preset.get("provider")) ? preset.get("provider") : "NTES";
     if (/^\d{5}$/.test(preset.get("trainNo"))) $("number").value = preset.get("trainNo");
+    if (preset.has("count")) $("resultCount").value = preset.get("count");
+    if (preset.get("trainName")) $("trainName").value = preset.get("trainName").slice(0,160);
 }
 closePicker();
+function showUsage(successes) {
+    $("countMessage").textContent = Math.ceil(successes / 10) + "× API usage · " + successes +
+        " successful results · 1× per block of 10. Failed lookups are free.";
+}
+function countQuery() {
+    return "?count=" + $("resultCount").valueAsNumber;
+}
 function endpoint() {
-    const provider = mode.value === "combined" ? "Consensus" : source.value;
-    return "/api/" + version() + "/" + select.value + "/request/" + provider + "/" + $("number").value;
+    const provider = mode.value === "combined" ? "Consensus" : mode.value === "fallback" ? "Fallback" : source.value;
+    return "/api/" + version() + "/" + select.value + "/request/" + provider + "/" + encodeURIComponent(queryInput().value.trim()) + (byName() ? countQuery() : "");
 }
 function status(id, enabled) {
     $(id).textContent = enabled ? "Available" : "Not available";
     $(id).classList.toggle("offline", !enabled);
 }
 function refresh() {
-    const byNumber = select.value === "train-by-number";
+    const individual = select.value === "train-by-number" || byName();
     const combined = $("endpointType").querySelector('[value="combined"]');
-    combined.closest("label").hidden = byNumber;
-    if (byNumber) mode.value = "request";
+    combined.closest("label").hidden = individual;
+    $("endpointType").querySelector('[value="fallback"]').closest("label").hidden = !available(select.value,"fallback");
+    if ((individual && mode.value === "combined") || (mode.value === "fallback" && !available(select.value,"fallback"))) mode.value = "request";
     const versions = [...$("endpointVersion").querySelectorAll("input")].filter(radio=>{
         const supported = available(select.value, mode.value, radio.value);
         radio.closest("label").hidden = !supported;
@@ -282,10 +306,24 @@ function refresh() {
     status("endpointStatus", Array.from(mode).some(r=>available($("endpoint").value,r.value)));
     status("typeStatus", enabled);
     $("run").disabled = !enabled;
-    $("number").disabled = !enabled || !!controller;
-    $("provider").hidden = mode.value === "combined" || !enabled;
+    $("number").disabled = byName() || !enabled || !!controller;
+    $("trainName").disabled = !byName() || !enabled || !!controller;
+    const count = $("resultCount");
+    $("countField").hidden = $("countUsage").hidden = !byName();
+    count.disabled = !byName() || !enabled || !!controller;
+    $("countMessage").textContent = count.validity.valid
+        ? "Up to " + Math.ceil(count.valueAsNumber / 10) + "× API usage · 1× per 10 successful results, rounded up. Failed lookups are free."
+        : "Enter a whole number from 1 to 100.";
+    if (byName() && lastPath === endpoint() && data) showUsage(data.data?.count ?? 0);
+    $("fallbackMessage").textContent = byName() ? "Fallback · Up to 5 provider attempts per train" : "Fallback · Up to 5× API usage";
+    $("fallbackUsage").hidden = !enabled || mode.value !== "fallback";
+    $("nameField").hidden = !byName();
+    $("trainField").hidden = byName() || !enabled;
+    const examples = byName() ? ["bbs","rajdhani","duronto"] : ["12345","12002","22436"];
+    $("examples").querySelectorAll("button").forEach((b,i)=>b.textContent=examples[i]);
+    $("provider").hidden = mode.value !== "request" || !enabled;
     $("combinedUsage").hidden = !enabled || mode.value !== "combined";
-    for (const id of ["trainField","examples","pathBar"]) $(id).hidden = !enabled;
+    for (const id of ["examples","pathBar"]) $(id).hidden = !enabled;
     if (!enabled) {
         $("notice").hidden = false;
         $("notice").textContent = "This endpoint is not implemented yet.";
@@ -309,7 +347,7 @@ $("form").oninput = () => {
 };
 $("examples").onclick = e => {
     if (e.target.matches("button")) {
-        $("number").value = e.target.textContent;
+        queryInput().value = e.target.textContent;
         refresh();
     }
 };
@@ -350,10 +388,14 @@ function render() {
     if (data.data.trains) {
         const {query,count,trains} = data.data;
         box.append(el("h3",query + " · " + count + (count === 1 ? " match" : " matches")));
+        if (!count) box.append(el("p","No trains found. Try a shorter name."));
         for (const train of trains) {
             const card = el("div","","ticket");
             card.append(el("h3",train.trainNo + " · " + (train.trainName || "Unknown")),
                 el("div",train.trainType || "Type unavailable"));
+            if (train.sourceDeparture) card.append(el("div","Departs " + train.sourceDeparture));
+            if (train.travelMinutes != null) card.append(el("div","Journey · " + train.travelMinutes + " min"));
+            if (train.scheduleFetchedAt) card.append(el("small","Schedule fetched " + new Date(train.scheduleFetchedAt).toLocaleString()));
             const days = el("div","Runs on","classList");
             for (const day of train.daysOfRun?.split(", ") ?? ["Unknown"]) days.append(el("span",day));
             box.append(card,days);
@@ -421,6 +463,7 @@ async function run(event) {
         const text = await response.text();
         const ms = Math.round(performance.now()-start);
         data = JSON.parse(text);
+        if (byName()) showUsage(data.data?.count ?? 0);
         $("metrics").replaceChildren(el("b",response.status + " " + response.statusText,response.ok ? "" : "bad"),
             el("span",ms + " ms"),el("span",(new Blob([text]).size/1024).toFixed(1) + " KB"));
     } catch(error) {
@@ -512,7 +555,7 @@ function drawCode() {
     const enabled = available(slug,"request");
     const combined = available(slug,"combined");
     const base = "/api/v1/" + slug;
-    const number = slug === "train-by-number" ? "22824" : "12345";
+    const number = slug === "trains-by-name" ? "bbs?count=10" : slug === "train-by-number" ? "22824" : "12345";
     const option = exampleEndpoints.find(o=>o.value === slug);
     $("codeTitle").replaceChildren(option.textContent,badge(enabled));
     for (const b of exampleList.querySelectorAll("button")) {
@@ -529,8 +572,9 @@ function drawCode() {
     const cards = [];
     if (enabled) {
         for (const provider of providers) cards.push({kind:"live",title:provider,path:base+"/request/"+provider+"/"+number,output:samples[slug]});
+        if (available(slug,"fallback")) cards.push({kind:"fallback",title:"Fallback",path:base+"/request/Fallback/"+number,output:samples[slug]});
         if (combined) cards.push({kind:"combined",title:"Consensus",path:base+"/request/Consensus/"+number,output:samples[slug]});
-        if (slug === select.value && canRun() && $("number").checkValidity() && $("number").value !== "00000") {
+        if (slug === select.value && canRun() && queryInput().checkValidity()) {
             const path = endpoint();
             const current = cards.find(item=>item.path === path);
             if (data && lastPath === path) {
@@ -538,7 +582,8 @@ function drawCode() {
                 else cards.unshift({kind:mode.value === "combined" ? "combined" : "live",title:"Current request",path,output:data,actual:true});
             }
         }
-        for (const error of samples.errors) cards.push({...error,kind:"errors",path:base+"/"+error.path.replace("/12345","/"+number)});
+        const errors = slug === "trains-by-name" ? samples.nameErrors : samples.errors;
+        for (const error of errors) cards.push({...error,kind:"errors",path:base+"/"+error.path.replace("/12345","/"+number)});
     } else {
         cards.push({title:"Endpoint unavailable",path:base,output:samples.unavailable});
     }
@@ -572,9 +617,9 @@ $("download").onclick = ()=>{
 };
 let records = [];
 let currentNumber = saved.currentNumber;
-let previousInput = saved.number;
+let previousInput = saved.endpoint === "trains-by-name" ? saved.trainName : saved.number;
 function drawComparison() {
-    const rows = compareRows(records, $("section").selectedIndex === 1, select.value === "train-by-number");
+    const rows = compareRows(records, $("section").selectedIndex === 1, byName() ? "name" : select.value === "train-by-number");
     const changed = rows.filter(r=>r.conflict || r.gap);
     const available = records.filter(r=>r.provider !== "Combined" && r.data).length;
     $("counts").textContent = available + " of " + providers.length + " providers · " +
@@ -638,16 +683,34 @@ function drawComparison() {
 }
 async function compare(event) {
     event?.preventDefault();
-    const input = $("compareNumber");
+    const input = byName() ? $("compareName") : $("compareNumber");
     currentNumber = input.value;
     $("compareTitle").textContent = "Train " + currentNumber;
     $("counts").textContent = "Reading stored schedules…";
     $("matrix").replaceChildren();
     const controls = $("comparison").querySelectorAll("input,button,select");
     controls.forEach(c=>c.disabled=true);
-    records = await loadSchedules(currentNumber,providers);
-    if (select.value === "train-by-number") records = records.filter(r=>r.provider !== "Combined");
-    controls.forEach(c=>c.disabled=false);
+    try {
+        if (byName()) {
+            const response = await fetch("/playground/comparison/trains-by-name/"+encodeURIComponent(input.value.trim()) + countQuery());
+            if (!response.ok) throw Error();
+            const {data} = await response.json();
+            records = providers.map(provider=>{
+                const trains = data.records[provider];
+                return {provider,status:"No record",data:trains.length ? new Map(trains.map(train=>[train.trainNo,train])) : null};
+            });
+        } else {
+            records = await loadSchedules(currentNumber,providers);
+            if (select.value === "train-by-number") records = records.filter(r=>r.provider !== "Combined");
+        }
+    } catch {
+        $("counts").textContent = "Could not compare trains. Check your search and try again.";
+        return;
+    } finally {
+        controls.forEach(c=>c.disabled=false);
+        $("compareNumber").disabled = byName();
+        $("compareName").disabled = !byName();
+    }
     drawComparison();
 }
 function showMode() {
@@ -667,15 +730,19 @@ function showMode() {
     $("exploreTab").setAttribute("aria-pressed",String(!comparing && !examples));
     $("compareTab").setAttribute("aria-pressed",String(comparing));
     if (examples) prepareCode();
-    if (comparing && !$("compareNumber").disabled) {
-        $("section").hidden = select.value === "train-by-number";
+    if (comparing && !($("compareNumber").disabled && $("compareName").disabled)) {
+        $("section").hidden = select.value === "train-by-number" || byName();
+        $("compareNumber").disabled = byName();
+        $("compareName").disabled = !byName();
+        $("compareNumber").parentElement.hidden = byName();
+        $("compareName").parentElement.hidden = !byName();
         if ($("section").hidden) $("section").selectedIndex = 0;
         document.querySelector(".legend span:nth-child(3)").hidden = $("section").hidden;
-        if (!currentNumber || previousInput !== $("number").value) {
-            currentNumber = $("number").checkValidity() ? $("number").value : "12345";
+        if (!currentNumber || previousInput !== queryInput().value) {
+            currentNumber = queryInput().checkValidity() ? queryInput().value : byName() ? "bbs" : "12345";
         }
-        previousInput = $("number").value;
-        $("compareNumber").value = currentNumber;
+        previousInput = queryInput().value;
+        (byName() ? $("compareName") : $("compareNumber")).value = currentNumber;
         compare();
     }
 }
@@ -691,7 +758,7 @@ document.querySelector('.navActions a[href="/playground"]').onclick = event=>{
 };
 window.addEventListener("hashchange",showMode);
 railSession.capture(()=>({
-    endpoint:select.value,mode:mode.value,source:source.value,number:$("number").value,
+    endpoint:select.value,mode:mode.value,source:source.value,number:$("number").value,trainName:$("trainName").value,count:$("resultCount").value,
     data,lastPath,metrics:Array.from($("metrics").children,node=>node.textContent),
     views:$("views").querySelector(".active").textContent,
     languages:$("languages").querySelector(".active").textContent,category,exampleSlug,

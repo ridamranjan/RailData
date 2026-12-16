@@ -5,14 +5,17 @@ const { ApiError } = require("../../../common/error");
 const days = ["MON","TUE","WED","THU","FRI","SAT","SUN"];
 
 // Keep complete schedules in shared storage and project only the public summary.
-function summary({ data }) {
-    const info = data.trainInfo;
-    const trains = [{
+function trainFields(info) {
+    return {
         trainNo: info.train_no,
         trainName: info.train_name ?? null,
         daysOfRun: days.filter((_,i)=>info.running_days?.[i] === "1").join(", ") || null,
         trainType: info.type ?? null
-    }];
+    };
+}
+function summary({ data }) {
+    const info = data.trainInfo;
+    const trains = [trainFields(info)];
     return { success: true, data: { query: info.train_no, count: trains.length, trains } };
 }
 
@@ -23,7 +26,7 @@ function requireProvider({ provider = "NTES" } = {}) {
 }
 
 async function request(trainNumber, options) {
-    requireProvider(options);
+    if (options?.provider?.toLowerCase() !== "fallback") requireProvider(options);
     return summary(await schedules(trainNumber, options));
 }
 
@@ -33,3 +36,4 @@ module.exports.readStored = (trainNumber, options) => {
     return summary(schedules.readStored(trainNumber, options));
 };
 module.exports.providers = schedules.providers;
+module.exports.trainFields = trainFields;
