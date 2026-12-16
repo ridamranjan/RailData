@@ -44,15 +44,13 @@
 <div id="endpointList" role="listbox" aria-label="Endpoints" hidden></div>
 <select id="endpoint" hidden>
 <optgroup label="Train information &amp; search">
-<option value="train-information" selected>Train information</option>
+<option value="train-information" data-alias="train schedule" selected>Train information</option>
 <option value="train-by-number">Train by number</option>
 <option value="trains-by-name">Trains by name</option>
 <option value="train-autocomplete">Train autocomplete</option>
-<option value="train-schedule">Train schedule</option>
 <option value="train-history">Train history</option>
 <option value="average-train-delay">Average train delay</option>
-<option value="trains-between-stations">Trains between stations</option>
-<option value="trains-between-stations-via-station">Trains between stations via station</option>
+<option value="trains-between-stations" data-alias="via station" data-example="?via=NDLS" data-parameters="Optional via query parameter. Enter an intermediate station code to limit results to trains passing through that station.">Trains between stations</option>
 <option value="coach-layout">Coach layout</option>
 </optgroup>
 <optgroup label="Live tracking">
@@ -66,8 +64,7 @@
 <option value="train-fare">Train fare</option>
 </optgroup>
 <optgroup label="Stations">
-<option value="station-search">Station search</option>
-<option value="station-autocomplete">Station autocomplete</option>
+<option value="station-autocomplete" data-alias="station search">Station autocomplete</option>
 <option value="station-by-code">Station by code</option>
 <option value="stations-by-name">Stations by name</option>
 <option value="station-amenities">Station amenities</option>
@@ -76,22 +73,13 @@
 <option value="station-timetable">Station timetable</option>
 </optgroup>
 <optgroup label="Service updates">
-<option value="cancelled-trains">Cancelled trains</option>
-<option value="partially-cancelled-trains">Partially cancelled trains</option>
+<option value="cancelled-trains" data-alias="partially cancelled">Cancelled trains</option>
 <option value="diverted-trains">Diverted trains</option>
 <option value="rescheduled-trains">Rescheduled trains</option>
 <option value="fog-affected-trains">Fog affected trains</option>
 </optgroup>
 <optgroup label="Train categories">
-<option value="rajdhani-trains">Rajdhani trains</option>
-<option value="shatabdi-trains">Shatabdi trains</option>
-<option value="jan-shatabdi-trains">Jan Shatabdi trains</option>
-<option value="garib-rath-trains">Garib Rath trains</option>
-<option value="superfast-trains">Superfast trains</option>
-<option value="mail-express-trains">Mail express trains</option>
-<option value="special-trains">Special trains</option>
-<option value="heritage-trains">Heritage trains</option>
-<option value="premium-trains">Premium trains</option>
+<option value="trains-by-category" data-example="/rajdhani" data-parameters="Required category path value. Choose rajdhani, shatabdi, jan-shatabdi, garib-rath, superfast, mail-express, special, heritage or premium.">Trains by category</option>
 </optgroup>
 </select></div>
 <fieldset id="endpointVersion"><legend>Endpoint version</legend>
@@ -118,6 +106,14 @@
 <label id="trainField">Train number<input id="number" value="12345" required pattern="[0-9]{5}" maxlength="5" inputmode="numeric" autocomplete="off" title="Enter a five-digit train number"></label>
 <label id="stationField" hidden>Station code<input id="stationCode" required pattern="[A-Za-z][A-Za-z0-9]{0,4}" maxlength="5" value="ASN" autocomplete="off" disabled></label>
 <label id="stationNameField" hidden>Station name<input id="stationName" value="Delhi" maxlength="160" required autocomplete="off" placeholder="Try Delhi or Howrah" disabled></label>
+<fieldset id="boardField" hidden><legend>Timetable provider</legend><div class="choices">
+<label><input type="radio" name="board" value="NTES" checked><span data-icon="station">NTES</span></label>
+<label><input type="radio" name="board" value="eTrain"><span data-icon="station">eTrain · weekly</span></label>
+<label><input type="radio" name="board" value="ConfirmTKT"><span data-icon="station">ConfirmTKT · weekly</span></label>
+<label><input type="radio" name="board" value="RailTribe"><span data-icon="station">RailTribe</span></label></div>
+</fieldset>
+<label id="savedDateField" hidden>Journey date (IST)<select id="savedDate" disabled></select></label>
+<label id="dateField" hidden>Journey date (IST, defaults to today)<input type="date" id="journeyDate" disabled></label>
 <label id="stationQueryField" hidden>Station name or code<input id="stationQuery" list="stationSuggestions" value="NDLS" maxlength="160" required autocomplete="off" placeholder="Try NDLS or Delhi" disabled></label>
 <datalist id="stationSuggestions"></datalist>
 <label id="suggestField" hidden>Train name or number<input id="suggestQuery" list="trainSuggestions" value="208" maxlength="160" required autocomplete="off" placeholder="Try 208 or PURI" disabled></label>

@@ -158,5 +158,5 @@ async function sync() {
         for (const result of await Promise.allSettled(jobs)) if (result.status==="rejected") throw result.reason;
     } finally { db.close(); }
 }
-module.exports = {directory,ntesDirectory,updateDirectory,createView};
-if (require.main===module) sync().catch(error=>{console.error(error.message);process.exitCode=1;});
+module.exports = {sync,directory,ntesDirectory,updateDirectory,createView};
+if (require.main===module) require("./refresh").cli("amenities").catch(error=>{console.error(error.message);process.exitCode=1;});

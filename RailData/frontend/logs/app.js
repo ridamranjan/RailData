@@ -25,7 +25,7 @@ function addBreakdown(parent, providers, key, path) {
     const toggle = document.createElement("button");
     const successes = providers.filter(p => p.status < 400).length;
     toggle.className = "providerToggle";
-    toggle.textContent = `${path.includes("/Seqential/") ? "Seqential" : "Consensus"} · ${successes}/${providers.length} succeeded`;
+    toggle.textContent = `${path.includes("/Sequential/") ? "Sequential" : path.includes("/Seqential/") ? "Seqential" : "Consensus"} · ${successes}/${providers.length} succeeded`;
     toggle.setAttribute("aria-expanded",String(expanded.has(key)));
     parent.cells[1].append(toggle);
     const children = providers.map(item => {

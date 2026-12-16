@@ -5,7 +5,9 @@ const { ApiError } = require("./common/error");
 const { errorResponse } = require("./common/response");
 const schedules = require("./api/v1/train-information/request");
 const byNumber = require("./api/v1/train-by-number/request");
+const cancellations = require("./api/v1/cancelled-trains/request");
 const stationAmenities = require("./api/v1/station-amenities/request");
+const timetable = require("./api/v1/station-timetable/request");
 const stationByCode = require("./api/v1/station-by-code/request");
 const directorySearches = new Map([
     ["station-autocomplete", require("./api/v1/station-autocomplete/request")],
@@ -19,6 +21,7 @@ const createLogs = require("./logs");
 const docs = require("./docs");
 
 const assets = new Map([
+    ["/refresh.js", ["refresh.js", "text/javascript"]],
     ["/session.js", ["session.js", "text/javascript"]],
     ["/logs", ["../logs/index.html", "text/html"]],
     ["/logs/app.js", ["../logs/app.js", "text/javascript"]],
@@ -42,7 +45,8 @@ for (const slug of docs.pages.keys()) {
     }
 }
 
-function createTrainServer({ databaseFile } = {}) {
+function createTrainServer({ databaseFile, refreshManager } = {}) {
+    let refresh = refreshManager;
     const logs = createLogs(databaseFile ? ":memory:" : undefined);
     const server = createServer(async (req, res) => {
         const controller = new AbortController();
@@ -50,11 +54,32 @@ function createTrainServer({ databaseFile } = {}) {
         res.setHeader("Content-Type", "application/json; charset=utf-8");
         try {
             const path = req.url.split("?")[0];
-            const match = path.match(/^\/api\/v1\/(train-information|train-by-number|trains-by-name|train-autocomplete|station-autocomplete|stations-by-name|station-by-code|station-amenities)\/(?:(request|database)\/([^/]+)\/)?([^/]+)\/?$/);
+            if (path==="/sync/status" || path==="/sync/refresh") {
+                const trigger=path==="/sync/refresh";
+                if (req.method!==(trigger?"POST":"GET")) throw new ApiError("METHOD_NOT_ALLOWED");
+                if (trigger && (req.headers["x-raildata-refresh"]!=="1" ||
+                    (req.headers.origin && req.headers.origin!=="http://"+req.headers.host) ||
+                    !/^(127\.0\.0\.1|localhost)(:\d+)?$/i.test(req.headers.host))) {
+                    res.statusCode=403;
+                    return res.end(JSON.stringify({success:false}));
+                }
+                refresh ??= require("./refresh").manager();
+                if (trigger) {
+                    for (const job of refresh.snapshot().jobs) {
+                        if (!job.due) continue;
+                        refresh.run(job.name)?.catch(error=>console.error(job.name,"sync failed",error.message));
+                    }
+                }
+                res.setHeader("Cache-Control","no-store");
+                return res.end(JSON.stringify(refresh.snapshot()));
+            }
+            const match = path.match(/^\/api\/v1\/(train-information|train-by-number|trains-by-name|train-autocomplete|station-autocomplete|stations-by-name|station-by-code|station-timetable|station-amenities)\/(?:(request|database)\/([^/]+)\/)?([^/]+)\/?$/);
             const [, endpoint, mode, requestedProvider, value] = match ?? [];
             const suggest = directorySearches.has(endpoint);
-            const exactStation = endpoint === "station-by-code";
-            if ((suggest || exactStation) && mode) throw new ApiError("NOT_FOUND");
+            const exactStation = endpoint === "station-by-code" || endpoint === "station-timetable";
+            const isBoard = endpoint === "station-timetable";
+            const boardProvider = isBoard ? requestedProvider ?? new URLSearchParams(req.url.slice(path.length)).get("provider") ?? "NTES" : null;
+            if ((suggest || exactStation) && mode && !(isBoard && mode === "request")) throw new ApiError("NOT_FOUND");
             const provider = requestedProvider?.toLowerCase() === "fallback" ? "Seqential" : requestedProvider;
             const request = endpoint === "station-amenities" ? stationAmenities : endpoint === "trains-by-name" ? byName : endpoint === "train-by-number" ? byNumber : schedules;
             const preview = path.match(/^\/playground\/suggestions\/(train-autocomplete|station-autocomplete)\/([^/]+)$/);
@@ -65,15 +90,30 @@ function createTrainServer({ databaseFile } = {}) {
             let usage = exactStation || suggest || request === byName ? 0 : null;
             if (match) {
                 const start = performance.now();
-                const safePath = "/api/v1/" + endpoint + "/" + (mode ? mode + "/" +
+                const safePath = "/api/v1/" + endpoint + "/" + (isBoard ? "request/" +
+                    ([...timetable.providers,"Consensus","Sequential"].find(p=>p.toLowerCase()===boardProvider.toLowerCase()) ?? "unknown") + "/" : mode ? mode + "/" +
                     ([...request.providers,"Consensus","Seqential"].find(p=>p.toLowerCase()===provider.toLowerCase()) ?? "unknown") + "/" : "") +
                     (exactStation || request === stationAmenities ? (/^[a-zA-Z][a-zA-Z0-9]{0,4}$/.test(value) ? value.toUpperCase() : "invalid") : suggest ? ":query" : request === byName ? ":name" : /^\d{5}$/.test(value) ? value : "invalid");
                 res.once("finish", () => logs.record(safePath, res.statusCode, performance.now()-start, providerLog, usage));
             }
-            if (!match && !preview && !comparison && !nameComparison && !assets.has(path) && path !== "/logs/data") throw new ApiError("NOT_FOUND");
+            const cancelled = path==="/api/v1/cancelled-trains" || path==="/api/v1/cancelled-trains/";
+            if (!cancelled && !match && !preview && !comparison && !nameComparison && !assets.has(path) && path !== "/logs/data") throw new ApiError("NOT_FOUND");
             if (req.method !== "GET") {
                 res.setHeader("Allow", "GET");
                 throw new ApiError("METHOD_NOT_ALLOWED");
+            }
+            if (cancelled) {
+                const start=performance.now();
+                usage=0;
+                res.once("finish",()=>logs.record(path,res.statusCode,performance.now()-start,[],usage));
+                res.setHeader("Cache-Control","no-store");
+                res.setHeader("X-API-Usage","0");
+                const params=new URLSearchParams(req.url.slice(path.length));
+                if (params.getAll("date").length>1) throw new ApiError("BAD_REQUEST");
+                const result=cancellations({databaseFile,date:params.get("date")??undefined});
+                usage=1;
+                res.setHeader("X-API-Usage","1");
+                return res.end(JSON.stringify(result));
             }
             if (path === "/logs/data") {
                 res.setHeader("Cache-Control","no-store");
@@ -104,9 +144,19 @@ function createTrainServer({ databaseFile } = {}) {
             if (exactStation) {
                 res.setHeader("Cache-Control","no-store");
                 res.setHeader("X-API-Usage","0");
-                const result = stationByCode(value,{databaseFile});
-                usage = 1;
-                res.setHeader("X-API-Usage","1");
+                const params = new URLSearchParams(req.url.slice(path.length));
+                const dates = params.getAll("date");
+                if ((isBoard && requestedProvider && params.has("provider")) || params.getAll("provider").length > 1) throw new ApiError("BAD_REQUEST");
+                if (dates.length > 1) throw new ApiError("INVALID_DATE");
+                let result;
+                try {
+                    result = isBoard
+                        ? await timetable(value,{provider:boardProvider,providerLog,date:dates[0],signal:controller.signal})
+                        : stationByCode(value,{databaseFile});
+                } finally {
+                    usage = providerLog.length || (result ? 1 : 0);
+                    res.setHeader("X-API-Usage",String(usage));
+                }
                 return res.end(JSON.stringify(result));
             }
             if (request === stationAmenities) {

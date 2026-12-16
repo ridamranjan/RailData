@@ -10,7 +10,5 @@ async function sync() {
     console.log("IndianRailways directory entries imported:", importDirectory(entries));
 }
 
-sync().catch(error => {
-    console.error("Train directory update failed.", error.code ?? error.name);
-    process.exitCode = 1;
-});
+module.exports={sync};
+if (require.main===module) require("./refresh").cli("trains").catch(error=>{console.error(error.message);process.exitCode=1;});

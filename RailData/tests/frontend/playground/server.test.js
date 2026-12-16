@@ -28,11 +28,27 @@ test("playground serves local assets and exposes registered providers only", asy
     const endpoints = $("#endpoint option").toArray().map(o=>$(o).val());
     const folders = readdirSync(join(__dirname,"../../../src/api/v1"),{withFileTypes:true})
         .filter(entry=>entry.isDirectory()).map(entry=>entry.name);
+    const testFolders = readdirSync(join(__dirname,"../../api/v1"),{withFileTypes:true})
+        .filter(entry=>entry.isDirectory()).map(entry=>entry.name);
+    assert.equal(endpoints.length,26);
     assert.deepEqual(endpoints.sort(),folders.sort());
+    assert.deepEqual(endpoints,testFolders.sort());
+    const categories = ["rajdhani","shatabdi","jan-shatabdi","garib-rath","superfast","mail-express","special","heritage","premium"];
+    for (const slug of ["station-search","train-schedule","partially-cancelled-trains",
+        "trains-between-stations-via-station",...categories.map(name=>name+"-trains")]) {
+        assert.ok(!endpoints.includes(slug));
+        assert.equal((await get("/api-docs/"+slug)).status,404);
+    }
+    for (const [slug,term] of [["station-autocomplete","station search"],["train-information","train schedule"],
+        ["cancelled-trains","partially cancelled"],["trains-between-stations","via station"],
+        ...categories.map(name=>["trains-by-category",name])]) {
+        const option = $('#endpoint option[value="'+slug+'"]');
+        assert.ok(matchesEndpoint(slug,term,option.attr("data-alias") || option.attr("data-parameters")),term);
+    }
     for (const name of endpoints) {
-        assert.equal(available(name,"seqential"),name === "train-information");
-        assert.equal(available(name,"combined"),name==="train-information");
-        assert.equal(available(name,"request"),["stations-by-name","station-by-code","station-autocomplete","station-amenities","train-autocomplete","train-information","train-by-number","trains-by-name"].includes(name));
+        assert.equal(available(name,"seqential"),["station-timetable","train-information"].includes(name));
+        assert.equal(available(name,"combined"),["station-timetable","train-information"].includes(name));
+        assert.equal(available(name,"request"),["cancelled-trains","station-timetable","stations-by-name","station-by-code","station-autocomplete","station-amenities","train-autocomplete","train-information","train-by-number","trains-by-name"].includes(name));
         assert.equal(available(name,"database"),false);
     }
     assert.equal($("#endpoint").val(), "train-information");
@@ -85,7 +101,15 @@ test("docs link every catalog entry and distinguish implemented operations", asy
     for (const option of playground("#endpoint option").toArray()) {
         assert.ok(paths.includes("/api-docs/" + playground(option).val()));
     }
-    assert.equal(home("article tbody a").length,8);
+    assert.equal(home("article tbody a").length,10);
+    for (const [slug,suffix] of [["trains-by-category","/rajdhani"],
+        ["trains-between-stations","?via=NDLS"]]) {
+        const page = load(await (await get("/api-docs/"+slug)).text());
+        const example = "/api/v1/"+slug+suffix;
+        assert.ok(page("#curl").text().includes(example));
+        assert.ok(!page("article").text().includes("No parameters are defined"));
+        assert.equal((await get(example)).status,404);
+    }
     for (const path of paths) {
         const res = await get(path);
         assert.equal(res.status,200,path);
@@ -103,6 +127,11 @@ test("docs link every catalog entry and distinguish implemented operations", asy
             assert.equal(preset.pathname,"/playground");
             const slug = path.split("/").at(-1);
             assert.equal(preset.searchParams.get("endpoint"),slug);
+            if (slug === "cancelled-trains") {
+                assert.equal(body.summary.fullyCancelled,body.data.fullyCancelledTrains.length);
+                assert.ok($("#curl").text().includes("/api/v1/cancelled-trains"));
+                continue;
+            }
             if (slug === "station-amenities") {
                 assert.equal(preset.searchParams.get("stationCode"),"ASN");
                 assert.ok($("#curl").text().includes("/station-amenities/request/RailDrishti/ASN"));
@@ -113,6 +142,12 @@ test("docs link every catalog entry and distinguish implemented operations", asy
                 assert.equal(preset.searchParams.get("query"),"howrah");
                 assert.ok($("#curl").text().includes("/api/v1/stations-by-name/howrah?count=10"));
                 assert.equal(body.data.stations[0].stationCode,"HWH");
+                continue;
+            }
+            if (slug === "station-timetable") {
+                assert.equal(preset.searchParams.get("stationCode"),"ST");
+                assert.ok($("#curl").text().includes("/station-timetable/request/NTES/ST"));
+                assert.equal(body.data.totalTrains,body.data.trains.length);
                 continue;
             }
             if (slug === "station-by-code") {
