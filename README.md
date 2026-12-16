@@ -120,7 +120,7 @@ Run `npm run sync:exceptions` in RailData to save NTES calendars for today and t
 
 ### Refresh schedule
 
-Click the refresh icon in the header to run eligible syncs. If none are due, the icon spins briefly and no sync starts. The same limits apply to npm sync commands. A start counts even if the run fails or is interrupted. India time determines the next eligible date. Exceptions run at most once per day, trains every seven days and amenities one calendar month after the last start (clamped to month end). The server stores start dates and outcomes in `database/sync-history.sqlite`. The Cancelled Trains playground lists dates with saved reports, including partial scans.
+Click the refresh icon in the header to run eligible syncs. If none are due, the icon spins briefly and no sync starts. The same limits apply to npm sync commands. A start counts even if the run fails or is interrupted. India time determines the next eligible date. Exceptions run at most once per day, trains every seven days and amenities one calendar month after the last start (clamped to month end). The server stores start dates and outcomes in `database/sync-history.sqlite`. The Cancelled Trains playground and API publish new dates after all workers finish, including retries. Previously published dates remain available. A finished run with failed trains reports incomplete coverage. RailData removes exception data older than 30 past days on startup, at midnight IST and when the scanner runs.
 
 ## Providers and storage
 

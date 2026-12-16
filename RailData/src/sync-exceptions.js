@@ -23,10 +23,14 @@ async function sync(db,trains,{dates=windowDates(),check=lookup,sleep=wait}={}) 
         "CREATE TABLE IF NOT EXISTS train_status(train_no TEXT,start_date TEXT,train_name TEXT,source TEXT,destination TEXT,running_days TEXT,status TEXT,foreground TEXT,background TEXT,message TEXT,checked_at TEXT,PRIMARY KEY(train_no,start_date))");
     const store = require("./api/v1/cancelled-trains/database").prepare(db);
     const start = dates[0];
+    const publication = require("./api/v1/cancelled-trains/publication");
+    publication.setup(db);
+    publication.prune(db,start);
     const enqueue = db.prepare("INSERT OR IGNORE INTO scan(start_date,train_no,name,state) VALUES(?,?,?,'pending')");
     const save = db.prepare("INSERT OR IGNORE INTO train_status VALUES(?,?,?,?,?,?,?,?,?,?,?)");
     const update = db.prepare("UPDATE scan SET state=?,error=?,attempts=attempts+1 WHERE start_date=? AND train_no=?");
     db.exec("BEGIN IMMEDIATE");
+    db.prepare("INSERT OR IGNORE INTO exception_runs(start_date) VALUES(?)").run(start);
     for (const [no,name] of trains) enqueue.run(start,no,name);
     db.prepare("UPDATE scan SET state='done',error=NULL WHERE start_date=? AND (SELECT count(*) FROM train_status t WHERE t.train_no=scan.train_no AND t.start_date IN (?,?,?))=3").run(start,...dates);
     db.exec("COMMIT");
@@ -67,6 +71,7 @@ async function sync(db,trains,{dates=windowDates(),check=lookup,sleep=wait}={}) 
         }
     }
     await Promise.all(Array.from({length:4},worker));
+    db.prepare("UPDATE exception_runs SET finished_at=? WHERE start_date=?").run(new Date().toISOString(),start);
     return {finished,failed};
 }
 

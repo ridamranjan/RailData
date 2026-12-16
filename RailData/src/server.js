@@ -212,6 +212,20 @@ if (require.main === module) {
     const origin = "http://127.0.0.1:" + port;
     start(createTrainServer(), port).then(() => {
         console.log("RailData listening on " + origin);
+        const {maintain}=require("./api/v1/cancelled-trains/publication");
+        const {today}=require("./refresh");
+        function cleanup() {
+            const day=today();
+            try { maintain(day); }
+            catch (err) {
+                console.error("Exception cleanup failed",err.message);
+                setTimeout(cleanup,60000).unref();
+                return;
+            }
+            const midnight=Date.parse(day+"T00:00:00+05:30")+86400000;
+            setTimeout(cleanup,Math.max(1000,midnight-Date.now())).unref();
+        }
+        cleanup();
         if (process.platform === "win32" && process.argv.includes("--open")) {
             const { execFile } = require("node:child_process");
             const url = origin + "/playground";

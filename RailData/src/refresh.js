@@ -86,7 +86,7 @@ function manager(dir=folder,tasks=jobs,clock=today) {
     }
     return {run,close:()=>db.close(),snapshot:()=>({
         today:clock(),jobs:names.map(status),
-        dates:query(dir,"ntes-exceptions","SELECT DISTINCT start_date FROM normalized_status ORDER BY start_date").map(r=>r.start_date)
+        dates:query(dir,"ntes-exceptions","SELECT start_date FROM published_exception_dates ORDER BY start_date").map(r=>r.start_date)
     })};
 }
 

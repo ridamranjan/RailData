@@ -18,7 +18,7 @@ test("refresh claims jobs once across clients, persists dates and lists only sav
     const dir=mkdtempSync(join(require("node:os").tmpdir(),"rail-refresh-"));
     const file=join(dir,"ntes-exceptions.sqlite");
     const db=new DatabaseSync(file);
-    db.exec("CREATE TABLE normalized_status(start_date TEXT); INSERT INTO normalized_status VALUES ('2026-12-16'),('2026-12-16'),('2026-12-18')");
+    db.exec("CREATE TABLE normalized_status(start_date TEXT); CREATE VIEW published_exception_dates AS SELECT DISTINCT start_date FROM normalized_status; INSERT INTO normalized_status VALUES ('2026-12-16'),('2026-12-16'),('2026-12-18')");
     db.close();
     let date="2026-12-16";
     const calls=[];

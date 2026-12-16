@@ -16,6 +16,7 @@ module.exports = function report({date=new Date(Date.now()+330*60000).toISOStrin
     try {
         db.exec("PRAGMA busy_timeout=5000; BEGIN");
         if (!db.prepare("SELECT 1 FROM sqlite_master WHERE name='normalized_status'").get()) throw new ApiError("NOT_FOUND");
+        if (!db.prepare("SELECT 1 FROM published_exception_dates WHERE start_date=?").get(date)) throw new ApiError("NOT_FOUND");
         const journeyDate = date.split("-").reverse().join("-");
         const stats = db.prepare("SELECT count(*) saved, max(checked_at) scannedAt FROM train_status WHERE start_date=?").get(date);
         if (!stats.saved) throw new ApiError("NOT_FOUND");

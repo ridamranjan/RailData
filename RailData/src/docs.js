@@ -82,7 +82,7 @@ const exampleData = {
             reportedAt:"16-12-2026 22:56:54 IST",status:"fully_cancelled",
             cancelledSegment:"Full",message:"Train is Cancelled"}],
             partiallyCancelledTrains:[],divertedTrains:[],rescheduledTrains:[]},
-        scan:{journeyDate:"16-12-2026",scannedAt:"2026-12-16T17:26:54.341Z",checked:1,totalCandidates:2,failed:0,
+        scan:{journeyDate:"16-12-2026",scannedAt:"2026-12-16T17:26:54.341Z",checked:1,totalCandidates:2,failed:1,
             trainDataUpdatedAtIST:null,complete:false}},
     unavailable: errorResponse(new ApiError("NOT_FOUND")),
     "train-information": sample,
@@ -147,7 +147,7 @@ except HTTPError as error:
     <h2>Expected response</h2>
     <div class="docTools"><b>${available ? "200 OK" : "404 Not Found"} · JSON</b><button data-copy="response">Copy</button></div>
     <pre id="response">${JSON.stringify(response,null,2)}</pre>
-    ${slug === "station-amenities" ? "<p>Illustrative values. Missing or invalid fields are null. Zero and false are reported explicitly.</p>" : slug === "station-timetable" ? "<p>Live Provider returns one source with missing values set to null. Sequential tries NTES, RailTribe, eTrain and ConfirmTKT until one succeeds. An explicit date restricts Sequential to dated boards. Consensus fills missing fields on matching NTES stops, using RailTribe as the base if NTES fails. Weekly boards never add trains to a dated result. RailTribe supports today and tomorrow. eTrain and ConfirmTKT are weekly and do not accept dates. Each provider attempted costs one usage unit.</p>" : slug === "station-by-code" ? "<p>Invalid codes return 400. Unknown codes return 404.</p>" : ["stations-by-name","station-autocomplete"].includes(slug) ? "<p>No matches return an empty stations array.</p>" : slug === "train-autocomplete" ? "<p>No matches return an empty trains array.</p>" : slug==="cancelled-trains" ? "<p>Illustrative partial scan.</p>" : summary ? "<p>Running days start on Monday. Unavailable values can be null.</p>" : available ? "<p>Stops appear in route order. Running days start on Monday. Unavailable values can be null. The first arrival and last departure use two dashes.</p>" : ""}
+    ${slug === "station-amenities" ? "<p>Illustrative values. Missing or invalid fields are null. Zero and false are reported explicitly.</p>" : slug === "station-timetable" ? "<p>Live Provider returns one source with missing values set to null. Sequential tries NTES, RailTribe, eTrain and ConfirmTKT until one succeeds. An explicit date restricts Sequential to dated boards. Consensus fills missing fields on matching NTES stops, using RailTribe as the base if NTES fails. Weekly boards never add trains to a dated result. RailTribe supports today and tomorrow. eTrain and ConfirmTKT are weekly and do not accept dates. Each provider attempted costs one usage unit.</p>" : slug === "station-by-code" ? "<p>Invalid codes return 400. Unknown codes return 404.</p>" : ["stations-by-name","station-autocomplete"].includes(slug) ? "<p>No matches return an empty stations array.</p>" : slug === "train-autocomplete" ? "<p>No matches return an empty trains array.</p>" : slug==="cancelled-trains" ? "<p>Example of a finished scan with one failed lookup.</p>" : summary ? "<p>Running days start on Monday. Unavailable values can be null.</p>" : available ? "<p>Stops appear in route order. Running days start on Monday. Unavailable values can be null. The first arrival and last departure use two dashes.</p>" : ""}
     <a href="/api-docs/status-codes">Status codes and errors →</a>`;
 }
 for (const [slug,title,suffix,description] of routes) {
@@ -157,7 +157,7 @@ for (const [slug,title,suffix,description] of routes) {
         <div class="routeLine"><b>GET</b> <code>${path}</code></div>
         <a class="docAction" href="/playground?endpoint=cancelled-trains&amp;mode=request">Try in Playground</a>
         <h2>Query parameters</h2><p>Optional <code>date</code> in YYYY-MM-DD format defaults to today in India.
-        A missing scan returns 404. Check <code>scan.complete</code> before interpreting counts. Full cancellations use <code>cancelledSegment</code> with the value <code>Full</code>. Partial cancellations include the affected stations. Empty train type, source update time and reason fields are omitted.</p>
+        New dates become available after the scan finishes. Missing, unpublished and expired dates return 404. Reports are kept for 30 past days plus today and future dates. Check <code>scan.complete</code> before interpreting counts. Full cancellations use <code>cancelledSegment</code> with the value <code>Full</code>. Partial cancellations include the affected stations. Empty train type, source update time and reason fields are omitted.</p>
         ${examples(path,true,slug)}`,"GET");
         continue;
     }
