@@ -115,6 +115,18 @@
 </div></fieldset>
 <label id="liveDateField" hidden>Origin date (IST, defaults to today)<input type="date" id="liveDate" disabled></label>
 <label id="trainField">Train number<input id="number" value="12345" required pattern="[0-9]{5}" maxlength="5" inputmode="numeric" autocomplete="off" title="Enter a five-digit train number"></label>
+<fieldset id="pnrProviders" hidden><legend>Providers</legend>
+<div class="choices"><label><input type="radio" name="pnrSource" value="IndianRailways" checked><span data-icon="station">Indian Railways</span></label>
+<label><input type="radio" name="pnrSource" value="MMT"><span data-icon="ticket">MMT</span></label>
+<label><input type="radio" name="pnrSource" value="ConfirmTKT"><span data-icon="ticket">ConfirmTKT</span></label>
+<label><input type="radio" name="pnrSource" value="PaytmTickets"><span data-icon="ticket">Paytm Tickets</span></label>
+<label><input type="radio" name="pnrSource" value="redBus"><span data-icon="ticket">redBus</span></label>
+<label><input type="radio" name="pnrSource" value="RailMitra"><span data-icon="train">RailMitra</span></label>
+<label><input type="radio" name="pnrSource" value="eRail"><span data-icon="track">eRail</span></label></div></fieldset>
+<fieldset id="pnrFields" hidden disabled><legend>Private enquiry</legend>
+<label>10-digit PNR<input id="pnrNumber" type="password" autocomplete="off" data-1p-ignore data-lpignore="true" inputmode="numeric" pattern="[1-9][0-9]{9}" maxlength="10" required></label>
+<button id="pnrClear" type="button">Clear enquiry</button>
+</fieldset>
 <fieldset id="chartFields" hidden disabled><legend>IRCTC reservation chart</legend>
 <label>Boarding station<input id="chartStation" value="HWH" maxlength="5" pattern="[A-Za-z][A-Za-z0-9]{0,4}" required></label>
 <label>Journey date (IST)<input id="chartDate" type="date"></label>

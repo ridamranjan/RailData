@@ -67,6 +67,7 @@ for (const slug of docs.pages.keys()) {
 
 function createTrainServer({ databaseFile, refreshManager, autoMapSync=false } = {}) {
     let refresh = refreshManager;
+    const pnrRequest=require("./api/v1/pnr-status/request")();
     const reservationCache=require("./common/reservation-cache")(databaseFile);
     const chartRequest=require("./api/v1/reservation-chart/request")(reservationCache);
     const logs = createLogs(databaseFile ? ":memory:" : undefined);
@@ -80,6 +81,14 @@ function createTrainServer({ databaseFile, refreshManager, autoMapSync=false } =
         res.setHeader("Content-Type", "application/json; charset=utf-8");
         try {
             const path = req.url.split("?")[0];
+            if (/^\/api\/v1\/pnr-status(?:\/.*)?$/.test(path)) {
+                if (!/^\/api\/v1\/pnr-status\/request\/(?:IndianRailways|redBus|ConfirmTKT|eRail|MMT|RailMitra|PaytmTickets|Sequential)$/.test(path)) {
+                    res.setHeader("Cache-Control","private, no-store");
+                    throw new ApiError("NOT_FOUND");
+                }
+                const result=await pnrRequest(req,res,controller.signal);
+                return res.end(JSON.stringify(result));
+            }
             if (path==="/sync/status" || path==="/sync/refresh") {
                 const trigger=path==="/sync/refresh";
                 if (req.method!==(trigger?"POST":"GET")) throw new ApiError("METHOD_NOT_ALLOWED");

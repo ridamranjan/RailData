@@ -40,12 +40,20 @@ test("playground serves local assets and exposes registered providers only", asy
     assert.equal(health('nav a[aria-current=page]').attr("href"),"/health");
     assert.equal(health("main #syncRefresh").length,1);
     const {checks,planned}=JSON.parse(health("#catalog").text());
-    assert.equal(planned.length,1);
-    assert.equal(checks.length,47);
+    assert.equal(planned.length,0);
+    assert.equal(checks.length,55);
+    const pnrChecks=checks.filter(c=>c.slug==="pnr-status");
+    assert.deepEqual(pnrChecks.map(c=>c.type).sort(),
+        ["ConfirmTKT","IndianRailways","MMT","PaytmTickets","RailMitra","Sequential","eRail","redBus"]);
+    for (const check of pnrChecks) {
+        assert.equal(check.path,"/api/v1/pnr-status/request/"+check.type);
+        assert.equal(check.method,"POST");
+        assert.deepEqual(check.body,{pnr:"1234567890"});
+    }
     assert.ok(checks.some(c=>c.path==="/api/v1/train-information/database/Consensus/12345"));
     assert.equal($("#savedSchedule").length,1);
     assert.equal(new Set(checks.map(c=>c.path)).size,checks.length);
-    assert.equal(new Set(checks.map(c=>c.slug)).size,24);
+    assert.equal(new Set(checks.map(c=>c.slug)).size,25);
     assert.equal(checks.filter(c=>c.slug==="cancelled-trains").length,1);
     for (const c of checks) assert.ok(endpoints.includes(c.slug));
     for (const asset of ["/health/app.js","/health/style.css"]) assert.equal((await get(asset)).status,200);
@@ -64,9 +72,9 @@ test("playground serves local assets and exposes registered providers only", asy
         assert.ok(matchesEndpoint(slug,term,option.attr("data-alias") || option.attr("data-parameters")),term);
     }
     for (const name of endpoints) {
-        assert.equal(available(name,"seqential"),["live-train-status","station-timetable","train-information"].includes(name));
+        assert.equal(available(name,"seqential"),["live-train-status","station-timetable","train-information","pnr-status"].includes(name));
         assert.equal(available(name,"combined"),["station-timetable","train-information"].includes(name));
-        assert.equal(available(name,"request"),["reservation-chart","seat-availability","train-fare","live-station","live-train-map","coach-layout","live-train-status","fog-affected-trains","cancelled-trains","station-timetable","stations-by-name","station-by-code","station-location-on-map","station-autocomplete","station-amenities","train-autocomplete","train-information","train-history","average-train-delay","train-by-number","trains-by-name","trains-by-category","trains-between-stations","station-routes"].includes(name));
+        assert.equal(available(name,"request"),["pnr-status","reservation-chart","seat-availability","train-fare","live-station","live-train-map","coach-layout","live-train-status","fog-affected-trains","cancelled-trains","station-timetable","stations-by-name","station-by-code","station-location-on-map","station-autocomplete","station-amenities","train-autocomplete","train-information","train-history","average-train-delay","train-by-number","trains-by-name","trains-by-category","trains-between-stations","station-routes"].includes(name));
         assert.equal(available(name,"database"),false);
     }
     assert.equal($("#endpoint").val(), "train-information");
@@ -125,7 +133,7 @@ test("docs link every catalog entry and distinguish implemented operations", asy
     for (const option of playground("#endpoint option").toArray()) {
         assert.ok(paths.includes("/api-docs/" + playground(option).val()));
     }
-    assert.equal(home("article tbody a").length,24);
+    assert.equal(home("article tbody a").length,25);
     for (const id of ["from","to","via","travelDate","swapStations"]) assert.equal(playground("#"+id).length,1);
     for (const path of paths) {
         const res = await get(path);
@@ -135,10 +143,25 @@ test("docs link every catalog entry and distinguish implemented operations", asy
         assert.equal(active.attr("href"),path);
         const badge = active.find("b").text();
         const action = $('article a:contains("Try in Playground")');
-        assert.equal(action.length, badge === "GET" ? 1 : 0);
+        assert.equal(action.length, ["GET","POST"].includes(badge) ? 1 : 0);
         if (!badge) continue;
         assert.equal($("[data-lang]").length,3);
         const body = JSON.parse($("#response").text());
+        if (badge==="POST") {
+            assert.equal(path,"/api-docs/pnr-status");
+            const providers=playground("#pnrProviders input");
+            assert.deepEqual(providers.map((_,el)=>playground(el).val()).get(),
+                ["IndianRailways","MMT","ConfirmTKT","PaytmTickets","redBus","RailMitra","eRail"]);
+            assert.equal(providers.filter("[disabled]").length,0);
+            assert.equal(playground("#pnrLoad, #pnrAnswer").length,0);
+            assert.equal(playground("#pnrNumber").attr("type"),"password");
+            assert.equal(playground("#pnrNumber").attr("name"),undefined);
+            assert.match($("#curl").text(),/pnr-status\/request\/IndianRailways/);
+            assert.equal(body.data.pnr,"9999999999");
+            assert.equal(body.data.passengers[0].current.status,"CNF");
+            assert.equal(action.attr("href"),"/playground?endpoint=pnr-status&mode=request");
+            continue;
+        }
         if (badge === "GET") {
             const preset = new URL(action.attr("href"),"http://localhost");
             assert.equal(preset.pathname,"/playground");

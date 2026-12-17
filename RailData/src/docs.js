@@ -12,6 +12,7 @@ const {categories}=require("./api/v1/trains-by-category/request");
 const coachLayout=require("./api/v1/coach-layout/request");
 const fare=require("./api/v1/train-fare/request");
 const routes = [
+    ["pnr-status","PNR status","/request/IndianRailways","Check your booking and current passenger status with your selected provider."],
     ["reservation-chart","Reservation chart","/:trainNo/:boardingStation","View IRCTC reservation charts, vacant berth segments and coach occupancy."],
     ["seat-availability","Seat availability","/:trainNo/:from/:to","Check booking status by train, boarding station, destination, class and quota."],
     ["train-fare","Train fare","/:trainNo/:from/:to","Request a fare quote in INR for a train, route, journey date, class and quota."],
@@ -50,7 +51,7 @@ add("", "Introduction", "Getting started", `
 <a class="docAction" href="/api-docs/quick-start">Quick start →</a> <a class="docAction" href="/playground">Open playground ↗</a>
 <h2>Available endpoints</h2>
 <table><thead><tr><th>Operation</th><th>REST route</th></tr></thead><tbody>
-${routes.map(([slug,title,path])=>`<tr><td><a href="/api-docs/${slug}">${title} →</a></td><td><b>GET</b> /api/v1/${slug}${path}</td></tr>`).join("")}
+${routes.map(([slug,title,path])=>`<tr><td><a href="/api-docs/${slug}">${title} →</a></td><td><b>${slug==="pnr-status"?"POST":"GET"}</b> /api/v1/${slug}${path}</td></tr>`).join("")}
 </tbody></table><p>Pages marked Planned describe unavailable operations. Their inputs and response formats have yet to be defined.</p>`);
 add("installation","Installation","Getting started",`
 <p>Install Node.js 22.13 or newer. From the RailData directory containing package.json, run these commands.</p>
@@ -91,6 +92,46 @@ const nameTrains = [
     trainNo,trainName,daysOfRun,trainType,sourceDeparture,travelMinutes,scheduleFetchedAt:"2026-10-28T18:24:"+seconds+"Z"
 }));
 const exampleData = {
+    indianRailwaysPnr:{success:true,data:{provider:"IndianRailways",pnr:"9999999999",
+        train:{number:"12345",name:"SARAIGHAT EXP"},
+        journey:{dateOfJourney:"Dec 18, 2026 4:05:00 PM",class:"3A",quota:"GN",
+            source:{code:"HWH",name:"HOWRAH JN"},destination:{code:"GHY",name:"GUWAHATI"},
+            boardingPoint:{code:"HWH",name:"HOWRAH JN"},distance:998,arrivalDate:null},
+        chart:{status:"Chart Prepared"},booking:{fare:null,ticketFare:null,bookingDate:null},
+        passengers:[{serialNumber:"Passenger 1",coachPosition:0,
+            booking:{status:"RAC",coach:"",berthNo:7,berthCode:null,details:"RAC/7"},
+            current:{status:"CNF",coach:"B1",berthNo:24,berthCode:"SU",details:"CNF"}}]}},
+    paytmPnr:{success:true,data:{provider:"PaytmTickets",pnrNumber:"9999999999",trainNumber:"12345",trainName:"SARAIGHAT EXP",
+        journeyDate:"18-12-2026",travelClass:"3A",quota:"GN",
+        boardingStation:{code:"HWH",name:"Howrah Jn",time:"16:05"},reservationUpto:{code:"GHY",name:"Guwahati",time:"09:40"},
+        chartPrepared:true,lastUpdated:null,travellers:[{number:1,bookingStatus:"RAC",currentStatus:"CNF",bookingBerth:"7",currentBerth:"24"}]}},
+    confirmTktPnr:{success:true,data:{provider:"ConfirmTKT",pnr:"9999999999",trainNo:"12345",trainName:"SARAIGHAT EXP",
+        doj:"18-12-2026",from:"HWH",to:"GHY",boardingPoint:"HWH",travelClass:"3A",quota:"GN",chartPrepared:true,
+        expectedPlatform:21,departureTime:"16:05",arrivalTime:"09:40",
+        passengerStatus:[{passenger:1,bookingStatus:"RAC/7",currentStatus:"CNF",prediction:null}]}},
+    mmtPnr:{success:true,data:{provider:"MMT",pnr:"9999999999",train:{number:"12345",name:"SARAIGHAT EXP"},
+        trip:{boarding:{code:"HWH",name:"HOWRAH JN"},destination:{code:"GHY",name:"GUWAHATI"},
+            departure:"18 Dec 2026",arrival:"19 Dec 2026",travelClass:"3A",quota:"GN"},
+        chartPrepared:true,fares:{bookingFare:1000,ticketFare:1000},
+        passengers:[{number:1,booked:"RAC/7",current:"CNF",berth:"SU",confirmationProbability:null}]}},
+    railMitraPnr:{success:true,data:{provider:"RailMitra",pnr:"9999999999",trainNumber:"12345",trainName:"SARAIGHAT EXP",
+        chartLabel:"Chart Prepared",boarding:{name:"Howrah Jn",time:"16:05",date:"18 Dec"},
+        destination:{name:"Guwahati",time:"09:40",date:"19 Dec"},duration:"17h 35m",
+        passengerStatus:[{number:1,booked:"RAC/7",current:"CNF"}]}},
+    eRailPnr:{success:true,data:{provider:"eRail",pnrNumber:"9999999999",trainNumber:"12345",trainName:"SARAIGHAT EXP",
+        travelDate:"2026-12-18",journeyClass:"3A",fromCode:"HWH",toCode:"GHY",boardingCode:"HWH",chartStatus:"CHART PREPARED",
+        passengerStatuses:[{number:1,booked:"RAC/7",current:"CNF/B1/24/SU"}]}},
+    redBusPnr:{success:true,data:{provider:"redBus",pnrNo:"9999999999",trainNo:"12345",trainName:"SARAIGHAT EXP",
+        journeyDate:"2026-12-18",from:"HWH",to:"GHY",boardingPoint:"HWH",travelClass:"3A",chartStatus:"CHART PREPARED",
+        passengers:[{number:1,bookingStatus:"RAC/7",currentStatus:"CNF",coach:"B1",berthNo:24,berthCode:"SU"}]}},
+    pnrError:errorResponse(new ApiError("INVALID_PNR")),
+    directPnr:{
+        cURL:'curl -H "Content-Type: application/json" --data-binary @- http://127.0.0.1:3000/api/v1/pnr-status/request/PROVIDER',
+        JavaScript:'const result = await fetch("/api/v1/pnr-status/request/PROVIDER", {method:"POST", headers:{"Content-Type":"application/json"}, cache:"no-store", body:JSON.stringify({pnr})});',
+        Python:`from getpass import getpass
+import requests
+result = requests.post("http://127.0.0.1:3000/api/v1/pnr-status/request/PROVIDER", json={"pnr":getpass("PNR: ")})`
+    },
     chartError:errorResponse(new ApiError("INVALID_DATE")),
     "reservation-chart":{success:true,data:{provider:"IRCTC",trainNo:"12345",trainName:"SARAIGHAT EXP",date:"2026-12-17",boardingStation:"HWH",
         from:"HWH",to:"GHY",trainStartDate:"2026-12-17",chartingStation:"HWH",chartingDate:"2026-12-17",nextChartingStation:"BHP",
@@ -347,6 +388,28 @@ for (const [slug,title,suffix,description] of routes) {
         ${examples(path,true,slug)}`, "GET");
         continue;
     }
+    if (slug==="pnr-status") {
+        add(slug,title,"Trains",`<p>${description}</p>
+        <div class="routeLine"><b>POST</b> <code>${path}</code></div>
+        <a class="docAction" href="/playground?endpoint=pnr-status&amp;mode=request">Try in Playground</a>
+        <h2>Live Provider</h2>
+        <p>Indian Railways uses the same server-side CAPTCHA helper as train information. Indian Railways returns grouped train, journey, chart, booking and passenger details. redBus has its own response format at <code>/api/v1/pnr-status/request/redBus</code>. Use <code>/api/v1/pnr-status/request/eRail</code> for eRail’s live status and booking codes. MakeMyTrip, ConfirmTKT, RailMitra and Paytm Tickets also have provider-specific responses.</p>
+        <p>All providers accept a ten-digit PNR string as the <code>pnr</code> field in a JSON body.</p>
+        <h2>Sequential</h2><p>POST the same JSON to <code>/api/v1/pnr-status/request/Sequential</code>. RailData tries one provider at a time and returns the first successful result in its provider format. Each attempt costs one usage unit.</p>
+        <p>Providers with successful lookups since startup run fastest first, based on their latest successful response time. Providers without timings follow the benchmark order by median response time (ConfirmTKT, MakeMyTrip, RailMitra, Paytm Tickets, eRail, Indian Railways, redBus).</p>
+        <p>RailData does not log or cache PNR lookups or save results. Health checks use only <code>1234567890</code> for every provider and Sequential.</p>
+        <h2>Code examples</h2><div class="docTools"><button aria-pressed="true" data-lang="curl">cURL</button><button data-lang="js">JavaScript</button><button data-lang="py">Python</button><button data-copy="request">Copy</button></div>
+        <pre id="curl" data-example>${exampleData.directPnr.cURL.replace("PROVIDER","IndianRailways")}</pre><pre id="js" data-example hidden>${exampleData.directPnr.JavaScript.replace("PROVIDER","IndianRailways")}</pre>
+        <pre id="py" data-example hidden>${exampleData.directPnr.Python.replace("PROVIDER","IndianRailways")}</pre>
+        <h2>Indian Railways response</h2><pre id="response">${JSON.stringify(exampleData.indianRailwaysPnr,null,2)}</pre>
+        <h2>Paytm Tickets response</h2><pre>${JSON.stringify(exampleData.paytmPnr,null,2)}</pre>
+        <h2>ConfirmTKT response</h2><pre>${JSON.stringify(exampleData.confirmTktPnr,null,2)}</pre>
+        <h2>MakeMyTrip response</h2><pre>${JSON.stringify(exampleData.mmtPnr,null,2)}</pre>
+        <h2>RailMitra response</h2><pre>${JSON.stringify(exampleData.railMitraPnr,null,2)}</pre>
+        <h2>eRail response</h2><pre>${JSON.stringify(exampleData.eRailPnr,null,2)}</pre>
+        <h2>redBus response</h2><pre>${JSON.stringify(exampleData.redBusPnr,null,2)}</pre>`,"POST");
+        continue;
+    }
     if (slug==="reservation-chart") {
         add(slug,title,"Trains",`<p>${description}</p>
         <div class="routeLine"><b>GET</b> <code>${path}</code></div>
@@ -457,7 +520,7 @@ for (const [slug,title,suffix,description] of routes) {
 add("status-codes","Status codes","Reference",`
 <p>Check the HTTP status and the JSON success flag. Errors include a code and a message.</p>
 <pre>${JSON.stringify(errorResponse(new ApiError("TRAIN_NOT_FOUND")),null,2)}</pre>
-<table><tbody>${Object.entries({200:"Success",400:"Invalid train number or provider",404:"Record or route not found",405:"Only GET is supported",500:"Internal server error",502:"Upstream error",503:"Service unavailable or CAPTCHA required",504:"Provider timeout"}).map(([code,text])=>`<tr><th>${code}</th><td>${text}</td></tr>`).join("")}</tbody></table>`);
+<table><tbody>${Object.entries({200:"Success",400:"Invalid train number or provider",404:"Record or route not found",405:"Method not allowed. PNR status requires POST.",500:"Internal server error",502:"Upstream error",503:"Service unavailable or CAPTCHA required",504:"Provider timeout"}).map(([code,text])=>`<tr><th>${code}</th><td>${text}</td></tr>`).join("")}</tbody></table>`);
 
 // Use the playground catalog so every planned operation has a matching page.
 const $ = load(readFileSync(join(__dirname,"../frontend/playground/index.html"),"utf8"));

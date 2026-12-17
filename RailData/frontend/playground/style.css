@@ -481,3 +481,8 @@ details.stationReport{display:block}details.stationReport summary{cursor:pointer
 .occupancyKey .full,.occupancyMap .coachRow .full{background:#ffe4e6;color:#9f1239;border-color:#fb7185}
 .occupancyKey .unknown,.occupancyMap .coachRow .unknown{background:#e2e8f0;color:#475569;border-color:#94a3b8}
 .occupancyMap .coachRow button:is(:hover,:focus-visible,[aria-pressed=true]){outline:2px solid #234ad8;outline-offset:1px}
+
+#pnrFields{display:grid;gap:12px}
+#pnrFields button{padding:10px 14px;border:1px solid var(--border);border-radius:10px;background:#eff6ff;color:#174ec4;cursor:pointer;font-weight:600}
+#pnrFields #pnrClear{background:transparent;color:var(--ink)}
+#pnrProviders small{display:block;margin-inline-start:auto;font-size:.7rem}

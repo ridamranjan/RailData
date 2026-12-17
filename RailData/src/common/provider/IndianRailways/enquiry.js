@@ -16,7 +16,7 @@ module.exports = async function enquiry(trainNumber, page, fields, {
         const headers = { referer: base + page };
         if (cookies.size) headers.cookie = [...cookies.values()].join("; ");
         const response = await fetchData(base + path, {
-            headers, signal: deadline, timeoutMs, redirect: "error", responseType: "response"
+            headers, cache:"no-store", signal: deadline, timeoutMs, redirect: "error", responseType: "response"
         });
         for (const line of response.headers.getSetCookie()) {
             const pair = line.split(";")[0];
@@ -38,10 +38,13 @@ module.exports = async function enquiry(trainNumber, page, fields, {
     await (await get(page)).text();
     const config = (await (await get("CaptchaConfig")).text()).trim();
     if (!/^\d+$/.test(config)) throw new ApiError("SERVICE_UNAVAILABLE");
-    const trains = await json("FetchTrainData");
-    if (!Array.isArray(trains) || !trains.length) throw new ApiError("SERVICE_UNAVAILABLE");
-    const trainNo = trains.find(value => typeof value === "string" && value.startsWith(trainNumber + " - "));
-    if (!trainNo) throw new ApiError("TRAIN_NOT_FOUND");
+    let trainNo;
+    if (trainNumber !== null) {
+        const trains = await json("FetchTrainData");
+        if (!Array.isArray(trains) || !trains.length) throw new ApiError("SERVICE_UNAVAILABLE");
+        trainNo = trains.find(value => typeof value === "string" && value.startsWith(trainNumber + " - "));
+        if (!trainNo) throw new ApiError("TRAIN_NOT_FOUND");
+    }
 
     const params = await fields(json);
     let inputCaptcha = "";
@@ -50,7 +53,7 @@ module.exports = async function enquiry(trainNumber, page, fields, {
         inputCaptcha = await answerChallenge(Buffer.from(await image.arrayBuffer()), { signal: deadline });
         if (!inputCaptcha) throw new ApiError("CAPTCHA_REQUIRED");
     }
-    const result = await json("CommonCaptcha?" + new URLSearchParams({ inputCaptcha, trainNo, ...params, language: "en" }));
+    const result = await json("CommonCaptcha?" + new URLSearchParams({ inputCaptcha, ...(trainNo ? {trainNo} : {}), ...params, language: "en" }));
     // The official train selector already supplied a verified number and name.
     if (params.inputPage === "SEAT" && Array.isArray(result?.avlDayList) &&
         (result.trainName == null || String(result.trainName).trim() === "")) {

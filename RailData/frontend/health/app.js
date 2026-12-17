@@ -2,7 +2,8 @@
 (()=>{
     const $=id=>document.getElementById(id);
     const {checks,planned}=JSON.parse($("catalog").textContent);
-    $("planned").textContent=planned.length+" planned endpoints · excluded from checks";
+    $("planned").parentElement.hidden=planned.length===0;
+    $("planned").textContent="Planned endpoints";
     $("future").textContent=planned.join(" · ");
     const run=$("runChecks");
     let controller;
@@ -50,7 +51,13 @@
                 const date=status?.dates.includes(status.today)?status.today:status?.dates.at(-1);
                 if (date) path+="?date="+date;
             }
-            const response=await fetch(path,{cache:"no-store",redirect:"error",signal:AbortSignal.any([signal,AbortSignal.timeout(90000)])});
+            const options={cache:"no-store",redirect:"error",signal:AbortSignal.any([signal,AbortSignal.timeout(90000)])};
+            if (check.slug==="pnr-status") {
+                options.method=check.method;
+                options.headers={"Content-Type":"application/json"};
+                options.body=JSON.stringify(check.body);
+            }
+            const response=await fetch(path,options);
             const body=await response.json().catch(()=>null);
             signal.throwIfAborted();
             const ok=response.ok && body?.success===true && body.data!==null && typeof body.data==="object";
@@ -84,7 +91,7 @@
     // Use observed responses until someone explicitly initiates a check.
     fetch("/logs/data",{cache:"no-store"}).then(r=>r.json()).then(logs=>{
         for (const check of checks) {
-            if (check.row.dataset.state!=="idle") continue;
+            if (check.slug==="pnr-status" || check.row.dataset.state!=="idle") continue;
             const prefix=check.path.split("?")[0].split("/").slice(0,-1).join("/")+"/";
             const recent=logs.find(r=>Date.now()-r.time<86400000 && (r.status===200 || r.status>=500) &&
                 (check.slug==="cancelled-trains" ? r.path.replace(/\/$/,"")===check.path : r.path.startsWith(prefix)));

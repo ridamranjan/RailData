@@ -97,8 +97,8 @@ function compareRows(records, route, byNumber = false) {
 }
 
 function available(endpoint, mode, version = "v1") {
-    return version === "v1" && (endpoint==="live-train-map" && mode==="request" || endpoint==="coach-layout" && mode==="layout" || endpoint==="live-train-status" && ["request","seqential"].includes(mode)
-        || ["reservation-chart","seat-availability","train-fare","fog-affected-trains","cancelled-trains","stations-by-name","train-autocomplete","station-autocomplete","station-amenities","live-station","station-by-code","station-location-on-map","station-timetable"].includes(endpoint) && mode === "request"
+    return version === "v1" && (endpoint==="live-train-map" && mode==="request" || endpoint==="pnr-status" && mode==="seqential" || endpoint==="coach-layout" && mode==="layout" || endpoint==="live-train-status" && ["request","seqential"].includes(mode)
+        || ["pnr-status","reservation-chart","seat-availability","train-fare","fog-affected-trains","cancelled-trains","stations-by-name","train-autocomplete","station-autocomplete","station-amenities","live-station","station-by-code","station-location-on-map","station-timetable"].includes(endpoint) && mode === "request"
         || ["train-information","station-timetable"].includes(endpoint) && ["combined","seqential","request"].includes(mode)
         || ["coach-layout","average-train-delay","train-history","train-by-number","trains-by-name","trains-by-category","trains-between-stations","station-routes"].includes(endpoint) && mode === "request");
 }
@@ -318,7 +318,7 @@ function tabs(id, update) {
 const { mode, source } = $("form").elements;
 const providers = Array.from(source,radio=>radio.value);
 const version = () => $("endpointVersion").querySelector("input:checked")?.value ?? "";
-const canRun = () => (!reportSelected() || !!$("savedDate").value) && available($("endpoint").value, mode.value, version());
+const canRun = () => (!pnrSelected() || mode.value==="seqential" || !!pnrProvider()) && (!reportSelected() || !!$("savedDate").value) && available($("endpoint").value, mode.value, version());
 const search = $("endpointSearch");
 const list = $("endpointList");
 const select = $("endpoint");
@@ -416,6 +416,22 @@ const weekly = ()=>mode.value === "request" && ["eTrain","ConfirmTKT"].includes(
 if (trainLookup(preset.get("endpoint")) && preset.get("endpoint")!=="coach-layout") preset.set("mode","request");
 if (preset.get("mode") === "fallback") preset.set("mode","seqential");
 const saved = preset.has("endpoint") && !history.state?.railData ? {} : railSession.saved;
+const pnrSelected=()=>select.value==="pnr-status";
+const pnrProvider=()=>$("pnrProviders").querySelector("input:checked:not(:disabled)")?.value;
+let privateTimer;
+function clearPrivate() {
+    clearTimeout(privateTimer);
+    $("pnrNumber").value="";
+    if (lastPath?.startsWith("/api/v1/pnr-status")) {
+        controller?.abort();
+        data=null;
+        lastPath=null;
+        output.replaceChildren();
+        $("metrics").replaceChildren();
+    }
+}
+$("pnrClear").onclick=()=>{clearPrivate();render();};
+window.addEventListener("pagehide",clearPrivate);
 const chartSelected=()=>select.value==="reservation-chart";
 const chartInputs={boardingStation:"chartStation",date:"chartDate",class:"chartClass",coach:"chartCoach",chart:"chartType"};
 for (const [key,id] of Object.entries(chartInputs))
@@ -507,6 +523,7 @@ $("historyDate").value = saved.historyDate ?? (preset.get("endpoint")==="train-h
 const dailyReport = slug=>["fog-affected-trains","cancelled-trains"].includes(slug);
 const reportSelected = ()=>dailyReport(select.value);
 function endpoint() {
+    if (pnrSelected()) return "/api/v1/pnr-status/request/"+(mode.value==="seqential" ? "Sequential" : pnrProvider() ?? ":provider");
     if (chartSelected()) {
         const params=new URLSearchParams();
         for (const [key,id] of Object.entries(chartInputs))
@@ -559,6 +576,11 @@ function status(id, enabled) {
 }
 function refresh() {
     const auto = suggesting() || stationByName() || byCategory();
+    if (!pnrSelected() && !$("pnrFields").hidden) clearPrivate();
+    $("pnrFields").hidden=!pnrSelected();
+    $("pnrProviders").hidden=!pnrSelected() || mode.value!=="request";
+    $("pnrFields").disabled=!pnrSelected() || !canRun() || !!controller;
+    $("pathBar").querySelector("b").textContent=pnrSelected()?"POST":"GET";
     $("chartFields").hidden=!chartSelected();
     $("chartFields").disabled=!chartSelected() || !!controller;
     const fare=reservationSelected();
@@ -615,7 +637,7 @@ function refresh() {
     $("liveDate").min=new Date(indiaNow-4*86400000).toISOString().slice(0,10);
     $("boardField").hidden = !timetable || mode.value !== "request";
     $("endpointType").querySelector('[value="combined"] + span').lastChild.textContent = timetable ? "Consensus" : "Combined";
-    $("endpointType").querySelector('[value="seqential"] + span').lastChild.textContent = timetable || liveSelected() ? "Sequential" : "Seqential";
+    $("endpointType").querySelector('[value="seqential"] + span').lastChild.textContent = pnrSelected() || timetable || liveSelected() ? "Sequential" : "Seqential";
     const yesterday = $("journeyDate").value && $("journeyDate").value < new Date(Date.now()+330*60000).toISOString().slice(0,10);
     $("combinedUsage").lastChild.textContent = timetable ? "Consensus · "+(yesterday ? 3 : 4)+"× API usage" : "Consensus · 5x API Usage";
     $("historyField").hidden = !isHistory();
@@ -637,9 +659,9 @@ function refresh() {
     const amenities = station();
     $("stationField").hidden = !amenities;
     $("stationCode").disabled = !amenities || !!controller;
-    $("compareTab").hidden = chartSelected() || fare || select.value==="live-train-map" || coach() || liveSelected() || historical() || between() || reportSelected() || auto || amenities;
-    const individual = chartSelected() || fare || national || reportSelected() || (amenities && !timetable) || auto || trainLookup(select.value);
-    $("requestLabel").lastChild.textContent = (coach() || fare) ? "Live Provider" : individual ? "Default" : timetable ? "Live Provider" : "Live provider";
+    $("compareTab").hidden = pnrSelected() || chartSelected() || fare || select.value==="live-train-map" || coach() || liveSelected() || historical() || between() || reportSelected() || auto || amenities;
+    const individual = pnrSelected() || chartSelected() || fare || national || reportSelected() || (amenities && !timetable) || auto || trainLookup(select.value);
+    $("requestLabel").lastChild.textContent = (coach() || fare || pnrSelected()) ? "Live Provider" : individual ? "Default" : timetable ? "Live Provider" : "Live provider";
     $("stationQueryField").hidden = !stationSearch();
     $("stationQuery").disabled = !stationSearch() || !!controller;
     $("suggestField").hidden = !suggesting() || stationSearch();
@@ -659,7 +681,7 @@ function refresh() {
     status("endpointStatus", Array.from(mode).some(r=>available($("endpoint").value,r.value)));
     status("typeStatus", enabled);
     $("run").disabled = !enabled;
-    $("number").disabled = national || coach() || between() || reportSelected() || amenities || auto || byName() || !enabled || !!controller;
+    $("number").disabled = pnrSelected() || national || coach() || between() || reportSelected() || amenities || auto || byName() || !enabled || !!controller;
     $("trainName").disabled = !byName() || !enabled || !!controller;
     const count = $("resultCount");
     $("countField").hidden = !auto && !byName();
@@ -669,10 +691,10 @@ function refresh() {
         ? "Up to " + Math.ceil(count.valueAsNumber / 10) + "× API usage · 1× per 10 successful results, rounded up. Failed lookups are free."
         : "Enter a whole number from 1 to 100.";
     if ((byName() || stationByName() || byCategory()) && lastPath === endpoint() && data) showUsage(data.data?.count ?? 0);
-    $("seqentialMessage").textContent = liveSelected() ? "Sequential · Up to "+($("liveDate").value?3:4)+"× API usage" : timetable ? "Sequential · Up to "+(yesterday ? 1 : $("journeyDate").value ? 2 : 4)+"× API usage" : "Seqential · Up to 5× API usage";
+    $("seqentialMessage").textContent = pnrSelected() ? "Sequential · Fastest first · Up to 7× API usage" : liveSelected() ? "Sequential · Up to "+($("liveDate").value?3:4)+"× API usage" : timetable ? "Sequential · Up to "+(yesterday ? 1 : $("journeyDate").value ? 2 : 4)+"× API usage" : "Seqential · Up to 5× API usage";
     $("seqentialUsage").hidden = !enabled || mode.value !== "seqential";
     $("nameField").hidden = !byName();
-    $("trainField").hidden = national || coach() || between() || reportSelected() || amenities || auto || byName() || !enabled;
+    $("trainField").hidden = pnrSelected() || national || coach() || between() || reportSelected() || amenities || auto || byName() || !enabled;
     const examples = seatMap ? ["SL-72","2A-54","CC-78"] : coach() ? ["12010","12801","12345"] : byCategory() ? ["rajdhani","superfast","jan-shatabdi"] : timetable ? ["ST","HWH","NDLS"] : amenities ? ["ASN","NDLS","HWH"] : stationByName() ? ["Delhi","Howrah","Mumbai"] : stationSearch() ? ["NDLS","Delhi","Howrah"] : auto ? ["208","puri","bbs"] : byName() ? ["bbs","rajdhani","duronto"] : ["12345","12002","22436"];
     $("examples").querySelectorAll("button").forEach((b,i)=>b.textContent=examples[i]);
     $("liveField").hidden=!liveSelected() || mode.value!=="request";
@@ -681,7 +703,7 @@ function refresh() {
     $("savedSchedule").disabled=$("savedScheduleField").hidden || !!controller;
     if (useSaved()) $("combinedUsage").lastChild.textContent="Saved Consensus · 1× API usage · No provider calls";
     $("combinedUsage").hidden = !enabled || mode.value !== "combined";
-    for (const id of ["examples","pathBar"]) $(id).hidden = !enabled || ((national || between() || reportSelected()) && id==="examples");
+    for (const id of ["examples","pathBar"]) $(id).hidden = !enabled || ((pnrSelected() || national || between() || reportSelected()) && id==="examples");
     if (!enabled) {
         if (reportSelected() && !window.railSyncStatus) return;
         $("notice").hidden = false;
@@ -730,6 +752,10 @@ function updateSuggestions() {
     },250);
 }
 $("form").oninput = event => {
+    if (event.target.id==="pnrNumber" && data && pnrSelected()) {
+        data=null;
+        render();
+    }
     if (["stationQuery","suggestQuery","resultCount"].includes(event.target.id)) updateSuggestions();
     $("number").value = $("number").value.replace(/\D/g,"");
     refresh();
@@ -849,11 +875,11 @@ function render() {
     disposeMap?.();
     disposeMap=null;
     output.closest(".response").classList.toggle("empty", !data);
-    $("copy").disabled = $("download").disabled = !data;
+    $("copy").disabled = $("download").disabled = !data || pnrSelected();
     output.scrollTop = output.scrollLeft = 0;
     if (!data) {
         output.replaceChildren(el("div",!canRun() ? "Select an available endpoint to run a request." :
-            controller ? (reservationSelected() && reservationProvider.value==="IndianRailways" ? "Checking Indian Railways. If a CAPTCHA opens on the server, enter the answer there to continue." : "Fetching data…") : "Run a request to see the response.","summary"));
+            controller ? (pnrSelected() ? "Checking PNR status…" : reservationSelected() && reservationProvider.value==="IndianRailways" ? "Checking availability. If Indian Railways opens a CAPTCHA on the server, enter the answer there." : "Fetching data…") : "Run a request to see the response.","summary"));
         return;
     }
     if ($("views").querySelector(".active").textContent === "JSON") return jsonView();
@@ -865,6 +891,64 @@ function render() {
     }
     if (select.value==="live-train-map") {
         disposeMap=renderNationwideMap(box,data.data,el);
+        return;
+    }
+    if (pnrSelected()) {
+        const booking=data.data;
+        let d=booking;
+        if (booking.provider==="IndianRailways") {
+            d={
+                provider:booking.provider,trainNo:booking.train.number,trainName:booking.train.name,
+                journeyDate:booking.journey.dateOfJourney,class:booking.journey.class,chartStatus:booking.chart.status,
+                from:booking.journey.source.code,to:booking.journey.destination.code,boardingStation:booking.journey.boardingPoint.code,
+                passengers:booking.passengers.map((p,i)=>({
+                    number:i+1,current:{...p.current,berthType:p.current.berthCode},booking:{...p.booking,berthType:p.booking.berthCode}
+                }))
+            };
+        } else if (booking.provider==="PaytmTickets") {
+            d={...booking,trainNo:booking.trainNumber,class:booking.travelClass,
+                chartStatus:booking.chartPrepared===null ? null : booking.chartPrepared ? "Chart prepared" : "Chart not prepared",
+                boardingStation:booking.boardingStation.name || booking.boardingStation.code,
+                to:booking.reservationUpto.name || booking.reservationUpto.code,
+                passengers:booking.travellers.map(p=>({number:p.number,booking:{status:p.bookingStatus,berthNo:p.bookingBerth},
+                    current:{status:p.currentStatus,berthNo:p.currentBerth}}))};
+        } else if (booking.provider==="MMT") {
+            d={provider:booking.provider,trainNo:booking.train.number,trainName:booking.train.name,
+                journeyDate:booking.trip.departure,class:booking.trip.travelClass,
+                chartStatus:booking.chartPrepared===null ? null : booking.chartPrepared ? "Chart prepared" : "Chart not prepared",
+                boardingStation:booking.trip.boarding.name || booking.trip.boarding.code,
+                to:booking.trip.destination.name || booking.trip.destination.code,
+                passengers:booking.passengers.map(p=>({number:p.number,booking:{status:p.booked},current:{status:p.current,berthType:p.berth}}))};
+        } else if (booking.provider==="RailMitra") {
+            d={provider:booking.provider,trainNo:booking.trainNumber,trainName:booking.trainName,
+                journeyDate:booking.boarding.date,chartStatus:booking.chartLabel,
+                boardingStation:booking.boarding.name,to:booking.destination.name,
+                passengers:booking.passengerStatus.map(p=>({number:p.number,booking:{status:p.booked},current:{status:p.current}}))};
+        } else if (booking.provider==="ConfirmTKT") {
+            d={...booking,journeyDate:booking.doj,class:booking.travelClass,
+                chartStatus:booking.chartPrepared===null ? null : booking.chartPrepared ? "Chart prepared" : "Chart not prepared",
+                boardingStation:booking.boardingPoint,
+                passengers:booking.passengerStatus.map(p=>({number:p.passenger,
+                    booking:{status:p.bookingStatus},current:{status:p.currentStatus}}))};
+        } else if (booking.provider==="eRail") {
+            d={provider:booking.provider,trainNo:booking.trainNumber,trainName:booking.trainName,
+                journeyDate:booking.travelDate,class:booking.journeyClass,chartStatus:booking.chartStatus,
+                from:booking.fromCode,to:booking.toCode,boardingStation:booking.boardingCode,
+                passengers:booking.passengerStatuses.map(p=>({number:p.number,
+                    booking:{status:p.booked},current:{status:p.current}}))};
+        } else if (booking.provider==="redBus") {
+            d={...booking,class:booking.travelClass,boardingStation:booking.boardingPoint,
+                passengers:booking.passengers.map(p=>({number:p.number,booking:{status:p.bookingStatus},
+                    current:{status:p.currentStatus,coach:p.coach,berthNo:p.berthNo,berthType:p.berthCode}}))};
+        }
+        box.append(el("h3",d.trainNo+" · "+(d.trainName||"Train")),el("p",[d.provider,d.journeyDate,d.class,d.chartStatus].filter(Boolean).join(" · ")),
+            el("p",(d.boardingStation||d.from||"—")+" → "+(d.reservationUpto||d.to||"—")));
+        const describe=p=>[p.status,p.coach,p.berthNo,p.berthType].filter(Boolean).join(" · ")||"—";
+        for (const p of d.passengers) {
+            const row=el("article","","stationReport");
+            row.append(el("b","Passenger "+p.number),el("span",describe(p.current)),el("small","Booked · "+describe(p.booking)));
+            box.append(row);
+        }
         return;
     }
     if (chartSelected()) {
@@ -1319,6 +1403,8 @@ async function run(event) {
     if (!canRun()) return;
     clearTimeout(suggestionTimer);
     suggestionRequest?.abort();
+    const privateLookup=pnrSelected();
+    if (privateLookup && !$("form").reportValidity()) return;
     controller = new AbortController();
     const path = endpoint();
     lastPath = path;
@@ -1330,11 +1416,24 @@ async function run(event) {
     inputs.forEach(i => i.disabled = true);
     const start = performance.now();
     try {
-        const response = await fetch(path,{signal:controller.signal,cache:"no-store"});
+        const options={signal:controller.signal,cache:"no-store"};
+        if (privateLookup) {
+            clearTimeout(privateTimer);
+            options.method="POST";
+            options.headers={"Content-Type":"application/json"};
+            options.body=JSON.stringify({pnr:$("pnrNumber").value});
+            $("pnrNumber").value="";
+                    $("pnrFields").disabled=true;
+        }
+        const pendingResponse=fetch(path,options);
+        delete options.body;
+        const response = await pendingResponse;
         const text = await response.text();
         const ms = Math.round(performance.now()-start);
+        if (privateLookup && (controller.signal.aborted || !pnrSelected())) return;
         data = JSON.parse(text);
-        if ((chartSelected() || select.value==="live-train-map" || reservationSelected()) && data.success)
+        if (privateLookup) privateTimer=setTimeout(()=>{if (pnrSelected()) {clearPrivate();render();}},120000);
+        if ((privateLookup || chartSelected() || select.value==="live-train-map" || reservationSelected()) && data.success)
             for (const b of $("views").children) b.classList.toggle("active",b.textContent==="Preview");
         if (byName() || stationByName() || byCategory()) showUsage(data.data?.count ?? 0);
         $("metrics").replaceChildren(el("b",response.status + " " + response.statusText,response.ok ? "" : "bad"),
@@ -1344,6 +1443,7 @@ async function run(event) {
     } finally {
         controller = null;
         inputs.forEach(i => i.disabled = false);
+        $("pnrFields").disabled=!pnrSelected() || !canRun();
         $("run").replaceChildren("Run request",el("kbd","Ctrl ↵"));
         icon($("run"),"play");
         render();
@@ -1411,9 +1511,9 @@ function exampleCard(item, language) {
     icon(heading,status >= 400 ? "braces" : item.kind === "combined" ? "layers" : "signal");
     heading.append(el("span",String(status),status >= 400 ? "failure" : "success"));
     const path = el("code",item.path,"examplePath");
-    path.prepend(el("b","GET"));
+    path.prepend(el("b",item.private?"POST":"GET"));
     const url = location.origin + item.path;
-    const snippet = {
+    const snippet = item.private?samples.directPnr[language].replace("PROVIDER",item.provider):{
         cURL:'curl -X GET "' + url + '"',
         JavaScript:'const response = await fetch("' + url + '");\nconst result = await response.json();\nconsole.log(result);',
         Python:'import requests\n\nresponse = requests.get("' + url + '", timeout=130)\nprint(response.json())'
@@ -1444,8 +1544,8 @@ function drawCode() {
     if (auto && ["live","seqential"].includes(category)) category = "all";
     if (!enabled || (!combined && category === "combined")) category = "all";
     for (const b of $("categories").children) {
-        if (b.dataset.category === "seqential") b.textContent = timetable || live ? "Sequential" : "Seqential";
-        if (b.dataset.category === "live") b.textContent = slug==="coach-layout" ? "Examples" : defaultOnly && !["train-fare","seat-availability"].includes(slug) ? "Default" : "Live providers";
+        if (b.dataset.category === "seqential") b.textContent = slug==="pnr-status" || timetable || live ? "Sequential" : "Seqential";
+        if (b.dataset.category === "live") b.textContent = slug==="coach-layout" ? "Examples" : defaultOnly && !["train-fare","seat-availability","pnr-status"].includes(slug) ? "Default" : "Live providers";
         b.hidden = (defaultOnly && b.dataset.category === "seqential") || (auto && ["seqential","live"].includes(b.dataset.category)) || (!enabled && b.dataset.category !== "all") || (b.dataset.category === "combined" && !combined);
         b.classList.toggle("active",b.dataset.category === category);
         b.setAttribute("aria-pressed",String(b.dataset.category === category));
@@ -1466,7 +1566,17 @@ function drawCode() {
                     path:base+"/request/"+provider+"/12345/HWH/GHY?class=3A&quota=GN",output:{success:true,data}});
             }
         }
-        if (slug==="reservation-chart") cards.push({kind:"live",title:"IRCTC · Chart excerpt",path:base+"/12345/HWH?class=3A&coach=B1",output:samples[slug]});
+        if (slug==="pnr-status") cards.push(
+            {kind:"live",private:true,provider:"IndianRailways",title:"Indian Railways",path:base+"/request/IndianRailways",output:samples.indianRailwaysPnr},
+            {kind:"live",private:true,provider:"PaytmTickets",title:"Paytm Tickets",path:base+"/request/PaytmTickets",output:samples.paytmPnr},
+            {kind:"live",private:true,provider:"MMT",title:"MakeMyTrip",path:base+"/request/MMT",output:samples.mmtPnr},
+            {kind:"live",private:true,provider:"RailMitra",title:"RailMitra",path:base+"/request/RailMitra",output:samples.railMitraPnr},
+            {kind:"live",private:true,provider:"ConfirmTKT",title:"ConfirmTKT",path:base+"/request/ConfirmTKT",output:samples.confirmTktPnr},
+            {kind:"live",private:true,provider:"eRail",title:"eRail",path:base+"/request/eRail",output:samples.eRailPnr},
+            {kind:"live",private:true,provider:"redBus",title:"redBus",path:base+"/request/redBus",output:samples.redBusPnr},
+            {kind:"seqential",private:true,provider:"Sequential",title:"Sequential · Example from ConfirmTKT",path:base+"/request/Sequential",output:samples.confirmTktPnr},
+            {kind:"errors",private:true,provider:"IndianRailways",title:"Invalid PNR",path:base+"/request/IndianRailways",output:samples.pnrError});
+        else if (slug==="reservation-chart") cards.push({kind:"live",title:"IRCTC · Chart excerpt",path:base+"/12345/HWH?class=3A&coach=B1",output:samples[slug]});
         else if (slug==="seat-availability") cards.push({kind:"live",title:"Indian Railways · Illustrative availability",path:base+"/12345/HWH/GHY?class=3A&quota=GN",output:samples[slug]});
         else if (slug==="train-fare") cards.push({kind:"live",title:"Indian Railways · Illustrative fare",path:base+"/12345/HWH/GHY?class=3A&quota=GN",output:samples[slug]});
         else if (slug==="live-train-map") cards.push({kind:"live",title:"Nationwide · RailJournal",path:base,output:samples[slug]});
@@ -1496,7 +1606,7 @@ function drawCode() {
         if (available(slug,"seqential")) cards.push({kind:"seqential",title:timetable||live?"Sequential":"Seqential",path:base+(timetable||live?"/request/Sequential/":"/request/Seqential/")+number,output:samples[slug]});
         if (slug==="train-information") cards.push({kind:"combined",title:"Saved Consensus",path:base+"/database/Consensus/"+number,output:samples[slug]});
         if (combined) cards.push({kind:"combined",title:"Consensus",path:base+"/request/Consensus/"+number,output:samples[slug]});
-        if (slug === select.value && canRun() && queryInput().checkValidity()) {
+        if (slug!=="pnr-status" && slug === select.value && canRun() && queryInput().checkValidity()) {
             const path = endpoint();
             const current = cards.find(item=>item.path === path);
             if (data && lastPath === path) {
@@ -1504,7 +1614,7 @@ function drawCode() {
                 else cards.unshift({kind:mode.value === "combined" ? "combined" : "live",title:"Current request",path,output:data,actual:true});
             }
         }
-        const errors = slug==="reservation-chart"?[{title:"Invalid date",path:"12345/HWH?date=invalid",output:samples.chartError}]:["seat-availability","train-fare"].includes(slug)?[{title:"Missing class",path:"12345/HWH/GHY",output:{success:false,status:400,error:{code:"MISSING_PARAMETER",message:"A required parameter is missing."}}}]:slug==="live-train-map"?[{title:"Unexpected parameter",path:"?date=invalid",output:{success:false,status:400,error:{code:"BAD_REQUEST",message:"The request is malformed."}}}]:slug==="coach-layout"?samples.coachErrors:live ? samples.liveErrors : ["station-routes","trains-between-stations"].includes(slug) ? samples.betweenErrors : slug==="trains-by-category" ? samples.categoryErrors : dailyReport(slug) ? samples.cancellationErrors : exactStation ? samples.codeErrors : slug==="average-train-delay" ? samples.delayErrors : ["train-history","train-by-number"].includes(slug) ? samples.numberErrors : slug === "station-amenities" ? samples.stationErrors : auto ? samples.autocompleteErrors : slug === "trains-by-name" ? samples.nameErrors : samples.errors;
+        const errors = slug==="pnr-status"?[]:slug==="reservation-chart"?[{title:"Invalid date",path:"12345/HWH?date=invalid",output:samples.chartError}]:["seat-availability","train-fare"].includes(slug)?[{title:"Missing class",path:"12345/HWH/GHY",output:{success:false,status:400,error:{code:"MISSING_PARAMETER",message:"A required parameter is missing."}}}]:slug==="live-train-map"?[{title:"Unexpected parameter",path:"?date=invalid",output:{success:false,status:400,error:{code:"BAD_REQUEST",message:"The request is malformed."}}}]:slug==="coach-layout"?samples.coachErrors:live ? samples.liveErrors : ["station-routes","trains-between-stations"].includes(slug) ? samples.betweenErrors : slug==="trains-by-category" ? samples.categoryErrors : dailyReport(slug) ? samples.cancellationErrors : exactStation ? samples.codeErrors : slug==="average-train-delay" ? samples.delayErrors : ["train-history","train-by-number"].includes(slug) ? samples.numberErrors : slug === "station-amenities" ? samples.stationErrors : auto ? samples.autocompleteErrors : slug === "trains-by-name" ? samples.nameErrors : samples.errors;
         for (const error of errors) cards.push({...error,kind:"errors",path:base+(dailyReport(slug)||slug==="live-train-map"?"":"/")+(auto ? encodeURIComponent(samples[slug].data.query)+"?count=0" : error.path).replace("/12345","/"+number)});
     } else {
         cards.push({title:"Endpoint unavailable",path:base+(option.dataset.example || ""),output:samples.unavailable});
@@ -1679,7 +1789,7 @@ document.querySelector('.navActions a[href="/playground"]').onclick = event=>{
     location.hash = "";
 };
 window.addEventListener("hashchange",showMode);
-railSession.capture(()=>({
+railSession.capture(()=>pnrSelected() || lastPath?.startsWith("/api/v1/pnr-status")?null:({
     savedSchedule:$("savedSchedule").checked,
     chartFields:Object.fromEntries(Object.entries(chartInputs).map(([key,id])=>[key,$(id).value])),
     reservationProvider:reservationProvider.value,fareClass:$("fareClass").value,fareQuota:$("fareQuota").value,

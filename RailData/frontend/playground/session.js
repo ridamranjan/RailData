@@ -26,7 +26,9 @@ window.railSession = (() => {
         saved,
         capture(snapshot) {
             window.addEventListener("pagehide",()=>{
-                const state = {...snapshot(),scroll:window.scrollY};
+                const values=snapshot();
+                if (values===null) return;
+                const state = {...values,scroll:window.scrollY};
                 write(key,state);
                 try { history.replaceState({...history.state,railData:state},""); }
                 catch { /* The tab snapshot still supports header navigation. */ }

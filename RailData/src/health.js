@@ -3,6 +3,7 @@
 const {pages}=require("./docs");
 const trains=require("./api/v1/train-information/request").providers;
 const stations=require("./api/v1/station-timetable/request").providers;
+const pnrProviders=require("./api/v1/pnr-status/request").providers;
 
 const samples={
     "reservation-chart":"/12345/HWH?class=3A",
@@ -32,6 +33,13 @@ function catalog() {
     const checks=[],planned=[];
     for (const [slug,page] of pages) {
         if (page.badge==="Planned") planned.push(page.title);
+        if (slug==="pnr-status") {
+            for (const provider of [...pnrProviders,"Sequential"]) {
+                checks.push({slug,title:page.title,type:provider,path:"/api/v1/pnr-status/request/"+provider,
+                    method:"POST",body:{pnr:"1234567890"}});
+            }
+            continue;
+        }
         if (page.badge!=="GET") continue;
         const add=(type,suffix)=>checks.push({slug,title:page.title,type,path:"/api/v1/"+slug+suffix});
         if (slug==="coach-layout") {

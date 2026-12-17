@@ -4,7 +4,13 @@
 
 RailData provides Indian train schedules from five providers. Consensus combines their results into one timetable. The playground’s Comparison tab shows which sources supplied each field in the stored combination.
 
-The [Node.js app](RailData/) supports **Train information** for full schedules, **Train by number** for summaries, **Trains by name** for name searches, **Trains by category** for train types and **Train autocomplete** for suggestions. Use **Station by code** for an exact lookup, **Stations by name** for a name search, **Station autocomplete** for suggestions and **Station amenities** for facilities. The playground lists 25 endpoints, including one planned operation (PNR status).
+The [Node.js app](RailData/) supports **Train information** for full schedules, **Train by number** for summaries, **Trains by name** for name searches, **Trains by category** for train types and **Train autocomplete** for suggestions. Use **Station by code** for an exact lookup, **Stations by name** for a name search, **Station autocomplete** for suggestions and **Station amenities** for facilities. The playground lists 25 endpoints.
+
+## PNR status
+
+The [PNR playground](http://127.0.0.1:3000/playground?endpoint=pnr-status&mode=request) supports Sequential lookups. The server tries one provider at a time and returns the first successful response in that provider's format. It ranks providers by their most recent successful lookup time since startup, fastest first. Providers without timings follow the benchmark order by median response time (ConfirmTKT, MakeMyTrip, RailMitra, Paytm Tickets, eRail, Indian Railways, redBus). Each attempt counts once toward API usage.
+
+Each provider has its own response format in the [POST API](http://127.0.0.1:3000/api-docs/pnr-status). RailData keeps the PNR in the request body and bypasses SQLite, logs and saved playground state. Health checks use only `1234567890` for every PNR provider and Sequential.
 
 ## Reservation chart
 
