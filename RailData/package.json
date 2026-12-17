@@ -8,6 +8,7 @@
   "scripts": {
     "test": "node --test \"tests/**/*.{js,cjs,mjs}\"",
     "start": "node src/server.js",
+    "sync:timetable": "node src/sync-timetable.js",
     "sync:exceptions": "node src/sync-exceptions.js",
     "sync:trains": "node src/sync-trains.js",
     "read:amenities": "node src/api/v1/station-amenities/database.js",

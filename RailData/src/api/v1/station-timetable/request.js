@@ -2,6 +2,7 @@
 
 const { load } = require("cheerio");
 const { ApiError } = require("../../../common/error");
+const database = require("./database");
 const form = require("../../../common/provider/NTES/form");
 const boards = new Map([
     ["etrain",require("../../../common/provider/eTrain/station")],
@@ -49,21 +50,36 @@ function parse(html) {
     return {rows,empty:/no trains found|invalid station/i.test($("body").text()),header:$("th").text().replace(/\s+/g," ").trim()};
 }
 
-async function live(input,{date,signal,provider="NTES"}={}) {
+async function cached(input,{date,signal,provider,databaseFile,entry}) {
     if (typeof input !== "string" || !/^[A-Za-z][A-Za-z0-9]{0,4}$/.test(input)) throw new ApiError("INVALID_STATION_CODE");
     const station = input.toUpperCase();
     const key = provider.toLowerCase();
+    const weekly = key === "etrain" || key === "confirmtkt";
+    if (key !== "ntes" && !boards.has(key)) throw new ApiError("BAD_REQUEST");
+    if (weekly && date != null) throw new ApiError("INVALID_DATE");
+    const today = new Date(Date.now()+330*60000).toISOString().slice(0,10);
+    if (!weekly) date ??= today;
+    if (key === "railtribe" && date < today) throw new ApiError("INVALID_DATE");
+    const day = weekly ? "weekly schedule" : journeyDate(date);
+    const identity = [key,station,date ?? "weekly"];
+    signal?.throwIfAborted();
+    const stored = database.read(databaseFile,identity);
+    if (stored) {
+        if (entry) entry.source = "local";
+        return stored;
+    }
+    const result = await live(station,key,signal,date,day);
+    database.write(databaseFile,identity,result);
+    return result;
+}
+
+async function live(station,key,signal,date,day) {
     if (key !== "ntes") {
         const board = boards.get(key);
-        if (!board) throw new ApiError("BAD_REQUEST");
-        const weekly = key !== "railtribe";
-        if (weekly && date != null) throw new ApiError("INVALID_DATE");
-        const label = weekly ? "weekly schedule" : journeyDate(date);
         const trains = await board(station,signal,date);
         if (!trains.length) throw new ApiError("SERVICE_UNAVAILABLE");
-        return response(station,station+" · "+label,trains);
+        return response(station,station+" · "+day,trains);
     }
-    const day = journeyDate(date);
     const read = async lan=>parse(await form({opt:"TrainsAtStation",subOpt:"tas"},
         {lan,jFromStationInput:station,trainStartDate:day},{signal}));
     const {rows,header,empty} = await read("en");
@@ -102,9 +118,9 @@ function merge(base,others) {
     return base;
 }
 
-module.exports = async function timetable(input,{date,signal,provider="NTES",providerLog=[]}={}) {
+module.exports = async function timetable(input,{date,signal,provider="NTES",providerLog=[],databaseFile}={}) {
     const mode = provider.toLowerCase();
-    if (!["sequential","consensus"].includes(mode)) return live(input,{date,signal,provider});
+    if (!["sequential","consensus"].includes(mode)) return cached(input,{date,signal,provider,databaseFile});
     if (typeof input !== "string" || !/^[A-Za-z][A-Za-z0-9]{0,4}$/.test(input)) throw new ApiError("INVALID_STATION_CODE");
     journeyDate(date);
     const today = new Date(Date.now()+330*60000).toISOString().slice(0,10);
@@ -114,7 +130,7 @@ module.exports = async function timetable(input,{date,signal,provider="NTES",pro
         const entry = {provider:name,source:"live",status:200};
         providerLog.push(entry);
         try {
-            return await live(input,{provider:name,signal,date:dated.includes(name)?date:undefined});
+            return await cached(input,{databaseFile,entry,provider:name,signal,date:dated.includes(name)?date:undefined});
         } catch (error) {
             entry.status = error.status || 503;
             throw error;

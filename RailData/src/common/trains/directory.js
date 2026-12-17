@@ -10,13 +10,23 @@ const upsert = `INSERT INTO train_directory(provider,train_no,train_name,updated
 const normalize = text => text.trim().replace(/\s+/g," ").toUpperCase();
 const validNumber = number => /^\d{5}$/.test(number) && number !== "00000";
 
-function save(db, provider, number, name, time) {
+function save(db, provider, number, name, time, info) {
     if (!validNumber(number) || typeof name !== "string" || !name.trim()) return;
     db.prepare(upsert).run(provider, number, normalize(name), time);
+    if (!info) return;
+    const duration=info.travel_time?.match(/^(\d+):([0-5]\d)(?: hrs)?$/);
+    const minutes=duration ? Number(duration[1])*60+Number(duration[2]) : null;
+    db.prepare(`UPDATE train_directory SET
+        running_days=coalesce(?,running_days), train_type=coalesce(?,train_type),
+        source_departure=coalesce(?,source_departure), travel_minutes=coalesce(?,travel_minutes),
+        schedule_fetched_at=? WHERE provider=? AND train_no=?
+        AND (schedule_fetched_at IS NULL OR schedule_fetched_at<=?)`)
+        .run(/^[01]{7}$/.test(info.running_days)?info.running_days:null,info.type||null,
+            info.from_time||null,minutes,time,provider,number,time);
 }
 
 function initialize(db) {
-    if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='train_directory'").get()) return;
+    if (db.prepare("SELECT 1 FROM pragma_table_info('train_directory') WHERE name='schedule_fetched_at'").get()) return;
     db.exec("BEGIN IMMEDIATE");
     try {
         db.exec(`CREATE TABLE IF NOT EXISTS train_directory (
@@ -25,12 +35,17 @@ function initialize(db) {
         ) STRICT;
         CREATE INDEX IF NOT EXISTS directory_number ON train_directory(train_no);
         CREATE INDEX IF NOT EXISTS directory_name ON train_directory(train_name,train_no);`);
+        const columns=new Set(db.prepare("PRAGMA table_info(train_directory)").all().map(c=>c.name));
+        for (const column of ["running_days","train_type","source_departure","travel_minutes","schedule_fetched_at"]) {
+            if (!columns.has(column)) db.exec("ALTER TABLE train_directory ADD COLUMN "+column+
+                (column==="travel_minutes"?" INTEGER":" TEXT"));
+        }
         // Train identities remain useful after the associated timetable expires.
         for (const row of db.prepare("SELECT provider,train_no,payload,fetched_at FROM train_information").iterate()) {
             const info = JSON.parse(row.payload)?.data?.trainInfo;
             const time = Date.parse(row.fetched_at);
             if (info?.train_no === row.train_no && time <= Date.now()) {
-                save(db,row.provider,row.train_no,info.train_name,new Date(time).toISOString());
+                save(db,row.provider,row.train_no,info.train_name,new Date(time).toISOString(),info);
             }
         }
         db.exec("COMMIT");

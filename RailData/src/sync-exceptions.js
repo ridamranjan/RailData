@@ -36,21 +36,48 @@ async function sync(db,trains,{dates=windowDates(),check=lookup,sleep=wait}={}) 
     db.exec("COMMIT");
     const queue = db.prepare("SELECT train_no,name FROM scan WHERE start_date=? AND state!='done' ORDER BY attempts,train_no").all(start);
     console.log(dates.join(", "),queue.length,"remaining");
-    let cursor=0,finished=0,failed=0,pauseUntil=0;
+    const pace=require("./common/trains/scan-pacing")();
+    db.exec("CREATE TABLE IF NOT EXISTS scan_speed(start_date TEXT PRIMARY KEY,updated INTEGER,workers INTEGER,rate REAL,paused_until INTEGER,remaining INTEGER)");
+    const speed=db.prepare("INSERT OR REPLACE INTO scan_speed VALUES(?,?,?,?,?,?)");
+    let cursor=0,finished=0,failed=0,active=0,consecutiveFailures=0;
+    function heartbeat() {
+        const {time,limit,rate,pauseUntil}=pace.snapshot();
+        speed.run(start,time,limit,rate,pauseUntil,queue.length-finished);
+    }
     async function worker() {
         while (cursor<queue.length) {
             const {train_no:no,name} = queue[cursor++];
             let rows;
             for (let attempt=0;attempt<3;attempt++) {
-                while (pauseUntil>Date.now()) await sleep(pauseUntil-Date.now());
+                for (;;) {
+                    const {time,limit,pauseUntil}=pace.snapshot();
+                    if (time>=pauseUntil && active<limit) break;
+                    await wait(pauseUntil ? Math.min(1000,pauseUntil-time) : 100);
+                }
+                const signal=pace.signal;
+                const before=Date.now();
+                active++;
+                let failure;
                 try {
-                    rows = await check(no,dates);
+                    rows = await check(no,dates,signal);
                 } catch (err) {
+                    failure=err;
+                } finally { active--; }
+                pace.tick();
+                if (signal.aborted) {
+                    rows=undefined;
+                    attempt--;
+                    continue;
+                }
+                if (failure) {
+                    const err=failure;
+                    const delay=Number.isFinite(Number(err.retryAfter)) ? Number(err.retryAfter)*1000 : Date.parse(err.retryAfter)-Date.now();
+                    pace.failure(err.status,Math.max(0,delay||0));
                     update.run("failed",String(err.status??err.code??err.name),start,no);
-                    if (err.status===429) pauseUntil=Date.now()+60000;
                     if (attempt<2) await sleep(1000*2**attempt);
                     continue;
                 }
+                pace.success(Date.now()-before);
                 const timestamp = new Date().toISOString();
                 db.exec("BEGIN IMMEDIATE");
                 try {
@@ -66,11 +93,27 @@ async function sync(db,trains,{dates=windowDates(),check=lookup,sleep=wait}={}) 
                 }
                 break;
             }
-            if (!rows) failed++;
+            if (rows) consecutiveFailures=0;
+            else {
+                failed++;
+                if (++consecutiveFailures>=12) {
+                    consecutiveFailures=0;
+                    pace.failure(429);
+                }
+            }
             if (++finished%100===0) console.log(finished,"of",queue.length,"failed",failed);
         }
     }
-    await Promise.all(Array.from({length:4},worker));
+    heartbeat();
+    const timer=setInterval(heartbeat,2000);
+    try {
+        const results=await Promise.allSettled(Array.from({length:8},worker));
+        const error=results.find(r=>r.status==="rejected");
+        if (error) throw error.reason;
+    } finally {
+        clearInterval(timer);
+        heartbeat();
+    }
     db.prepare("UPDATE exception_runs SET finished_at=? WHERE start_date=?").run(new Date().toISOString(),start);
     return {finished,failed};
 }

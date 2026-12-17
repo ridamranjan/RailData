@@ -2,7 +2,12 @@
 (()=>{
     const button=document.getElementById("syncRefresh");
     const info=document.getElementById("syncInfo");
-    const names={exceptions:"Exceptions",trains:"Trains",amenities:"Amenities"};
+    if (!button && !["/","/playground","/playground/"].includes(location.pathname)) return;
+    const names={exceptions:"Exceptions",timetable:"Timetable",trains:"Trains",amenities:"Amenities"};
+    const dateOptions={timeZone:"Asia/Kolkata",day:"numeric",month:"short"};
+    const date=new Intl.DateTimeFormat("en-IN",dateOptions);
+    const time=new Intl.DateTimeFormat("en-IN",{...dateOptions,hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+    const midnight=day=>Date.parse(day+"T00:00:00+05:30");
     let timer, sequence=0, spin;
     async function update(start=false) {
         clearTimeout(timer);
@@ -14,25 +19,52 @@
             if (!response.ok) throw new Error();
             const status=await response.json();
             const running=status.jobs.some(j=>j.state==="running");
-            if (running) interval=10000;
+            const active=status.jobs.filter(j=>j.state==="running" || j.retryAt);
+            if (active.length) interval=5000;
             if (request!==sequence) return;
-            button.setAttribute("aria-busy",String(running));
-            const lines=status.jobs.map(j=>names[j.name]+" · "+(j.due?"Ready":j.state==="running"?"Running":
-                (["partial","failed","interrupted"].includes(j.state)?j.state+" · ":"")+"Next "+j.next));
-            info.textContent=lines.join("    •    ")+" (IST)";
-            info.hidden=!running;
-            if (JSON.stringify(window.railSyncStatus)!==JSON.stringify(status)) {
+            if (button) {
+                button.setAttribute("aria-busy",String(running));
+                info.replaceChildren();
+                for (const job of status.jobs) {
+                    const row=document.createElement("div");
+                    const field=(tag,text)=>{
+                        const node=document.createElement(tag);
+                        node.textContent=text;
+                        row.append(node);
+                        return node;
+                    };
+                    field("b",names[job.name]);
+                    const p=job.progress;
+                    const busy=job.state==="running";
+                    const state=job.retryAt ? "Retry pending" : busy && p ? p.percent.toFixed(2)+"%" :
+                        job.due ? "Due" : job.state==="recorded" ? "Done" : job.state;
+                    field("strong",state).dataset.state=job.state;
+                    const details=[p ? p.done.toLocaleString("en-IN")+" / "+p.total.toLocaleString("en-IN")+" complete" :
+                        busy ? "Preparing" : job.last ? "Last run "+date.format(midnight(job.last)) : "No runs yet"];
+                    if (p?.failed) details.push(p.failed+" failed");
+                    if (p?.pausedUntil>Date.now()) details.push("Paused");
+                    else if (busy && p?.perSecond) details.push(p.perSecond+(job.name==="trains"?" trains/s":"/s"),"ETA "+time.format(Date.now()+p.etaSeconds*1000));
+                    else if (busy && job.name==="trains") details.push("Estimating finish time…");
+                    if (job.retryAt) details.push("Retry "+time.format(job.retryAt));
+                    field("span",details.join(" · "));
+                    field("small",job.due ? "Due now" : "Next "+time.format(job.nextAt ?? midnight(job.next)));
+                    info.append(row);
+                }
+            }
+            const previous=window.railSyncStatus;
+            if (!previous || previous.today!==status.today || previous.dates.join()!==status.dates.join()) {
                 window.railSyncStatus=status;
                 window.dispatchEvent(new CustomEvent("sync-status",{detail:status}));
             }
         } catch {
             if (request!==sequence) return;
+            if (!button) return;
             button.setAttribute("aria-busy","false");
             info.hidden=false;
             info.textContent="Sync status unavailable. Retrying in one minute.";
         } finally { if (request===sequence) timer=setTimeout(()=>update(),interval); }
     }
-    button.onclick=()=>{
+    if (button) button.onclick=()=>{
         if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
             spin?.cancel();
             spin=button.querySelector("svg").animate(

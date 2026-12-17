@@ -1,0 +1,35 @@
+"use strict";
+
+const {pages}=require("./docs");
+const trains=require("./api/v1/train-information/request").providers;
+const stations=require("./api/v1/station-timetable/request").providers;
+
+const samples={
+    "cancelled-trains":"",
+    "station-by-code":"/ASN",
+    "stations-by-name":"/surat?count=1",
+    "station-autocomplete":"/ST?count=1",
+    "station-amenities":"/request/RailDrishti/ASN",
+    "train-by-number":"/22824",
+    "trains-by-name":"/bbs?count=1",
+    "train-autocomplete":"/12345?count=1"
+};
+
+function catalog() {
+    const checks=[],planned=[];
+    for (const [slug,page] of pages) {
+        if (page.badge==="Planned") planned.push(page.title);
+        if (page.badge!=="GET") continue;
+        const add=(type,suffix)=>checks.push({slug,title:page.title,type,path:"/api/v1/"+slug+suffix});
+        if (Object.hasOwn(samples,slug)) add("Default",samples[slug]);
+        else {
+            const board=slug==="station-timetable";
+            const providers=board?stations:trains;
+            for (const name of [...providers,board?"Sequential":"Seqential","Consensus"]) {
+                add(providers.includes(name)?"Live · "+name:name,"/request/"+name+(board?"/ST":"/12345"));
+            }
+        }
+    }
+    return {checks,planned};
+}
+module.exports=catalog;

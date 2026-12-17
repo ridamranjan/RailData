@@ -1,6 +1,10 @@
 "use strict";
 const {test} = require("node:test");
 const assert = require("node:assert/strict");
+const {DatabaseSync} = require("node:sqlite");
+const {mkdtempSync,rmSync} = require("node:fs");
+const path = require("node:path");
+const {tmpdir} = require("node:os");
 const createServer = require("../../../../src/server");
 const timetable = require("../../../../src/api/v1/station-timetable/request");
 
@@ -12,7 +16,10 @@ test("timetable validates station and IST date before fetching", async t=>{
 });
 
 test("station timetable joins Hindi rows by number, sorts terminal stops and logs one lookup", async t=>{
-    const server = createServer({databaseFile:":memory:"});
+    const dir = mkdtempSync(path.join(tmpdir(),"rail-timetable-"));
+    t.after(()=>rmSync(dir,{recursive:true,force:true}));
+    const databaseFile = path.join(dir,"test.sqlite");
+    const server = createServer({databaseFile});
     await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
     t.after(()=>server.close());
     const get = globalThis.fetch;
@@ -48,16 +55,29 @@ test("station timetable joins Hindi rows by number, sorts terminal stops and log
     assert.equal(Object.keys(data.trains[1]).length,15);
     assert.deepEqual([...hosts],["enquiry.indianrail.gov.in"]);
     const request = name=>get(url.replace("/ST","/request/"+name+"/ST"));
+    hosts.clear();
+    const today = new Date(Date.now()+330*60000).toISOString().slice(0,10);
+    assert.deepEqual((await timetable("st",{databaseFile,date:today})).data,data);
     const sequential = await request("Sequential");
     assert.equal(sequential.headers.get("X-API-Usage"),"1");
     assert.equal((await sequential.json()).data.trains[1].runningDays,null);
+    assert.equal(hosts.size,0);
     const consensus = await request("Consensus");
     assert.equal(consensus.headers.get("X-API-Usage"),"4");
     const merged = (await consensus.json()).data;
     assert.equal(merged.totalTrains,2);
     assert.equal(merged.trains[1].trainName,"MAIL");
     assert.equal(merged.trains[1].runningDays,"1111111");
+    assert.ok(!hosts.has("enquiry.indianrail.gov.in"));
     broken = true;
+    assert.deepEqual((await (await get(url)).json()).data,data);
+    const tomorrow = new Date(Date.now()+330*60000+86400000).toISOString().slice(0,10);
+    assert.equal((await get(url+"?date="+tomorrow)).status,503);
+    const db = new DatabaseSync(databaseFile);
+    try {
+        assert.equal(db.prepare("UPDATE station_timetable SET fetched_at=? WHERE provider='ntes'")
+            .run(Date.now()-86400000).changes,1);
+    } finally { db.close(); }
     const fallback = await request("Sequential");
     assert.equal(fallback.headers.get("X-API-Usage"),"3");
     assert.equal(fallback.status,200);
@@ -65,6 +85,11 @@ test("station timetable joins Hindi rows by number, sorts terminal stops and log
     assert.equal(failed.status,503);
     assert.equal(failed.headers.get("X-API-Usage"),"4");
     assert.equal((await get(url)).status,503);
+    broken = false;
+    assert.deepEqual((await (await get(url)).json()).data,data);
+    hosts.clear();
+    assert.equal((await get(url)).status,200);
+    assert.equal(hosts.size,0);
     assert.equal((await get(url+"?date=x&date=y")).status,400);
 });
 
@@ -74,7 +99,7 @@ test("weekly provider runs alone and rejects dates",async t=>{
         calls.push(String(url));
         return new Response(`<title>Surat (ST)</title><table><tr data-train='{"num":"12940","name":"EXP","s":"JP","d":"PUNE","dy":"1001000","st":"01:10","dt":"01:15"}'><td><span>SL</span></td></tr></table>`);
     });
-    const {data} = await timetable("ST",{provider:"eTrain"});
+    const {data} = await timetable("ST",{provider:"eTrain",databaseFile:":memory:"});
     assert.equal(data.trains[0].runningDays,"0010001");
     assert.equal(data.trains[0].platformNumber,null);
     await assert.rejects(timetable("ST",{provider:"ConfirmTKT",date:"2026-12-16"}),{code:"INVALID_DATE"});

@@ -101,7 +101,7 @@ function save(provider, result, file, schedule) {
             VALUES (?, ?, ?, ?) ON CONFLICT(provider, train_no) DO UPDATE SET
             fetched_at = excluded.fetched_at, payload = excluded.payload`)
             .run(provider, number, now, JSON.stringify(result));
-        directory.save(db, provider, number, result.data.trainInfo.train_name, now);
+        directory.save(db, provider, number, result.data.trainInfo.train_name, now, result.data.trainInfo);
         if (schedule) {
             db.prepare("INSERT OR REPLACE INTO provider_schedules VALUES (?, ?, ?, ?)")
                 .run(provider, number, now, JSON.stringify(schedule));
@@ -153,30 +153,39 @@ function searchDirectory(params, file) {
     } finally { db.close(); }
 }
 
-function findByName(query, file, count = 10) {
+function directoryRows(query, file, count, byNumber=false) {
     const db = open(file);
     try {
-        // Limit distinct numbers before joining schedules. Provider aliases must not crowd out other trains.
-        const rows = db.prepare(`WITH matches AS (
-            SELECT train_no, MIN(train_name) AS name FROM train_directory
-            WHERE instr(train_name, ?) > 0 GROUP BY train_no ORDER BY train_no LIMIT ?
-        )
-        SELECT m.train_no, m.name, d.provider, d.train_name, s.fetched_at, s.payload
-        FROM matches m JOIN train_directory d ON d.train_no=m.train_no
-        LEFT JOIN train_information s ON s.provider=d.provider AND s.train_no=m.train_no
-        ORDER BY m.train_no`).all(query,count);
-        const now = Date.now();
+        const rows = byNumber
+            ? db.prepare("SELECT * FROM train_directory WHERE train_no=?").all(query)
+            : db.prepare(`WITH matches AS (
+                SELECT DISTINCT train_no FROM train_directory
+                WHERE instr(train_name, ?) > 0 ORDER BY train_no LIMIT ?
+            )
+            SELECT d.* FROM matches m JOIN train_directory d ON d.train_no=m.train_no
+            ORDER BY d.train_no`).all(query,count);
         const matches = new Map();
         for (const row of rows) {
             if (!matches.has(row.train_no)) matches.set(row.train_no,{
-                trainNo:row.train_no,trainName:row.name,aliases:new Map(),schedules:new Map()
+                trainNo:row.train_no,aliases:new Map(),schedules:new Map()
             });
             const match = matches.get(row.train_no);
-            if (row.train_name.includes(query)) match.aliases.set(row.provider,row.train_name);
-            const payload = freshPayload(row,row.train_no,now);
-            if (payload) match.schedules.set(row.provider,{info:payload.data.trainInfo,fetchedAt:row.fetched_at});
+            if (byNumber || row.train_name.includes(query)) match.aliases.set(row.provider,row.train_name);
+            if (row.schedule_fetched_at) match.schedules.set(row.provider,row);
         }
         return [...matches.values()];
+    } finally { db.close(); }
+}
+
+function syncCandidates(file) {
+    const db=open(file);
+    try {
+        return db.prepare(`SELECT train_no FROM train_directory GROUP BY train_no
+            HAVING max(CASE WHEN running_days IS NOT NULL AND train_type IS NOT NULL
+                AND source_departure IS NOT NULL AND travel_minutes IS NOT NULL
+                AND schedule_fetched_at>=? AND schedule_fetched_at<=? THEN 1 ELSE 0 END)=0
+            ORDER BY train_no`).all(new Date(Date.now()-maxAgeMs).toISOString(),new Date().toISOString())
+            .map(row=>row.train_no);
     } finally { db.close(); }
 }
 
@@ -202,4 +211,4 @@ function autocomplete(query, count, file) {
     } finally { db.close(); }
 }
 
-module.exports = { autocomplete, save, read, readAll, backfill, importDirectory, searchDirectory, findByName };
+module.exports = { autocomplete, save, read, readAll, backfill, importDirectory, searchDirectory, directoryRows, syncCandidates };

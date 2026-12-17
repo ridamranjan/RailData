@@ -30,11 +30,27 @@ test("playground serves local assets and exposes registered providers only", asy
         .filter(entry=>entry.isDirectory()).map(entry=>entry.name);
     const testFolders = readdirSync(join(__dirname,"../../api/v1"),{withFileTypes:true})
         .filter(entry=>entry.isDirectory()).map(entry=>entry.name);
-    assert.equal(endpoints.length,26);
+    assert.equal(endpoints.length,24);
+    for (const query of ["diverted-trains","rescheduled trains"]) {
+        assert.ok(matchesEndpoint("cancelled-trains",query,$("#endpoint option[value=cancelled-trains]").attr("data-alias")));
+    }
+    assert.equal($("#syncRefresh").length,0);
+    assert.equal($('nav a[href="/health"]').length,1);
+    const health=load(await (await get("/health")).text());
+    assert.equal(health('nav a[aria-current=page]').attr("href"),"/health");
+    assert.equal(health("main #syncRefresh").length,1);
+    const {checks,planned}=JSON.parse(health("#catalog").text());
+    assert.equal(planned.length,14);
+    assert.equal(checks.length,21);
+    assert.equal(new Set(checks.map(c=>c.path)).size,checks.length);
+    assert.equal(new Set(checks.map(c=>c.slug)).size,10);
+    assert.equal(checks.filter(c=>c.slug==="cancelled-trains").length,1);
+    for (const c of checks) assert.ok(endpoints.includes(c.slug));
+    for (const asset of ["/health/app.js","/health/style.css"]) assert.equal((await get(asset)).status,200);
     assert.deepEqual(endpoints.sort(),folders.sort());
     assert.deepEqual(endpoints,testFolders.sort());
     const categories = ["rajdhani","shatabdi","jan-shatabdi","garib-rath","superfast","mail-express","special","heritage","premium"];
-    for (const slug of ["station-search","train-schedule","partially-cancelled-trains",
+    for (const slug of ["station-search","diverted-trains","rescheduled-trains","train-schedule","partially-cancelled-trains",
         "trains-between-stations-via-station",...categories.map(name=>name+"-trains")]) {
         assert.ok(!endpoints.includes(slug));
         assert.equal((await get("/api-docs/"+slug)).status,404);

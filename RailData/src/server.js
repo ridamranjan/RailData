@@ -23,6 +23,9 @@ const docs = require("./docs");
 const assets = new Map([
     ["/refresh.js", ["refresh.js", "text/javascript"]],
     ["/session.js", ["session.js", "text/javascript"]],
+    ["/health", ["../health/index.html", "text/html"]],
+    ["/health/app.js", ["../health/app.js", "text/javascript"]],
+    ["/health/style.css", ["../health/style.css", "text/css"]],
     ["/logs", ["../logs/index.html", "text/html"]],
     ["/logs/app.js", ["../logs/app.js", "text/javascript"]],
     ["/docs/app.js", ["../docs/app.js", "text/javascript"]],
@@ -48,6 +51,7 @@ for (const slug of docs.pages.keys()) {
 function createTrainServer({ databaseFile, refreshManager } = {}) {
     let refresh = refreshManager;
     const logs = createLogs(databaseFile ? ":memory:" : undefined);
+    const timetableDb = databaseFile === ":memory:" ? new (require("node:sqlite").DatabaseSync)(":memory:") : databaseFile;
     const server = createServer(async (req, res) => {
         const controller = new AbortController();
         res.once("close", () => controller.abort());
@@ -125,9 +129,13 @@ function createTrainServer({ databaseFile, refreshManager } = {}) {
                 let content = await readFile(join(folder, name));
                 if (type === "text/html") {
                     const header = await readFile(join(folder,"header.html"),"utf8");
-                    const active = path === "/logs" ? "/logs" : name === "../docs/index.html" ? "/api-docs" : "/playground";
+                    const active = ["/logs","/health"].includes(path) ? path : name === "../docs/index.html" ? "/api-docs" : "/playground";
                     const nav = header.replace('<a href="' + active + '"', '<a aria-current="page" href="' + active + '"');
                     content = content.toString().replace("<!-- navigation -->",nav);
+                    if (path === "/health") {
+                        const catalog=JSON.stringify(require("./health")()).replaceAll("<","\\u003c");
+                        content=content.replace("<!-- checks -->",()=>catalog);
+                    }
                     if (slug !== undefined) content = docs.render(content,slug);
                     if (name === "index.html") {
                         const examples = JSON.stringify(docs.exampleData).replaceAll("&","&amp;").replaceAll("<","&lt;");
@@ -151,7 +159,7 @@ function createTrainServer({ databaseFile, refreshManager } = {}) {
                 let result;
                 try {
                     result = isBoard
-                        ? await timetable(value,{provider:boardProvider,providerLog,date:dates[0],signal:controller.signal})
+                        ? await timetable(value,{databaseFile:timetableDb,provider:boardProvider,providerLog,date:dates[0],signal:controller.signal})
                         : stationByCode(value,{databaseFile});
                 } finally {
                     usage = providerLog.length || (result ? 1 : 0);
@@ -191,7 +199,7 @@ function createTrainServer({ databaseFile, refreshManager } = {}) {
                 result = request.readStored(trainNumber, { provider, databaseFile });
             } else {
                 res.setHeader("Cache-Control", "no-store");
-                const defaultProvider = endpoint === "train-by-number" ? "NTES" : "Consensus";
+                const defaultProvider = endpoint === "train-by-number" ? undefined : "Consensus";
                 result = await request(trainNumber, { provider: provider ?? defaultProvider, signal: controller.signal, databaseFile, providerLog });
             }
             res.end(JSON.stringify(result));
@@ -202,6 +210,7 @@ function createTrainServer({ databaseFile, refreshManager } = {}) {
             res.end(JSON.stringify(body));
         }
     });
+    if (databaseFile === ":memory:") server.once("close",()=>timetableDb.close());
     server.once("close",logs.close);
     return server;
 }
@@ -210,7 +219,8 @@ if (require.main === module) {
     const start = require("./start");
     const port = Number(process.argv.find(arg => arg.startsWith("--port="))?.slice(7) ?? 3000);
     const origin = "http://127.0.0.1:" + port;
-    start(createTrainServer(), port).then(() => {
+    const server=createTrainServer();
+    start(server, port).then(() => {
         console.log("RailData listening on " + origin);
         const {maintain}=require("./api/v1/cancelled-trains/publication");
         const {today}=require("./refresh");
@@ -226,6 +236,24 @@ if (require.main === module) {
             setTimeout(cleanup,Math.max(1000,midnight-Date.now())).unref();
         }
         cleanup();
+        const recovery=require("./refresh").manager();
+        function retryExceptions() {
+            try {
+                recovery.recover()?.catch(error=>console.error("Exception retry failed",error.message));
+            } catch (error) { console.error("Recovery check failed",error.message); }
+        }
+        let schedule;
+        function refreshTimetable() {
+            try {
+                recovery.run("timetable")?.catch(error=>console.error("Timetable sync failed",error.message));
+            } catch (error) { console.error("Timetable check failed",error.message); }
+            // Align checks to the clock so midnight IST is a scheduled tick even after standby.
+            schedule=setTimeout(refreshTimetable,60000-Date.now()%60000).unref();
+        }
+        refreshTimetable();
+        server.once("close",()=>clearTimeout(schedule));
+        retryExceptions();
+        setInterval(retryExceptions,15000).unref();
         if (process.platform === "win32" && process.argv.includes("--open")) {
             const { execFile } = require("node:child_process");
             const url = origin + "/playground";

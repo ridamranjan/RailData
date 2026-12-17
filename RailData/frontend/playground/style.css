@@ -390,3 +390,7 @@ nav{gap:10px;font-size:12px}nav .brand{font-size:16px;gap:4px}nav img{width:28px
 .impactDetail{font-size:13px;color:var(--tone);font-weight:600}
 .disruptions .impactRow p{margin:0 14px 10px;font-size:13px}
 @container(max-width:550px){.impactFilters{grid-template-columns:repeat(2,minmax(0,1fr))}.impactName span{margin-left:0}.impactHead h3{font-size:18px}}
+
+#syncInfo>div{display:flex;align-items:center;justify-content:center;gap:8px 16px;flex-wrap:wrap;padding:3px 0;font-variant-numeric:tabular-nums}
+#syncInfo progress{width:clamp(100px,18vw,280px);height:9px;accent-color:#2754e6}
+#syncInfo b{color:#234dc1}

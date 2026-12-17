@@ -7,10 +7,11 @@ const {DatabaseSync}=require("node:sqlite");
 const {manager,nextDate,today}=require("../../src/refresh");
 const createServer=require("../../src/server");
 
-test("refresh follows IST days, weeks and calendar month ends",()=>{
+test("refresh follows IST days and calendar month ends",()=>{
     assert.equal(today(Date.parse("2026-12-31T18:30:00Z")),"2027-01-01");
     assert.equal(nextDate("exceptions","2026-12-31"),"2027-01-01");
-    assert.equal(nextDate("trains","2026-12-29"),"2027-01-05");
+    assert.equal(nextDate("trains","2026-12-29"),"2027-01-29");
+    assert.equal(nextDate("trains","2027-01-31"),"2027-02-28");
     assert.equal(nextDate("amenities","2028-01-31"),"2028-02-29");
 });
 
@@ -51,5 +52,70 @@ test("refresh claims jobs once across clients, persists dates and lists only sav
     assert.deepEqual(m.snapshot().jobs.map(job=>job.last),["2026-12-17","2026-12-16","2026-12-16"]);
     date="2026-12-23";
     await post();
-    assert.deepEqual(calls.slice(4),["exceptions","trains"]);
+    assert.deepEqual(calls.slice(4),["exceptions"]);
+    date="2027-01-16";
+    await post();
+    assert.deepEqual(calls.slice(5),["exceptions","trains","amenities"]);
+});
+
+test("exception recovery waits, respects ownership and stops after two retries",async t=>{
+    const dir=mkdtempSync(join(require("node:os").tmpdir(),"rail-retry-"));
+    const file=join(dir,"ntes-exceptions.sqlite");
+    const db=new DatabaseSync(file);
+    db.exec("CREATE TABLE scan(start_date TEXT,state TEXT); INSERT INTO scan VALUES ('2026-12-16','done'),('2026-12-16','failed'),('2026-12-16','pending')");
+    db.close();
+    let now=1000,calls=0;
+    const create=()=>manager(dir,{exceptions:async()=>{calls++;return {failed:1};}},()=>"2026-12-17",()=>now);
+    const m=create(),other=create();
+    t.after(()=>{
+        m.close();
+        other.close();
+        unlinkSync(file);
+        unlinkSync(join(dir,"sync-history.sqlite"));
+        rmdirSync(dir);
+    });
+    assert.deepEqual(m.snapshot().jobs[0].progress,{done:1,total:3,pending:1,failed:1,percent:33.33});
+    await m.run("exceptions");
+    assert.equal(m.recover(),null);
+    now+=59999;
+    assert.equal(other.recover(),null);
+    now++;
+    const retry=m.recover();
+    assert.ok(retry);
+    assert.equal(other.recover(),null);
+    await retry;
+    assert.equal(m.recover(),null);
+    now+=300000;
+    await other.recover();
+    assert.equal(m.recover(),null);
+    assert.equal(m.run("exceptions"),null);
+    assert.equal(calls,3);
+});
+
+test("train ETA includes failed attempts and is available across managers",async t=>{
+    const dir=mkdtempSync(join(require("node:os").tmpdir(),"rail-rate-"));
+    let now=Date.parse("2026-12-16T10:00:00Z");
+    let finish;
+    const tasks={trains:progress=>new Promise(resolve=>{
+        progress(18,100,2);
+        finish=resolve;
+    })};
+    const open=()=>manager(dir,tasks,()=>today(now),()=>now);
+    const runner=open();
+    const work=runner.run("trains");
+    await Promise.resolve();
+    now+=10000;
+    const reader=open();
+    t.after(async()=>{
+        finish();
+        await work;
+        runner.close();
+        reader.close();
+        unlinkSync(join(dir,"sync-history.sqlite"));
+        rmdirSync(dir);
+    });
+    const [job]=reader.snapshot().jobs;
+    assert.equal(job.progress.perSecond,2);
+    assert.equal(job.progress.etaSeconds,40);
+    assert.equal(job.next,"2027-01-16");
 });

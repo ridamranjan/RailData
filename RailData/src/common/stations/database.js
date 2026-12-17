@@ -40,4 +40,11 @@ function search(query, count, file, includeCodes = true) {
     `).all({$q:query, $limit:count, $codes:Number(includeCodes)}).map(row => ({...row})));
 }
 
-module.exports = { byCode, search };
+function codes(file) {
+    return readDirectory(file, db => db.prepare(`
+        SELECT DISTINCT upper(trim(code)) code FROM station_directory
+        WHERE trim(code) <> '' ORDER BY code
+    `).all().map(row=>row.code));
+}
+
+module.exports = { byCode, search, codes };

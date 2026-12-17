@@ -9,7 +9,7 @@ const { providers } = require("./api/v1/train-information/request");
 
 const base = "/api/v1/train-information";
 const routes = [
-    ["cancelled-trains","Cancelled trains","","View cancellations, diversions and rescheduled departures by train start date."],
+    ["cancelled-trains","Cancelled trains","","View fully and partially cancelled trains, diverted trains and rescheduled trains in one report by train start date."],
     ["station-timetable","Station timetable","/request/:provider/:stationCode","View scheduled arrivals and departures in Indian Standard Time, including originating and terminating trains."],
     ["stations-by-name","Stations by name","/:query","Search full or partial station names without regard to case. Exact names appear first, followed by prefixes and other matches. Each block of up to 10 returned stations counts as one usage unit. Empty results are free."],
     ["station-by-code","Station by code","/:stationCode","Find a station by its exact code. Each successful lookup counts as one API request."],
@@ -18,9 +18,9 @@ const routes = [
     ["train-information", "Train information", "/request/:provider/:trainNo",
         "Get a train’s timetable, running days, travel classes and route. Choose Consensus to combine five sources or select an individual provider. Seqential tries IndianRailways, NTES, ConfirmTKT, eRail and RailYatri in order and returns the first successful schedule."],
     ["train-by-number", "Train by number", "/:trainNo",
-        "Look up a train’s number, name, running days and type. For the complete schedule, use <a href='/api-docs/train-information'>Train information</a>."],
+        "Look up a train’s number, name, running days and type in the monthly train directory. Missing fields are null. For the complete schedule, use <a href='/api-docs/train-information'>Train information</a>."],
     ["trains-by-name","Trains by name","/:trainName",
-        "Find distinct train numbers by full or partial name, ordered by number. Only successfully retrieved schedules are returned. No matches returns an empty trains array."],
+        "Find distinct train numbers by full or partial name, ordered by number. Results use saved schedule details from the monthly train directory. No matches returns an empty trains array."],
     ["train-autocomplete","Train autocomplete","/:query","Find trains by number prefix or partial name. Exact matches appear first, then prefixes and other name matches. Each train number appears once. Playground suggestions are free. Run request counts one usage unit per block of up to 10 returned trains."]
 ];
 const pages = new Map();
@@ -162,7 +162,7 @@ for (const [slug,title,suffix,description] of routes) {
         continue;
     }
     if (slug === "station-timetable") {
-        add(slug,title,"Stations",`<p>${description} Times reflect the NTES schedule, including any services subsequently cancelled.</p>
+        add(slug,title,"Stations",`<p>${description} Each provider’s schedule is reused for up to 24 hours. Times reflect the NTES schedule, including any services subsequently cancelled.</p>
         <div class="providerPills">${["NTES","RailTribe","eTrain","ConfirmTKT","Sequential","Consensus"].map((name,i)=>`<button data-provider="${name}" aria-pressed="${i===0}">${name}</button>`).join("")}</div>
         <div class="routeLine"><b>GET</b> <code id="docRoute">${path.replace(":provider","NTES")}</code></div>
         <a id="tryProvider" class="docAction" href="/playground?endpoint=station-timetable&amp;mode=request&amp;provider=NTES&amp;stationCode=ST">Try in Playground</a>

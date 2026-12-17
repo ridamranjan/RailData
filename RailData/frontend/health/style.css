@@ -1,0 +1,25 @@
+.health{max-width:1120px;font-variant-numeric:tabular-nums}
+.health h1,.health h2{margin:0}
+.health small,.health p,.health time,.health details{color:var(--muted);font-size:13px}
+.health .panel{background:white;border:1px solid var(--border);border-radius:18px}
+.health #syncInfo{padding:0;background:white;text-align:left;white-space:normal;margin-top:14px}
+.health #syncInfo>div,.checkList>div{display:grid;grid-template-columns:135px 110px 1fr auto;align-items:center;gap:12px;border-top:1px solid #eaf0f7;padding:13px 0}
+.health #syncInfo strong,.checkList b{font-size:12px;font-weight:600;letter-spacing:0;justify-self:start;padding:4px 9px;border-radius:7px;background:#edf3ff;color:#2551b3;text-transform:capitalize}
+.health #syncInfo strong:is([data-state=done],[data-state=recorded]),[data-state=pass] b{background:#e6faf2;color:#087452}
+.health #syncInfo strong:is([data-state=failed],[data-state=partial],[data-state=interrupted]),[data-state=fail] b{background:#fff0ee;color:#b73328}
+#runChecks{background:var(--blue);color:white;padding:10px 17px;border-radius:10px}
+#runChecks:hover{background:#153ebe}
+#totals{background:#f3f7ff;color:#244994;padding:13px 15px;border-radius:10px;margin:16px 0;font-weight:600}
+.checkList>div{grid-template-columns:1.3fr 1.25fr 112px 95px 145px 66px;font-size:13px;padding:9px 0}
+.checkList a{color:var(--ink);font-weight:600;text-decoration:none}
+.checkList a:hover{text-decoration:underline}
+.checkList button{justify-content:center;color:var(--blue);border:1px solid var(--border)}
+[data-state=idle] b{background:#f0f3f8;color:#617189}
+.health details{padding-top:18px;border-top:1px solid var(--border)}
+.health summary{cursor:pointer;font-weight:600}
+@media(max-width:900px){
+.health #syncInfo>div,.checkList>div{grid-template-columns:1fr 1fr;gap:7px;padding:14px 0}
+.health #syncInfo>div span,.health #syncInfo small{grid-column:1/-1}
+.health .logPanel{padding:16px}
+.checkList button{justify-self:start}
+}

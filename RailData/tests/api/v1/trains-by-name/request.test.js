@@ -7,6 +7,7 @@ const { join } = require("node:path");
 const { tmpdir } = require("node:os");
 const createServer = require("../../../../src/server");
 const db = require("../../../../src/common/trains/database");
+const {sync,enrich} = require("../../../../src/sync-trains");
 const request = require("../../../../src/api/v1/trains-by-name/request");
 
 function setup(t) {
@@ -58,7 +59,7 @@ test("name routes handle encoded names, invalid input, empty matches and provide
     assert.equal((await (await get("database/NTES/test")).json()).data.count,0);
     assert.equal(mock.mock.callCount(),0);
     const result = await (await get("request/ntes/test")).json();
-    assert.equal(mock.mock.callCount(),2);
+    assert.equal(mock.mock.callCount(),0);
     assert.equal(result.data.count,0);
     assert.deepEqual(result.data.trains,[]);
 });
@@ -67,10 +68,11 @@ test("RailYatri empty timetable object excludes only the failed match", async t=
     const databaseFile = setup(t);
     db.importDirectory(["01159 - CSMT BBS SPL","02812 - YPR BBS SPL"],databaseFile);
     t.mock.method(globalThis,"fetch",async url=>{
+        if (!String(url).includes("railyatri.in")) return new Response("",{status:503});
         const trainTimeTable = String(url).endsWith("/01159") ? {trainScheduleDetail:{}} : {
             source_station_code:"YPR",destination_station_code:"BBS",
             trainScheduleDetail:[{
-                train_number:"02812",train_name:"YPR BBS SPL",run_days:"MON",journey_class:{},
+                train_number:"02812",train_name:"YPR BBS SPL",train_type:"EXPRESS",run_days:"MON",journey_class:{},
                 route:[
                     {stop:true,station_code:"YPR",station_name:"YPR",day:1,std_min:270,distance_from_source:0},
                     {stop:true,station_code:"BBS",station_name:"BBS",day:2,sta_min:1800,distance_from_source:100}
@@ -79,6 +81,7 @@ test("RailYatri empty timetable object excludes only the failed match", async t=
         };
         return new Response('<script id="__NEXT_DATA__">'+JSON.stringify({props:{pageProps:{trainTimeTable}}})+'</script>');
     });
+    await enrich(()=>{},databaseFile);
     const {data} = await request("bbs",{databaseFile,provider:"RailYatri"});
     assert.equal(data.count,1);
     assert.equal(data.trains[0].trainNo,"02812");
@@ -87,7 +90,7 @@ test("RailYatri empty timetable object excludes only the failed match", async t=
     assert.equal(data.trains[0].travelMinutes,1530);
 });
 
-test("provider enrichment supplies DAILY and reuses the actual fetch timestamp", async t=>{
+test("monthly directory sync supplies DAILY and reuses the actual fetch timestamp", async t=>{
     const databaseFile = setup(t);
     db.importDirectory(["01234 - TEST EXPRESS"],databaseFile);
     const html = [["01234 TEST EXPRESS"],["Days of Run: Daily","Type: EXPRESS"],
@@ -95,15 +98,18 @@ test("provider enrichment supplies DAILY and reuses the actual fetch timestamp",
         ["1","ALPHA<br>AAA","1","SRC 23:20","","0"],
         ["2","GAMMA CCC","2","01:45 DSTN","","110"]]
         .map(row=>"<tr><td>"+row.join("</td><td>")+"</td></tr>").join("");
-    const mock = t.mock.method(globalThis,"fetch",async url=>String(url).includes("GetCSRFToken")
+    const mock = t.mock.method(globalThis,"fetch",async url=>String(url).includes("FetchTrainData")
+        ? Response.json(["01234 - TEST EXPRESS"]) : String(url).includes("railyatri.in")
+        ? new Response("",{status:503}) : String(url).includes("GetCSRFToken")
         ? Response.json(["test","mock"]) : new Response(html));
+    assert.deepEqual(await sync(()=>{},databaseFile),{done:1,total:1,failed:0});
     const options = {databaseFile,provider:"NTES"};
     const result = await request("test",options);
     assert.equal(result.data.trains[0].daysOfRun,"DAILY");
     assert.equal(result.data.trains[0].travelMinutes,145);
     assert.equal(result.data.trains[0].scheduleFetchedAt,db.read("NTES","01234",databaseFile).fetchedAt);
     assert.deepEqual(await request("test",options),result);
-    assert.equal(mock.mock.callCount(),3);
+    assert.equal(mock.mock.callCount(),5);
 });
 
 test("Seqential usage counts successful batches independently of failed attempts", async t=>{
@@ -131,6 +137,6 @@ test("Seqential usage counts successful batches independently of failed attempts
         assert.ok(data.trains.every(train=>train.trainNo!=="10000" && train.scheduleFetchedAt));
         const [row] = await (await client(origin+"/logs/data")).json();
         assert.equal(row.requestCount,units);
-        assert.equal(row.providers.filter(p=>p.status===200).length,count);
+        assert.equal(row.providers,undefined);
     }
 });

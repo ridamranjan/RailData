@@ -60,7 +60,7 @@ function createView(db) {
         "WHERE coalesce(r.fetched,p.fetched,z.fetched,c.category) IS NOT NULL");
 }
 
-async function sync() {
+async function sync(progress=()=>{}) {
     const folder = join(__dirname,"../database");
     mkdirSync(folder,{recursive:true});
     const db = new DatabaseSync(join(folder,"station-amenities.sqlite"));
@@ -87,6 +87,7 @@ async function sync() {
     console.log("Directory:",stations.length);
     const mark = db.prepare("INSERT OR REPLACE INTO station_sync VALUES(?,?,?,?)");
     const cutoff = Date.now()-86400000;
+    let processed=0,total=0,errorsSeen=0;
     async function run(source,size,workers,lookup) {
         if (selected && source!==selected) return;
         const completed = new Set(db.prepare("SELECT code FROM "+source+"_amenities WHERE fetched > ? UNION SELECT code FROM station_sync WHERE source=? AND checked>? AND status='missing'").all(cutoff,source,cutoff).map(r=>r.code));
@@ -97,6 +98,8 @@ async function sync() {
             const priority = code=>Number(populated.has(code))*2+Number(prior.has(code));
             queue.sort((a,b)=>priority(a)-priority(b));
         }
+        total+=queue.length;
+        progress(processed,total,errorsSeen);
         const save = db.prepare("INSERT OR REPLACE INTO "+source+"_amenities VALUES(?,?,?)");
         let position=0,done=0,found=0,failed=0,stopped=false,consecutive=0,backoffUntil=0,pauses=0;
         async function worker() {
@@ -133,6 +136,9 @@ async function sync() {
                 }
                 failed+=errors;
                 done+=rows.length;
+                processed+=rows.length;
+                errorsSeen+=errors;
+                if (processed%10===0 || done===queue.length) progress(processed-errorsSeen,total,errorsSeen);
                 consecutive = transient===rows.length ? consecutive+1 : 0;
                 if (done%250===0 || done===queue.length || stopped) console.log(source,{done,found,failed});
                 if (consecutive>=12) {
@@ -146,7 +152,7 @@ async function sync() {
         await Promise.all(Array.from({length:workers},worker));
         if (stopped) {
             console.error("Paused after repeated failures or rate limit:",source,done);
-            process.exitCode=1;
+            return;
         }
     }
     try {
@@ -156,6 +162,8 @@ async function sync() {
             run("zonal",1,1,async ([code])=>[{code,data:await reservations(code)}])
         ];
         for (const result of await Promise.allSettled(jobs)) if (result.status==="rejected") throw result.reason;
+        progress(processed-errorsSeen,total,errorsSeen);
+        return {failed:errorsSeen+total-processed};
     } finally { db.close(); }
 }
 module.exports = {sync,directory,ntesDirectory,updateDirectory,createView};

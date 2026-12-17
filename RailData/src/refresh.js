@@ -5,28 +5,29 @@ const {join} = require("node:path");
 const folder = join(__dirname,"../database");
 const jobs = {
     exceptions:()=>require("./sync-exceptions").main(),
-    trains:()=>require("./sync-trains").sync(),
-    amenities:()=>require("./sync-amenities").sync()
+    timetable:(progress,day)=>require("./sync-timetable").sync(progress,day),
+    trains:progress=>require("./sync-trains").sync(progress),
+    amenities:progress=>require("./sync-amenities").sync(progress)
 };
 const today = (ms=Date.now())=>new Date(ms+330*60000).toISOString().slice(0,10);
 
 function nextDate(name,day) {
     const date = new Date(day);
-    if (name==="amenities") {
+    if (name==="amenities" || name==="trains") {
         const target = date.getUTCDate();
         date.setUTCMonth(date.getUTCMonth()+2,0);
         date.setUTCDate(Math.min(target,date.getUTCDate()));
-    } else date.setUTCDate(date.getUTCDate()+(name==="trains"?7:1));
+    } else date.setUTCDate(date.getUTCDate()+1);
     return date.toISOString().slice(0,10);
 }
 
-function query(dir,file,sql) {
+function query(dir,file,sql,...params) {
     const path = join(dir,file+".sqlite");
     if (!existsSync(path)) return [];
     const db = new DatabaseSync(path,{readOnly:true});
     try {
         db.exec("PRAGMA busy_timeout=3000");
-        return db.prepare(sql).all();
+        return db.prepare(sql).all(...params);
     } catch (error) {
         if (/no such table/.test(error.message)) return [];
         throw error;
@@ -34,6 +35,7 @@ function query(dir,file,sql) {
 }
 
 function previous(dir,name) {
+    if (name==="timetable") return null;
     if (name==="exceptions") return query(dir,"ntes-exceptions","SELECT max(start_date) day FROM scan") [0]?.day;
     const stamp = name==="amenities"
         ? query(dir,"station-amenities","SELECT max(checked) stamp FROM station_sync")[0]?.stamp
@@ -41,10 +43,19 @@ function previous(dir,name) {
     if (stamp) return today(typeof stamp==="number"?stamp:Date.parse(stamp));
 }
 
-function manager(dir=folder,tasks=jobs,clock=today) {
+function manager(dir=folder,tasks=jobs,clock=today,now=Date.now) {
     mkdirSync(dir,{recursive:true});
     const db = new DatabaseSync(join(dir,"sync-history.sqlite"));
     db.exec("PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS runs(name TEXT PRIMARY KEY,day TEXT,state TEXT,pid INTEGER)");
+    db.exec("CREATE TABLE IF NOT EXISTS progress(name TEXT PRIMARY KEY,day TEXT,done INTEGER,total INTEGER,failed INTEGER,retries INTEGER,retry_at INTEGER)");
+    db.exec("CREATE TABLE IF NOT EXISTS timetable_clock(id INTEGER PRIMARY KEY, started INTEGER)");
+    db.exec("CREATE TABLE IF NOT EXISTS train_clock(id INTEGER PRIMARY KEY, started INTEGER)");
+    const trainStart=db.prepare("SELECT started FROM train_clock WHERE id=1");
+    let initialSample;
+    const started=db.prepare("SELECT started FROM timetable_clock WHERE id=1");
+    const getProgress=db.prepare("SELECT * FROM progress WHERE name=? AND day=?");
+    const saveProgress=db.prepare("UPDATE progress SET done=?,total=?,failed=? WHERE name=? AND day=?");
+    const retryDelays=[60000,300000];
     const get = db.prepare("SELECT * FROM runs WHERE name=?");
     const put = db.prepare("INSERT OR REPLACE INTO runs VALUES(?,?,?,?)");
     const names = Object.keys(tasks);
@@ -60,23 +71,86 @@ function manager(dir=folder,tasks=jobs,clock=today) {
             try { process.kill(row.pid,0); }
             catch (error) { if (error.code==="ESRCH") row.state="interrupted"; }
         }
-        return {name,last:row.day,state:row.state,next,due:row.state!=="running" && (!next || clock()>=next)};
+        const saved=getProgress.get(name,row.day);
+        const job={name,last:row.day,state:row.state,next,due:row.state!=="running" && (!next || clock()>=next)};
+        if (name==="timetable") {
+            job.nextAt=next ? Date.parse(next+"T00:00:00+05:30") : null;
+            if (row.state==="interrupted") job.due=true;
+        }
+        // Read checkpoints directly so runs launched by another process remain visible.
+        const counts=name==="exceptions" ? query(dir,"ntes-exceptions",
+            "SELECT count(*) total,sum(state='done') done,sum(state='failed') failed FROM scan WHERE start_date=?",row.day)[0] : saved;
+        if (counts?.total) {
+            const {done,total,failed}=counts;
+            job.progress={done,total,failed,pending:total-done-failed,percent:Math.floor(done*10000/total)/100};
+        }
+        if (["timetable","trains"].includes(name) && row.state==="running" && job.progress) {
+            const p=job.progress;
+            const processed=p.done+p.failed;
+            const stamp=(name==="trains" ? trainStart : started).get()?.started;
+            // For a train scan already underway at upgrade, measure from the first observed checkpoint.
+            if (name==="trains" && stamp==null) initialSample ??= {time:now(),processed};
+            const baseline=stamp==null && name==="trains" ? initialSample : {time:stamp,processed:0};
+            const elapsed=now()-baseline.time;
+            const rate=elapsed>0 ? Math.max(0,processed-baseline.processed)*1000/elapsed : 0;
+            Object.assign(p,{workers:3,perSecond:Number(rate.toFixed(2)),etaSeconds:rate ? Math.ceil(p.pending/rate) : null});
+        }
+        if (name==="exceptions" && row.state==="running" && job.progress) {
+            const speed=query(dir,"ntes-exceptions","SELECT * FROM scan_speed WHERE start_date=?",row.day)[0];
+            if (speed && now()-speed.updated<15000) {
+                const rate=speed.rate;
+                Object.assign(job.progress,{workers:speed.workers,perSecond:Number(rate.toFixed(2)),
+                    etaSeconds:rate>0 ? Math.ceil(speed.remaining/rate) : null,pausedUntil:speed.paused_until});
+            }
+        }
+        if (saved?.retries) job.retries=saved.retries;
+        if (saved?.retry_at && row.state!=="running") job.retryAt=saved.retry_at;
+        return job;
     }
-    function run(name) {
-        const day = clock();
+    function run(name,recover=false,backfill=false) {
+        if (tasks===jobs && name==="timetable" && !require("./common/stations/database").search("",1).length) {
+            return null;
+        }
+        let day = clock();
         db.exec("BEGIN IMMEDIATE");
         try {
-            if (!status(name).due) {
+            const job=status(name);
+            const retries=job.retries||0;
+            if (backfill) {
+                // Upgrade a previously imported name-only directory without moving its monthly deadline.
+                if (name!=="trains" || job.state!=="recorded" || job.due) {
+                    db.exec("ROLLBACK");
+                    return null;
+                }
+                day=job.last;
+            } else if (recover) {
+                if (name!=="exceptions" || job.last!==day || !["interrupted","partial","failed"].includes(job.state)
+                    || retries>=retryDelays.length || job.retryAt>now()) {
+                    db.exec("ROLLBACK");
+                    return null;
+                }
+                if (!job.retryAt && job.state!=="interrupted") {
+                    db.prepare("INSERT OR REPLACE INTO progress VALUES(?,?,0,0,0,?,?)").run(name,day,retries,now()+retryDelays[retries]);
+                    db.exec("COMMIT");
+                    return null;
+                }
+            } else if (!job.due) {
                 db.exec("ROLLBACK");
                 return null;
             }
+            if (name==="timetable") {
+                db.prepare("INSERT OR REPLACE INTO timetable_clock VALUES(1,?)").run(now());
+            }
+            db.prepare("INSERT OR REPLACE INTO progress VALUES(?,?,0,0,0,?,NULL)").run(name,day,recover?retries+1:0);
+            if (name==="trains") db.prepare("INSERT OR REPLACE INTO train_clock VALUES(1,?)").run(now());
             put.run(name,day,"running",process.pid);
             db.exec("COMMIT");
         } catch (error) {
             db.exec("ROLLBACK");
             throw error;
         }
-        return Promise.resolve().then(tasks[name]).then(result=>{
+        const progress=(done,total,failed=0)=>saveProgress.run(done,total,failed,name,day);
+        return Promise.resolve().then(()=>backfill ? require("./sync-trains").enrich(progress,join(dir,"train-information.sqlite")) : tasks[name](progress,day)).then(result=>{
             put.run(name,day,result?.failed?"partial":"done",null);
             return result;
         }).catch(error=>{
@@ -84,7 +158,7 @@ function manager(dir=folder,tasks=jobs,clock=today) {
             throw error;
         });
     }
-    return {run,close:()=>db.close(),snapshot:()=>({
+    return {run,backfillTrains:()=>run("trains",false,true),recover:()=>run("exceptions",true),close:()=>db.close(),snapshot:()=>({
         today:clock(),jobs:names.map(status),
         dates:query(dir,"ntes-exceptions","SELECT start_date FROM published_exception_dates ORDER BY start_date").map(r=>r.start_date)
     })};
@@ -94,7 +168,11 @@ async function cli(name) {
     const store=manager();
     try {
         const work=store.run(name);
-        if (!work) console.log("Already run. Next eligible date (IST)",store.snapshot().jobs.find(j=>j.name===name).next);
+        if (!work) {
+            const job=store.snapshot().jobs.find(j=>j.name===name);
+            if (name==="timetable" && job.due) throw new Error("Populate the directory with npm run sync:amenities first.");
+            console.log("Already run. Next eligible (IST)",job.nextAt ? new Date(job.nextAt).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"}) : job.next);
+        }
         else if ((await work)?.failed) process.exitCode=1;
     } finally { store.close(); }
 }

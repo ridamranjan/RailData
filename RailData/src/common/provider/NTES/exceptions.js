@@ -48,8 +48,8 @@ function parse(html,no,dates) {
     return dates.map(date=>days.get(date) || {...meta,date,status:"date_not_listed"});
 }
 
-async function lookup(no,dates) {
-    const html = await form({opt:"TrainRunning",subOpt:"excpInfo"},{trainNo:no,Excp:"Y",lan:"en"});
+async function lookup(no,dates,signal) {
+    const html = await form({opt:"TrainRunning",subOpt:"excpInfo"},{trainNo:no,Excp:"Y",lan:"en"},{signal});
     return parse(html,no,dates);
 }
 module.exports = {parse,lookup};

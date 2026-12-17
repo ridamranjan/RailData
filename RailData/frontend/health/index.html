@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Health · RailData</title><link rel="icon" href="/logo.svg">
+<link rel="stylesheet" href="/playground/style.css"><link rel="stylesheet" href="/health/style.css">
+<script defer src="/health/app.js"></script></head>
+<body><!-- navigation -->
+<main class="pages health">
+<div class="spread"><h1>Health</h1><small>All times in IST</small></div>
+<section class="panel logPanel">
+<div class="spread"><h2>Data syncs</h2>
+<button id="syncRefresh" type="button" title="Refresh due syncs" aria-label="Refresh due syncs"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button></div>
+<div id="syncInfo" role="status">Loading syncs…</div>
+</section>
+<section class="panel logPanel">
+<div class="spread"><h2>Endpoint checks</h2><button id="runChecks">Run all checks</button></div>
+<p>Recent requests appear below. Running checks sends real API requests, counts toward usage and may prompt for a CAPTCHA. Cached responses can pass.</p>
+<div id="totals" role="status"></div>
+<div class="checkList" id="checkList"></div>
+<details><summary id="planned"></summary><p id="future"></p></details>
+</section>
+</main><script type="application/json" id="catalog"><!-- checks --></script></body></html>

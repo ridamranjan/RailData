@@ -2,7 +2,7 @@
 
 RailData provides Indian train schedules from five providers. Consensus combines their results into one timetable. The playground’s Comparison tab shows which sources supplied each field in the stored combination.
 
-The [Node.js app](RailData/) supports **Train information** for full schedules, **Train by number** for summaries, **Trains by name** for name searches and **Train autocomplete** for suggestions. Use **Station by code** for an exact lookup, **Stations by name** for a name search, **Station autocomplete** for suggestions and **Station amenities** for facilities. All lookups except Train information and Station timetable use **Default** in the playground. The playground lists 26 endpoints, including 16 planned operations.
+The [Node.js app](RailData/) supports **Train information** for full schedules, **Train by number** for summaries, **Trains by name** for name searches and **Train autocomplete** for suggestions. Use **Station by code** for an exact lookup, **Stations by name** for a name search, **Station autocomplete** for suggestions and **Station amenities** for facilities. All lookups except Train information and Station timetable use **Default** in the playground. The playground lists 24 endpoints, including 14 planned operations.
 
 ## Run the playground
 
@@ -66,7 +66,11 @@ The `station_amenities_latest` view contains the latest 25-field JSON payload fo
 
 ## Train lookup APIs
 
-[Station timetable](http://127.0.0.1:3000/api-docs/station-timetable) returns scheduled trains in time order. Try `GET /api/v1/station-timetable/request/NTES/ST`, replace NTES with Sequential or Consensus or append `?date=YYYY-MM-DD` for yesterday, today or tomorrow in IST. NTES supplies schedules and Hindi labels. Live Provider returns one source with missing values set to null. Sequential tries NTES, RailTribe, eTrain and ConfirmTKT until one succeeds. An explicit date restricts Sequential to dated boards. Consensus fills missing fields on matching NTES stops, using RailTribe as the base if NTES fails. Weekly boards never add trains to a dated result. RailTribe supports today and tomorrow. eTrain and ConfirmTKT are weekly and do not accept dates. Each provider attempted costs one usage unit.
+[Station timetable](http://127.0.0.1:3000/api-docs/station-timetable) returns scheduled trains in time order. Try `GET /api/v1/station-timetable/request/NTES/ST`, replace NTES with Sequential or Consensus or append `?date=YYYY-MM-DD` for yesterday, today or tomorrow in IST. NTES supplies schedules and Hindi labels. Live Provider returns one source with missing values set to null. Sequential tries NTES, RailTribe, eTrain and ConfirmTKT until one succeeds. An explicit date restricts Sequential to dated boards. Consensus fills missing fields on matching NTES stops, using RailTribe as the base if NTES fails. Successful timetables are stored in `database/station-timetable.sqlite` for 24 hours per station, provider and IST journey date or weekly schedule. All three modes reuse these records. Weekly boards never add trains to a dated result. RailTribe supports today and tomorrow. eTrain and ConfirmTKT are weekly and do not accept dates. Each provider attempted costs one usage unit.
+
+Open [Health](http://127.0.0.1:3000/health) to refresh due syncs, see progress and next runs in IST, or check API endpoints individually or together. Logged results cover the last 24 hours. Manual checks use normal API routes and count toward API usage.
+
+The server syncs the current IST day's NTES timetable for every station in the directory at midnight IST or on startup if due. If a scan is still running at midnight, the next scan waits until it finishes. The Health page refresh button and `npm run sync:timetable` share this limit. Three workers reuse fresh entries, retry transient failures once and resume interrupted scans using saved timetables. Other providers and dates remain available on demand. Populate an empty station directory with `npm run sync:amenities`.
 
 [Stations by name](http://127.0.0.1:3000/api-docs/stations-by-name) searches full or partial station names in the station directory. Try `GET /api/v1/stations-by-name/new%20delhi?count=5`. The search ignores case and ranks exact names before prefixes and other matches. The limit defaults to 10 and accepts 1–100. Each block of up to 10 returned stations counts as one usage unit. No matches return an empty `stations` array with zero usage.
 
@@ -78,7 +82,7 @@ The `station_amenities_latest` view contains the latest 25-field JSON payload fo
 
 ### Trains by name
 
-Run `npm run sync:trains` to populate the internal directory on a new installation. [Trains by name](http://127.0.0.1:3000/api-docs/trains-by-name) matches case-insensitive substrings and checks up to ten distinct train numbers by default in ascending order. Use `?count=1` through `?count=100`. Only successful schedules count. Each started block of ten successes counts as 1× API usage. Zero successes cost zero. The `X-API-Usage` header reports the total. Encode spaces as `%20`.
+Run `npm run sync:trains` to populate the internal directory on a new installation. [Trains by name](http://127.0.0.1:3000/api-docs/trains-by-name) matches case-insensitive substrings and checks up to ten distinct train numbers by default in ascending order. Use `?count=1` through `?count=100`. Only directory matches with saved schedule details count. Each started block of ten successes counts as 1× API usage. Zero successes cost zero. The `X-API-Usage` header reports the total. Encode spaces as `%20`.
 
 | GET path | Behaviour |
 | --- | --- |
@@ -105,7 +109,7 @@ curl http://127.0.0.1:3000/api/v1/train-information/request/Seqential/12345
 curl http://127.0.0.1:3000/api/v1/train-information/database/Consensus/12345
 ```
 
-[Train by number](http://127.0.0.1:3000/api-docs/train-by-number) uses Default in the playground. `GET /api/v1/train-by-number/22824` uses NTES and returns `success`, `data.query`, `data.count` and `data.trains`. Each train has `trainNo`, `trainName`, `daysOfRun` and `trainType`. Existing provider-specific URLs remain supported for both lookups.
+[Train by number](http://127.0.0.1:3000/api-docs/train-by-number) uses Default in the playground. `GET /api/v1/train-by-number/22824` reads the train directory and returns `success`, `data.query`, `data.count` and `data.trains`. Each train has `trainNo`, `trainName`, `daysOfRun` and `trainType`. Existing provider-specific URLs remain supported for both lookups.
 
 
 Train information returns `data.trainInfo` and `data.route`. The [public field list](RailData/src/api/v1/train-information/public.js) defines the exact shape. Missing scalar values can be null. The first arrival and last departure use `--`. Running days use seven bits starting on Monday.
@@ -120,7 +124,7 @@ Run `npm run sync:exceptions` in RailData to save NTES calendars for today and t
 
 ### Refresh schedule
 
-Click the refresh icon in the header to run eligible syncs. If none are due, the icon spins briefly and no sync starts. The same limits apply to npm sync commands. A start counts even if the run fails or is interrupted. India time determines the next eligible date. Exceptions run at most once per day, trains every seven days and amenities one calendar month after the last start (clamped to month end). The server stores start dates and outcomes in `database/sync-history.sqlite`. The Cancelled Trains playground and API publish new dates after all workers finish, including retries. Previously published dates remain available. A finished run with failed trains reports incomplete coverage. RailData removes exception data older than 30 past days on startup, at midnight IST and when the scanner runs.
+Click the refresh icon on Health to run eligible syncs. If none are due, the icon spins briefly and no sync starts. The same limits apply to npm sync commands. Manual starts count even if interrupted. While the server is running, an interrupted or incomplete exception scan can resume twice on the same IST date, after one minute and then five minutes. Completed train checks are skipped. Health updates every five seconds during a sync. NTES checks use one to eight concurrent requests, slowing down on errors or slow responses. After standby the scanner drops stale requests, retries unfinished checks and resets its speed estimate. Speed uses up to 60 seconds of recent successful checks. The estimated finish time covers the current pass and excludes later retry passes. Exception progress counts successful train checks, amenities progress counts completed station lookups without errors, and train directory progress tracks the train numbers needing updated schedule details. India time determines the next eligible date. Exceptions and station timetables are due daily at midnight IST. Trains and amenities are due at midnight one calendar month after the last start, clamped to month end. The server stores start dates and outcomes in `database/sync-history.sqlite`. The Cancelled Trains playground and API publish new dates after all workers finish, including retries. Previously published dates remain available. A finished run with failed trains reports incomplete coverage. RailData removes exception data older than 30 past days on startup, at midnight IST and when the scanner runs.
 
 ## Providers and storage
 
@@ -128,9 +132,9 @@ Live provider names are `NTES`, `IndianRailways`, `RailYatri`, `ConfirmTKT` and 
 
 The IndianRailways adapter may require a manual CAPTCHA. Its optional local Python helper is excluded from the repository. Without the helper, a challenge cannot be completed. The other adapters and offline tests work independently.
 
-Run `npm run sync:trains` to update the internal IndianRailways name and number mappings. Successful schedule saves also update these mappings. They persist independently of timetable expiry.
+Run `npm run sync:trains` to update the directory monthly. Health displays the processing rate and estimated finish time during the sync. The sync imports IndianRailways names and numbers, then fills running days, type, departure, travel minutes and schedule timestamps using RailYatri, NTES and ConfirmTKT as needed. It skips complete entries updated within 24 hours. Failed refreshes preserve saved details. Both number and name lookups read the directory without provider calls, even after full schedules expire.
 
-The first successful save creates `RailData/database/train-information.sqlite`. RailData keeps the latest successful result per train and provider, the parsed provider schedule and comparison metadata. Failed requests leave previous records intact. Records expire 24 hours after the successful fetch. Reads never extend that window. Expired records remain on disk until replaced and are excluded from responses, including local-only lookups.
+The first successful save creates `RailData/database/train-information.sqlite`. RailData keeps the latest successful result per train and provider, the parsed provider schedule and comparison metadata. Failed requests leave previous records intact. Records expire 24 hours after the successful fetch. Reads never extend that window. Expired full schedules stay on disk until replaced and are excluded from Train Information responses. Directory summaries remain available independently.
 
 The [combiner](RailData/src/common/trains/combine.js) selects the most common station sequence, then the most common distance within that group. Ties follow IndianRailways, NTES, RailYatri, ConfirmTKT and eRail in that order. Compatible schedules fill missing fields and contribute travel classes. Repeated visits to a station are matched by occurrence. A combined schedule can contain conflicting source observations and is not a guarantee of current service.
 
