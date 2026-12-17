@@ -68,6 +68,7 @@ for (const slug of docs.pages.keys()) {
 function createTrainServer({ databaseFile, refreshManager, autoMapSync=false } = {}) {
     let refresh = refreshManager;
     const reservationCache=require("./common/reservation-cache")(databaseFile);
+    const chartRequest=require("./api/v1/reservation-chart/request")(reservationCache);
     const logs = createLogs(databaseFile ? ":memory:" : undefined);
     const stationBoards=require("./api/v1/live-station/sync")(databaseFile);
     const nationwide=require("./api/v1/live-train-map/request").create(databaseFile);
@@ -134,10 +135,23 @@ function createTrainServer({ databaseFile, refreshManager, autoMapSync=false } =
                 reportPath==="/api/v1/cancelled-trains" ? cancellations : null;
             const between=path.match(/^\/api\/v1\/(trains-between-stations|station-routes)\/([^/]+)\/([^/]+)\/?$/);
             const reservation=path.match(/^\/api\/v1\/(train-fare|seat-availability)\/(?:request\/(IndianRailways|ConfirmTKT|ixigo)\/)?([^/]+)\/([^/]+)\/([^/]+)\/?$/);
-            if (!reservation && !national && !between && !dailyReport && !match && !preview && !comparison && !nameComparison && !assets.has(path) && path !== "/logs/data") throw new ApiError("NOT_FOUND");
+            const chartPath=path.match(/^\/api\/v1\/reservation-chart\/([^/]+)\/([^/]+)\/?$/);
+            if (!chartPath && !reservation && !national && !between && !dailyReport && !match && !preview && !comparison && !nameComparison && !assets.has(path) && path !== "/logs/data") throw new ApiError("NOT_FOUND");
             if (req.method !== "GET") {
                 res.setHeader("Allow", "GET");
                 throw new ApiError("METHOD_NOT_ALLOWED");
+            }
+            if (chartPath) {
+                const start=performance.now();
+                const valid=/^\d{5}$/.test(chartPath[1]) && /^[a-z][a-z0-9]{0,4}$/i.test(chartPath[2]);
+                usage=0;
+                res.once("finish",()=>logs.record(valid?path:"/api/v1/reservation-chart/invalid",res.statusCode,performance.now()-start,[],usage));
+                res.setHeader("X-API-Usage","0");
+                res.setHeader("Cache-Control","no-store");
+                const result=await chartRequest(chartPath[1],chartPath[2],new URLSearchParams(req.url.slice(path.length)),controller.signal);
+                usage=1;
+                res.setHeader("X-API-Usage","1");
+                return res.end(JSON.stringify(result));
             }
             if (reservation) {
                 const start=performance.now();

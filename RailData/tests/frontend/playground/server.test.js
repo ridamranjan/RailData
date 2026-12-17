@@ -30,7 +30,7 @@ test("playground serves local assets and exposes registered providers only", asy
         .filter(entry=>entry.isDirectory()).map(entry=>entry.name);
     const testFolders = readdirSync(join(__dirname,"../../api/v1"),{withFileTypes:true})
         .filter(entry=>entry.isDirectory()).map(entry=>entry.name);
-    assert.equal(endpoints.length,24);
+    assert.equal(endpoints.length,25);
     for (const query of ["diverted-trains","rescheduled trains"]) {
         assert.ok(matchesEndpoint("cancelled-trains",query,$("#endpoint option[value=cancelled-trains]").attr("data-alias")));
     }
@@ -41,11 +41,11 @@ test("playground serves local assets and exposes registered providers only", asy
     assert.equal(health("main #syncRefresh").length,1);
     const {checks,planned}=JSON.parse(health("#catalog").text());
     assert.equal(planned.length,1);
-    assert.equal(checks.length,46);
+    assert.equal(checks.length,47);
     assert.ok(checks.some(c=>c.path==="/api/v1/train-information/database/Consensus/12345"));
     assert.equal($("#savedSchedule").length,1);
     assert.equal(new Set(checks.map(c=>c.path)).size,checks.length);
-    assert.equal(new Set(checks.map(c=>c.slug)).size,23);
+    assert.equal(new Set(checks.map(c=>c.slug)).size,24);
     assert.equal(checks.filter(c=>c.slug==="cancelled-trains").length,1);
     for (const c of checks) assert.ok(endpoints.includes(c.slug));
     for (const asset of ["/health/app.js","/health/style.css"]) assert.equal((await get(asset)).status,200);
@@ -66,7 +66,7 @@ test("playground serves local assets and exposes registered providers only", asy
     for (const name of endpoints) {
         assert.equal(available(name,"seqential"),["live-train-status","station-timetable","train-information"].includes(name));
         assert.equal(available(name,"combined"),["station-timetable","train-information"].includes(name));
-        assert.equal(available(name,"request"),["seat-availability","train-fare","live-station","live-train-map","coach-layout","live-train-status","fog-affected-trains","cancelled-trains","station-timetable","stations-by-name","station-by-code","station-location-on-map","station-autocomplete","station-amenities","train-autocomplete","train-information","train-history","average-train-delay","train-by-number","trains-by-name","trains-by-category","trains-between-stations","station-routes"].includes(name));
+        assert.equal(available(name,"request"),["reservation-chart","seat-availability","train-fare","live-station","live-train-map","coach-layout","live-train-status","fog-affected-trains","cancelled-trains","station-timetable","stations-by-name","station-by-code","station-location-on-map","station-autocomplete","station-amenities","train-autocomplete","train-information","train-history","average-train-delay","train-by-number","trains-by-name","trains-by-category","trains-between-stations","station-routes"].includes(name));
         assert.equal(available(name,"database"),false);
     }
     assert.equal($("#endpoint").val(), "train-information");
@@ -125,7 +125,7 @@ test("docs link every catalog entry and distinguish implemented operations", asy
     for (const option of playground("#endpoint option").toArray()) {
         assert.ok(paths.includes("/api-docs/" + playground(option).val()));
     }
-    assert.equal(home("article tbody a").length,23);
+    assert.equal(home("article tbody a").length,24);
     for (const id of ["from","to","via","travelDate","swapStations"]) assert.equal(playground("#"+id).length,1);
     for (const path of paths) {
         const res = await get(path);
@@ -144,6 +144,13 @@ test("docs link every catalog entry and distinguish implemented operations", asy
             assert.equal(preset.pathname,"/playground");
             const slug = path.split("/").at(-1);
             assert.equal(preset.searchParams.get("endpoint"),slug);
+            if (slug==="reservation-chart") {
+                assert.equal(preset.searchParams.get("boardingStation"),"HWH");
+                assert.equal(playground("#chartStation").val(),"HWH");
+                assert.equal(body.data.coachDetails[0].berths[0].segments[0].occupied,true);
+                assert.match($("#curl").text(),/reservation-chart\/12345\/HWH/);
+                continue;
+            }
             if (["seat-availability","train-fare"].includes(slug)) {
                 assert.deepEqual(playground("[name=reservationProvider]").map((_,e)=>playground(e).val()).get(),["IndianRailways","ConfirmTKT","ixigo"]);
                 assert.match($("body").text(),/ixigo/);
@@ -303,4 +310,31 @@ test("docs link every catalog entry and distinguish implemented operations", asy
     assert.ok(!paths.includes("/api-docs/train-directory"));
     assert.equal((await get("/docs/train-information/request")).status,200);
     assert.deepEqual(await (await get("/logs/data")).json(),[]);
+});
+
+test("chart map switches coaches, distinguishes occupancy and displays selected segments",()=>{
+    const {renderOccupancy,berthState}=require("../../../frontend/playground/app");
+    const el=(tag,text,css)=>({tag,text,css,style:{},children:[],
+        append(...nodes){this.children.push(...nodes);},
+        replaceChildren(...nodes){this.children=nodes;},
+        setAttribute(key,value){this[key]=value;}});
+    const berth=(berthNumber,a,b)=>({berthNumber,from:"HWH",to:"GHY",enabled:true,segments:[
+        {from:"HWH",to:"NJP",occupied:a,quota:"GN"},{from:"NJP",to:"GHY",occupied:b}
+    ]});
+    const box=el("div");
+    const full=berth(1,true,true);
+    assert.equal(berthState({...full,enabled:false}),"unknown");
+    assert.equal(berthState({...full,segments:full.segments.slice(0,1)}),"unknown");
+    renderOccupancy(box,[{coach:"B1",class:"3A",berths:[full,berth(2,true,false),berth(3,false,false),berth(4,null,false)]},
+        {coach:"B2",class:"3A",berths:[full]}],el);
+    const [header,legend,info,map]=box.children;
+    const buttons=map.children[0].children.filter(n=>n.tag==="button");
+    assert.deepEqual(buttons.map(n=>n.css),["coachSeat full","coachSeat partial","coachSeat vacant","coachSeat unknown"]);
+    buttons[1].onclick();
+    assert.match(info.children[1].text,/HWH → NJP · Occupied · GN/);
+    assert.match(info.children[2].text,/NJP → GHY · Vacant/);
+    header.children[1].value="1";
+    header.children[1].onchange();
+    assert.equal(map.children[0].children.length,1);
+    assert.match(legend.children[2].text,/Fully occupied +1/);
 });

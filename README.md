@@ -4,7 +4,13 @@
 
 RailData provides Indian train schedules from five providers. Consensus combines their results into one timetable. The playground’s Comparison tab shows which sources supplied each field in the stored combination.
 
-The [Node.js app](RailData/) supports **Train information** for full schedules, **Train by number** for summaries, **Trains by name** for name searches, **Trains by category** for train types and **Train autocomplete** for suggestions. Use **Station by code** for an exact lookup, **Stations by name** for a name search, **Station autocomplete** for suggestions and **Station amenities** for facilities. All lookups except Train information, Live train status and Station timetable use **Default** in the playground. The playground lists 24 endpoints, including 6 planned operations.
+The [Node.js app](RailData/) supports **Train information** for full schedules, **Train by number** for summaries, **Trains by name** for name searches, **Trains by category** for train types and **Train autocomplete** for suggestions. Use **Station by code** for an exact lookup, **Stations by name** for a name search, **Station autocomplete** for suggestions and **Station amenities** for facilities. The playground lists 25 endpoints, including one planned operation (PNR status).
+
+## Reservation chart
+
+`GET /api/v1/reservation-chart/12345/HWH?class=3A&coach=B1` reads the [IRCTC reservation chart](https://www.irctc.co.in/online-charts/). Use the five-digit train number and boarding station. Optional `date` uses YYYY-MM-DD and defaults to today in India. Omit `chart` for the latest prepared chart or select `1` or `2`. A pending chart returns HTTP 422.
+
+The response includes chart times in IST, charting stations, train composition and vacancies by class. A berth can have multiple vacant segments. Optional `class` filters details. Set `coach` to a coach code or `ALL` for current berth occupancy and quota segments. Occupancy is independent of the requested vacancy chart. Check `partial` and `unavailable` before interpreting missing data. Complete charts persist in RailData/database/reservations.sqlite across restarts until destination arrival. Expiry uses the train start date, scheduled destination day and time in IST, adjusted for any destination delay recorded at fetch time. Without a matching schedule, charts are served uncached. Latest-chart requests recheck a first chart after five minutes within an hour of charting-station departure or later. A failed refresh keeps the last complete chart until expiry. Temporary network failures and selected upstream errors receive one retry. The playground defaults to ALL for the occupancy map. Clear the coach field for vacancies only. See the [API docs](http://127.0.0.1:3000/api-docs/reservation-chart).
 
 ## Seat availability
 

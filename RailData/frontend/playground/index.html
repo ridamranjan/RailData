@@ -63,6 +63,7 @@
 <option value="live-station">Live station</option>
 </optgroup>
 <optgroup label="Booking &amp; fares">
+<option value="reservation-chart">Reservation chart</option>
 <option value="pnr-status">PNR status</option>
 <option value="seat-availability">Seat availability</option>
 <option value="train-fare">Train fare</option>
@@ -114,6 +115,14 @@
 </div></fieldset>
 <label id="liveDateField" hidden>Origin date (IST, defaults to today)<input type="date" id="liveDate" disabled></label>
 <label id="trainField">Train number<input id="number" value="12345" required pattern="[0-9]{5}" maxlength="5" inputmode="numeric" autocomplete="off" title="Enter a five-digit train number"></label>
+<fieldset id="chartFields" hidden disabled><legend>IRCTC reservation chart</legend>
+<label>Boarding station<input id="chartStation" value="HWH" maxlength="5" pattern="[A-Za-z][A-Za-z0-9]{0,4}" required></label>
+<label>Journey date (IST)<input id="chartDate" type="date"></label>
+<label>Vacancy chart<select id="chartType"><option value="">Latest prepared</option><option value="1">First</option><option value="2">Second</option></select></label>
+<label>Class<input id="chartClass" maxlength="6" placeholder="All classes" pattern="[A-Za-z0-9]{1,6}"></label>
+<label>Coach<input id="chartCoach" value="ALL" maxlength="6" placeholder="B1 or ALL" pattern="[A-Za-z0-9]{1,6}"></label>
+<small>Leave coach blank for vacancies only. ALL loads each coach’s current berth occupancy.</small>
+</fieldset>
 <fieldset id="reservationField" hidden><legend>Provider</legend>
 <div class="choices">
 <label><input type="radio" name="reservationProvider" value="IndianRailways" checked><span data-icon="train">Indian Railways</span></label>

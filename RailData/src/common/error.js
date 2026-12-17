@@ -2,6 +2,7 @@
 
 // Only these fixed messages may be returned for application errors.
 const definitions = new Map([
+    ["CHART_NOT_PREPARED", [422, "IRCTC has not prepared the requested reservation chart yet."]],
     ["CAPTCHA_REQUIRED", [503, "The provider requires a CAPTCHA answer."]],
     ["CAPTCHA_REJECTED", [502, "The provider rejected the CAPTCHA answer."]],
     ["BAD_REQUEST", [400, "The request is malformed."]],

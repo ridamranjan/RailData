@@ -12,6 +12,7 @@ const {categories}=require("./api/v1/trains-by-category/request");
 const coachLayout=require("./api/v1/coach-layout/request");
 const fare=require("./api/v1/train-fare/request");
 const routes = [
+    ["reservation-chart","Reservation chart","/:trainNo/:boardingStation","View IRCTC reservation charts, vacant berth segments and coach occupancy."],
     ["seat-availability","Seat availability","/:trainNo/:from/:to","Check booking status by train, boarding station, destination, class and quota."],
     ["train-fare","Train fare","/:trainNo/:from/:to","Request a fare quote in INR for a train, route, journey date, class and quota."],
     ["live-train-map","Live train map","","View all active journeys reported by RailJournal nationwide."],
@@ -90,6 +91,14 @@ const nameTrains = [
     trainNo,trainName,daysOfRun,trainType,sourceDeparture,travelMinutes,scheduleFetchedAt:"2026-10-28T18:24:"+seconds+"Z"
 }));
 const exampleData = {
+    chartError:errorResponse(new ApiError("INVALID_DATE")),
+    "reservation-chart":{success:true,data:{provider:"IRCTC",trainNo:"12345",trainName:"SARAIGHAT EXP",date:"2026-12-17",boardingStation:"HWH",
+        from:"HWH",to:"GHY",trainStartDate:"2026-12-17",chartingStation:"HWH",chartingDate:"2026-12-17",nextChartingStation:"BHP",
+        bookingRemote:"NCB",destinationStation:"GHY",chart:2,firstChartAt:"2026-12-16 21:05:53",secondChartAt:"2026-12-17 15:50:12",
+        chartStatus:"S",firstChartFlag:4,secondChartFlag:1,coachCount:1,coaches:[{coach:"B1",class:"3A",positionFromEngine:0,reportedVacantBerths:0}],
+        classes:["3A"],vacancies:[{class:"3A",segmentCount:1,segments:[{coach:"B1",berthNumber:46,berthCode:null,cabin:null,from:"NJP",to:"NOQ",splitNo:1}]}],
+        coachDetails:[{coach:"B1",class:"3A",berths:[{berthNumber:1,berthCode:"L",cabin:"1",from:"HWH",to:"GHY",enabled:true,
+            segments:[{splitNo:1,from:"HWH",to:"KYQ",quota:"HP",occupied:true}]}]}],partial:false,unavailable:[]}},
     "live-train-map":{success:true,data:{lastSweepAt:"2026-12-17T23:27:12.000+05:30",count:1,mappedCount:1,trains:[
         {trainNo:"22504",journeyDate:"14-12-2026",trainName:"VIVEK EXPRESS",trainType:"SUPERFAST",
             currentStation:{code:"TCR",name:"THRISUR",lat:10.51479,lon:76.207919},
@@ -336,6 +345,22 @@ for (const [slug,title,suffix,description] of routes) {
         <h2>Parameters</h2><table><tbody><tr><th>stationCode</th><td>Required station code, such as ST for Surat.</td></tr>
         <tr><th>date</th><td>Optional YYYY-MM-DD query parameter. Yesterday, today (default) or tomorrow in IST.</td></tr></tbody></table>
         ${examples(path,true,slug)}`, "GET");
+        continue;
+    }
+    if (slug==="reservation-chart") {
+        add(slug,title,"Trains",`<p>${description}</p>
+        <div class="routeLine"><b>GET</b> <code>${path}</code></div>
+        <a class="docAction" href="/playground?endpoint=reservation-chart&amp;mode=request&amp;trainNo=12345&amp;boardingStation=HWH&amp;class=3A&amp;coach=B1">Try in Playground</a>
+        <h2>Parameters</h2><table><tbody>
+        <tr><th>trainNo</th><td>Five digits including leading zeros.</td></tr>
+        <tr><th>boardingStation</th><td>Boarding station code, e.g. HWH.</td></tr>
+        <tr><th>date</th><td>Journey date in YYYY-MM-DD. Defaults to today in India.</td></tr>
+        <tr><th>chart</th><td>1 or 2 for first or second chart vacancies. Defaults to latest prepared.</td></tr>
+        <tr><th>class</th><td>Optional class code. Default includes all classes.</td></tr>
+        <tr><th>coach</th><td>Optional coach such as B1 to filter vacancies and include berth occupancy. ALL requests every matching coach and can take longer.</td></tr></tbody></table>
+        <p>IRCTC reports current coach occupancy separately from chart-specific vacancies. A vacant segment covers only the listed stations. The coach list always shows the whole train. Times are IST. Example abbreviated to one coach and berth.</p>
+        <p>Unprepared charts return 422. Check partial and unavailable for missing sections. SQLite keeps complete charts across restarts until scheduled destination arrival in IST, adjusted for any recorded destination delay at fetch time. Missing schedules skip caching. Latest-chart requests check for the second chart near departure. If refresh fails the previous complete chart remains available until expiry. Temporary failures are retried once. The playground maps current occupancy in green (vacant), amber (partial), red (full) and gray (unknown or disabled). Select a berth to inspect its segments. Each successful response costs one unit.</p>
+        ${examples("/api/v1/reservation-chart/12345/HWH?class=3A&amp;coach=B1",true,slug)}`,"GET");
         continue;
     }
     if (slug==="train-fare" || slug==="seat-availability") {

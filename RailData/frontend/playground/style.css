@@ -464,7 +464,20 @@ summary.liveGroupLabel:hover,summary.liveGroupLabel:focus-visible {background:#3
 .nationalList small{font-weight:400}
 
 .stationReport{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:14px 16px;margin:8px 0;border:1px solid #7892ad42;border-radius:12px;background:#448cff09}
+details.stationReport{display:block}details.stationReport summary{cursor:pointer;font-weight:650}details.stationReport p{padding:8px 0;border-top:1px solid #7892ad42}
 .stationReport span{color:#2684dd;font-weight:650}
 .stationReport small{grid-column:1/-1;line-height:1.45}
 .stationReport .stationDelay{color:#bc5800;font-weight:600}
 .stationReport .stationCancelled{color:#cf354c}
+
+.occupancyHead,.occupancyKey{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:16px 0 8px}
+.occupancyHead{justify-content:space-between}
+.occupancyHead select{width:auto;max-width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:9px}
+.occupancyKey span{font-size:12px;font-weight:650;padding:5px 9px;border-radius:8px}
+.occupancyMap .coachRow .coachSeat{min-height:44px}
+.occupancyMap .coachRow .coachSeat small{font-size:clamp(8px,1vw,10px);white-space:normal}
+.occupancyKey .vacant,.occupancyMap .coachRow .vacant{background:#dcfce7;color:#166534;border-color:#4ade80}
+.occupancyKey .partial,.occupancyMap .coachRow .partial{background:#fef3c7;color:#92400e;border-color:#fbbf24}
+.occupancyKey .full,.occupancyMap .coachRow .full{background:#ffe4e6;color:#9f1239;border-color:#fb7185}
+.occupancyKey .unknown,.occupancyMap .coachRow .unknown{background:#e2e8f0;color:#475569;border-color:#94a3b8}
+.occupancyMap .coachRow button:is(:hover,:focus-visible,[aria-pressed=true]){outline:2px solid #234ad8;outline-offset:1px}

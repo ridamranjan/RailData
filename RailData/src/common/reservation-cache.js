@@ -29,32 +29,44 @@ module.exports=function createCache(file=defaultFile,now=Date.now) {
             CREATE INDEX IF NOT EXISTS reservation_expiry ON reservation_cache(expires_at)`);
     }
 
-    async function get(kind,provider,query,lookup,signal) {
+    async function get(kind,provider,query,lookup,signal,policy) {
         signal?.throwIfAborted();
         const key=JSON.stringify([kind,provider,query]);
         let job=pending.get(key);
         if (!job) {
             open();
             const time=now();
-            const row=db.prepare("SELECT payload FROM reservation_cache WHERE cache_key=? AND fetched_at<=? AND expires_at>?").get(key,time,time);
+            let previous;
+            const row=db.prepare("SELECT payload,fetched_at,expires_at FROM reservation_cache WHERE cache_key=? AND fetched_at<=? AND expires_at>?").get(key,time,time);
             if (row) {
                 let result;
                 try { result=JSON.parse(row.payload); } catch { /* Refresh damaged entries. */ }
                 if (result?.success===true && (kind==="fare"?Number.isFinite(result.data?.totalFare):
-                    kind==="reservation-route"?Array.isArray(result.data?.stops):Array.isArray(result.data?.availability))) return result;
+                    kind==="chart"?result.data?.partial===false && Array.isArray(result.data.coaches) &&
+                        Array.isArray(result.data.coachDetails) && Array.isArray(result.data.vacancies):
+                    kind==="reservation-route"?Array.isArray(result.data?.stops):Array.isArray(result.data?.availability))) {
+                    if (!policy?.refresh(result.data,query,row.fetched_at,time)) return result;
+                    previous={result,expires:row.expires_at};
+                }
             }
 
             const controller=new AbortController();
             job={controller,clients:0};
             pending.set(key,job);
             job.promise=Promise.resolve().then(()=>lookup(controller.signal)).then(result=>{
-                if (!closed && !controller.signal.aborted && result?.success && result.data) {
+                if (result?.data?.partial && previous?.expires>now()) return previous.result;
+                if (!closed && !controller.signal.aborted && result?.success && result.data && !result.data.partial) {
                     const fetched=now();
+                    const expires=policy?policy.expiresAt(result.data):fetched+lifetime(kind,query,result.data);
+                    if (!(expires>fetched)) return result;
                     db.prepare("DELETE FROM reservation_cache WHERE expires_at<=?").run(fetched);
                     db.prepare("INSERT OR REPLACE INTO reservation_cache(cache_key,fetched_at,expires_at,payload) VALUES(?,?,?,?)")
-                        .run(key,fetched,fetched+lifetime(kind,query,result.data),JSON.stringify(result));
+                        .run(key,fetched,expires,JSON.stringify(result));
                 }
                 return result;
+            },error=>{
+                if (!controller.signal.aborted && previous?.expires>now()) return previous.result;
+                throw error;
             }).finally(()=>{
                 if (pending.get(key)===job) pending.delete(key);
             });
