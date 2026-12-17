@@ -40,12 +40,12 @@ test("playground serves local assets and exposes registered providers only", asy
     assert.equal(health('nav a[aria-current=page]').attr("href"),"/health");
     assert.equal(health("main #syncRefresh").length,1);
     const {checks,planned}=JSON.parse(health("#catalog").text());
-    assert.equal(planned.length,3);
-    assert.equal(checks.length,40);
+    assert.equal(planned.length,1);
+    assert.equal(checks.length,46);
     assert.ok(checks.some(c=>c.path==="/api/v1/train-information/database/Consensus/12345"));
     assert.equal($("#savedSchedule").length,1);
     assert.equal(new Set(checks.map(c=>c.path)).size,checks.length);
-    assert.equal(new Set(checks.map(c=>c.slug)).size,21);
+    assert.equal(new Set(checks.map(c=>c.slug)).size,23);
     assert.equal(checks.filter(c=>c.slug==="cancelled-trains").length,1);
     for (const c of checks) assert.ok(endpoints.includes(c.slug));
     for (const asset of ["/health/app.js","/health/style.css"]) assert.equal((await get(asset)).status,200);
@@ -66,7 +66,7 @@ test("playground serves local assets and exposes registered providers only", asy
     for (const name of endpoints) {
         assert.equal(available(name,"seqential"),["live-train-status","station-timetable","train-information"].includes(name));
         assert.equal(available(name,"combined"),["station-timetable","train-information"].includes(name));
-        assert.equal(available(name,"request"),["live-station","live-train-map","coach-layout","live-train-status","fog-affected-trains","cancelled-trains","station-timetable","stations-by-name","station-by-code","station-location-on-map","station-autocomplete","station-amenities","train-autocomplete","train-information","train-history","average-train-delay","train-by-number","trains-by-name","trains-by-category","trains-between-stations","station-routes"].includes(name));
+        assert.equal(available(name,"request"),["seat-availability","train-fare","live-station","live-train-map","coach-layout","live-train-status","fog-affected-trains","cancelled-trains","station-timetable","stations-by-name","station-by-code","station-location-on-map","station-autocomplete","station-amenities","train-autocomplete","train-information","train-history","average-train-delay","train-by-number","trains-by-name","trains-by-category","trains-between-stations","station-routes"].includes(name));
         assert.equal(available(name,"database"),false);
     }
     assert.equal($("#endpoint").val(), "train-information");
@@ -125,7 +125,7 @@ test("docs link every catalog entry and distinguish implemented operations", asy
     for (const option of playground("#endpoint option").toArray()) {
         assert.ok(paths.includes("/api-docs/" + playground(option).val()));
     }
-    assert.equal(home("article tbody a").length,21);
+    assert.equal(home("article tbody a").length,23);
     for (const id of ["from","to","via","travelDate","swapStations"]) assert.equal(playground("#"+id).length,1);
     for (const path of paths) {
         const res = await get(path);
@@ -144,6 +144,31 @@ test("docs link every catalog entry and distinguish implemented operations", asy
             assert.equal(preset.pathname,"/playground");
             const slug = path.split("/").at(-1);
             assert.equal(preset.searchParams.get("endpoint"),slug);
+            if (["seat-availability","train-fare"].includes(slug)) {
+                assert.deepEqual(playground("[name=reservationProvider]").map((_,e)=>playground(e).val()).get(),["IndianRailways","ConfirmTKT","ixigo"]);
+                assert.match($("body").text(),/ixigo/);
+            }
+            if (slug==="seat-availability") {
+                assert.equal(preset.searchParams.get("class"),"3A");
+                assert.equal(preset.searchParams.get("quota"),"GN");
+                assert.ok($("#curl").text().includes("/seat-availability/12345/HWH/GHY?class=3A&quota=GN"));
+                assert.equal(body.data.count,body.data.availability.length);
+                assert.equal(body.data.availability[1].status,"WAITLIST");
+                assert.equal(body.data.availability[1].availabilityText,"WL 88");
+                assert.equal(body.data.availability[0].canBook,false);
+                assert.equal(body.data.availability[0].status,"NOT_AVAILABLE");
+                assert.equal(body.data.availability[3].predictionExactMatch,false);
+                assert.equal(body.data.availability[3].predictionFor,"WL 123");
+                continue;
+            }
+            if (slug==="train-fare") {
+                assert.equal(preset.searchParams.get("class"),"3A");
+                assert.equal(playground("#fareQuota").val(),"GN");
+                assert.ok($("#curl").text().includes("/train-fare/12345/HWH/GHY?class=3A&quota=GN"));
+                assert.equal(body.data.currency,"INR");
+                assert.equal(body.data.totalFare,1418);
+                continue;
+            }
             if (slug==="coach-layout") {
                 assert.equal(preset.searchParams.get("layout"),"SL-72");
                 assert.equal(preset.searchParams.get("seat"),"7");

@@ -6,6 +6,24 @@ RailData provides Indian train schedules from five providers. Consensus combines
 
 The [Node.js app](RailData/) supports **Train information** for full schedules, **Train by number** for summaries, **Trains by name** for name searches, **Trains by category** for train types and **Train autocomplete** for suggestions. Use **Station by code** for an exact lookup, **Stations by name** for a name search, **Station autocomplete** for suggestions and **Station amenities** for facilities. All lookups except Train information, Live train status and Station timetable use **Default** in the playground. The playground lists 24 endpoints, including 6 planned operations.
 
+## Seat availability
+
+`GET /api/v1/seat-availability/12345/HWH/GHY?class=3A&quota=GN` checks [Indian Railways Seat Availability](https://www.indianrail.gov.in/enquiry/SEAT/SeatAvailability.html) for a train and station pair. Class is required. Quota defaults to GN and the optional `date` uses YYYY-MM-DD, defaulting to today in India.
+
+The response preserves the provider’s booking status for each returned date, including RAC and waitlist codes. An empty list means no dates were reported. Each successful lookup costs one unit. The server may request a manual CAPTCHA. Direct ConfirmTKT checks and Indian Railways prediction lookups share one calendar and in-flight request per journey. Each source expires independently. SQLite caches calendars for 60 seconds, or 15 seconds for Tatkal and Premium Tatkal. See [Seat availability docs](http://127.0.0.1:3000/api-docs/seat-availability) for examples.
+
+## Train fare
+
+`GET /api/v1/train-fare/12345/HWH/GHY?class=3A&quota=GN` requests an INR quote from [Indian Railways Fare Enquiry](https://www.indianrail.gov.in/enquiry/FARE/FareEnquiry.html). Supply a five-digit train number, boarding and destination codes and a required class. The optional quota defaults to GN. The optional `date` uses YYYY-MM-DD and defaults to today in India. See [Train fare docs](http://127.0.0.1:3000/api-docs/train-fare) for available codes.
+
+The server uses the same manual CAPTCHA prompt as Indian Railways train information. A successful lookup counts as one request. SQLite caches normal quotes for 24 hours and Tatkal quotes for 15 minutes. Premium Tatkal and quotes with a positive dynamic charge expire after 5 minutes, including when a Tatkal surcharge also applies. The provider supplies the total and individual charges. Missing charges are null. The example amount in the playground is illustrative.
+
+### Additional booking providers
+
+Insert `request/ConfirmTKT/` or `request/ixigo/` before the train number on either route, for example `/api/v1/seat-availability/request/ConfirmTKT/12345/HWH/GHY?class=3A`. Both offer normal full-route GN fares only (omit date). ConfirmTKT supports GN and TQ seat calendars for route segments. ixigo calendars cover the full route under GN. Provider snapshots can be older than the server cache. Fare quotes are independent. Indian Railways seat calendars use ConfirmTKT estimates only for matching GN or TQ journeys, dates and booking categories (WL or RAC). Missing predictions are null. Calendar dates use YYYY-MM-DD. Provider estimates include predictionProvider, predictionFor and predictionExactMatch. When positions differ, the estimate applies to predictionFor and the official position remains unchanged. Closed statuses include NOT_AVAILABLE, REGRET, CANCELLED and BOOKING_CLOSED. The original status is in `rawStatus`, and `canBook` is an indication based on status, not a guarantee.
+
+Both endpoints store successful responses in `RailData/database/reservations.sqlite` across restarts. The key includes endpoint, provider, train, route, class, quota and effective journey date. Identical concurrent requests on the same server share one provider lookup. Each successful API response still costs one unit. Failures are retried on the next request. Expiry starts when the lookup finishes and reads never extend it. Expired rows are purged on successful writes.
+
 ## Live station
 
 `GET /api/v1/live-station/ST` requests the full eight-hour NTES arrivals and departures board. Use `GET /api/v1/live-station/ST?hours=1&minutes=30&to=BRC` to filter by onward station. Choose 1–8 hours and 0–59 minutes. At 8 hours, minutes must be zero. Shorter windows use the reported departure or terminal arrival in IST. Untimed trains remain on the full board. RailData stores each station and destination pair in `database/live-station.sqlite` and refreshes it every five minutes for 30 minutes after last use. Each successful call costs one unit, including an empty board.

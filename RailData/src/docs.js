@@ -10,7 +10,10 @@ const { providers } = require("./api/v1/train-information/request");
 const base = "/api/v1/train-information";
 const {categories}=require("./api/v1/trains-by-category/request");
 const coachLayout=require("./api/v1/coach-layout/request");
+const fare=require("./api/v1/train-fare/request");
 const routes = [
+    ["seat-availability","Seat availability","/:trainNo/:from/:to","Check booking status by train, boarding station, destination, class and quota."],
+    ["train-fare","Train fare","/:trainNo/:from/:to","Request a fare quote in INR for a train, route, journey date, class and quota."],
     ["live-train-map","Live train map","","View all active journeys reported by RailJournal nationwide."],
     ["coach-layout","Coach layout","/:layout","Find a seat or berth in a standard coach layout. Actual coaches can differ. This diagram does not indicate seat availability."],
     ["station-routes","Station routes","/:from/:to","Compare direct routes by their ordered scheduled stops. Trains sharing the same stops form one route. Different stopping patterns can use the same tracks. Results use saved Consensus schedules without calling providers."],
@@ -169,6 +172,16 @@ const exampleData = {
     "station-location-on-map": {success:true,data:{stationCode:"ASN",stationName:"ASANSOL JN",
         coordinates:{latitude:23.691101,longitude:86.974812},
         mapUrl:"https://www.openstreetmap.org/?mlat=23.691101&mlon=86.974812#map=16/23.691101/86.974812"}},
+    "seat-availability":{success:true,data:{trainNo:"12345",from:"HWH",to:"GHY",date:"2026-12-18",class:"3A",quota:"GN",
+        trainName:"SARAIGHAT EXP",count:4,availability:[
+            {date:"2026-12-18",status:"NOT_AVAILABLE",availabilityText:"Not Available",rawStatus:"NOT AVAILABLE",prediction:"No More Booking",predictionPercentage:0,canBook:false},
+            {date:"2026-12-19",status:"WAITLIST",availabilityText:"WL 88",rawStatus:"GNWL164/WL88",prediction:"Low Chance",predictionPercentage:22,predictionProvider:"ConfirmTKT",predictionFor:"WL 88",predictionExactMatch:true,canBook:true},
+            {date:"2026-12-20",status:"WAITLIST",availabilityText:"WL 83",rawStatus:"GNWL175/WL83",prediction:"Low Chance",predictionPercentage:30,predictionProvider:"ConfirmTKT",predictionFor:"WL 83",predictionExactMatch:true,canBook:true},
+            {date:"2026-12-26",status:"WAITLIST",availabilityText:"WL 121",rawStatus:"GNWL257/WL121",prediction:"Low Chance",predictionPercentage:29,predictionProvider:"ConfirmTKT",predictionFor:"WL 123",predictionExactMatch:false,canBook:true}]}},
+    "train-fare":{success:true,data:{trainNo:"12345",from:"HWH",to:"GHY",date:"2026-12-18",class:"3A",quota:"GN",
+        trainName:"SARAIGHAT EXP",distanceKm:998,currency:"INR",totalFare:1418,
+        breakdown:{baseFare:1265,reservationCharge:40,superfastCharge:45,fuelAmount:0,totalConcession:0,
+            tatkalFare:0,goodsServiceTax:68,otherCharge:0,cateringCharge:0,dynamicFare:0,wpServiceTax:null}}},
     "live-station": {success:true,data:{stationCode:"ST",stationName:"SURAT",to:"BRC",hours:1,minutes:30,summary:"1 Train departing from/arriving at ST- SURAT in next 1 Hrs. 30 Mins. going to BRC",totalTrains:1,count:1,
         trains:[{trainNo:"22633",trainName:"TVC NZM SF EXP",runDate:"16-Dec-2026",journeyDate:"16-Dec-2026",
             source:"TVC",sourceName:"THIRUVANANTHAPURAM CENTRAL",dest:"NZM",destName:"HAZRAT NIZAMUDDIN",destination:"NZM",
@@ -323,6 +336,25 @@ for (const [slug,title,suffix,description] of routes) {
         <h2>Parameters</h2><table><tbody><tr><th>stationCode</th><td>Required station code, such as ST for Surat.</td></tr>
         <tr><th>date</th><td>Optional YYYY-MM-DD query parameter. Yesterday, today (default) or tomorrow in IST.</td></tr></tbody></table>
         ${examples(path,true,slug)}`, "GET");
+        continue;
+    }
+    if (slug==="train-fare" || slug==="seat-availability") {
+        add(slug,title,"Trains",`<p>${description}</p>
+        <div class="routeLine"><b>GET</b> <code>${path}</code></div>
+        <a class="docAction" href="/playground?endpoint=${slug}&amp;mode=request&amp;trainNo=12345&amp;from=HWH&amp;to=GHY&amp;class=3A&amp;quota=GN">Try in Playground</a>
+        <h2>Parameters</h2><table><tbody>
+        <tr><th>trainNo</th><td>Five digits, including any leading zero.</td></tr>
+        <tr><th>from, to</th><td>Boarding and destination codes in travel order.</td></tr>
+        <tr><th>class</th><td>Required query parameter. ${fare.classes.join(", ")}.</td></tr>
+        <tr><th>quota</th><td>Defaults to GN. ${fare.quotas.join(", ")}.</td></tr>
+        <tr><th>date</th><td>YYYY-MM-DD, today in India by default. Past dates are rejected.</td></tr></tbody></table>
+        <h2>Live providers</h2>
+        <p>Use <code>/api/v1/${slug}/request/:provider/:trainNo/:from/:to</code>. The short route uses IndianRailways and may prompt for a manual CAPTCHA. Each successful lookup costs one unit.</p>
+        ${["IndianRailways","ConfirmTKT","ixigo"].map(provider=>`<a class="docAction" href="/playground?endpoint=${slug}&amp;mode=request&amp;provider=${provider}&amp;trainNo=12345&amp;from=HWH&amp;to=GHY&amp;class=3A&amp;quota=GN">${provider}</a>`).join(" ")}
+        <p>${slug==="train-fare"?"ConfirmTKT and ixigo report the normal full-route GN fare only. Omit date. Their responses include date set to null and an empty breakdown. Normal fares are cached for 24 hours, Tatkal for 15 minutes and dynamic or Premium Tatkal fares for 5 minutes.":"ConfirmTKT supports route segments with GN or TQ. ixigo supports the full route with GN only. Both return calendar entries from the requested date. ConfirmTKT lookups and Indian Railways predictions share a calendar. Each source expires independently. Seat calendars are cached for 60 seconds, or 15 seconds for Tatkal and Premium Tatkal."} SQLite retains successful responses across restarts. Simultaneous identical requests share a provider lookup. Provider snapshots may be older.</p>
+        ${slug==="seat-availability" ? "<p>Request and calendar dates use YYYY-MM-DD. Status values are AVAILABLE, RAC, WAITLIST, NOT_AVAILABLE, REGRET, CANCELLED, BOOKING_CLOSED and UNKNOWN. rawStatus preserves the source text. canBook is inferred from status and does not guarantee a seat. Indian Railways uses ConfirmTKT predictions for the same GN or TQ journey, date and status. For provider estimates, predictionProvider identifies the source and predictionFor gives the position used. When predictionExactMatch is false, the percentage applies to that different position. Missing estimates are null. The requested date may differ from the first returned date. An empty list means no dates were reported. Statuses can change before booking. Sample dates and statuses are illustrative.</p>" : "<p> The sample prices and date are illustrative. Missing charges are null. The default example uses Indian Railways. A quote does not guarantee availability.</p>"}
+        <p>Invalid parameters return 400. Unknown trains or stations return 404. A rejected journey combination returns 422.</p>
+        ${examples("/api/v1/"+slug+"/12345/HWH/GHY?class=3A&amp;quota=GN",true,slug)}`,"GET");
         continue;
     }
     if (slug === "live-station") {

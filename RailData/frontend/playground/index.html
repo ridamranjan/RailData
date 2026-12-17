@@ -114,6 +114,17 @@
 </div></fieldset>
 <label id="liveDateField" hidden>Origin date (IST, defaults to today)<input type="date" id="liveDate" disabled></label>
 <label id="trainField">Train number<input id="number" value="12345" required pattern="[0-9]{5}" maxlength="5" inputmode="numeric" autocomplete="off" title="Enter a five-digit train number"></label>
+<fieldset id="reservationField" hidden><legend>Provider</legend>
+<div class="choices">
+<label><input type="radio" name="reservationProvider" value="IndianRailways" checked><span data-icon="train">Indian Railways</span></label>
+<label><input type="radio" name="reservationProvider" value="ConfirmTKT"><span data-icon="pin">ConfirmTKT</span></label>
+<label><input type="radio" name="reservationProvider" value="ixigo"><span data-icon="station">ixigo</span></label>
+</div></fieldset>
+<div id="fareFields" hidden>
+<label>Travel class<select id="fareClass" disabled><option>3A</option><option>1A</option><option>EC</option><option>EA</option><option>2A</option><option>3E</option><option>CC</option><option>FC</option><option>SL</option><option>2S</option><option>VS</option><option>CH</option><option>SH</option><option>VC</option><option>EV</option></select></label>
+<label>Quota<select id="fareQuota" disabled><option>GN</option><option>TQ</option><option>LD</option><option>DF</option><option>FT</option><option>SS</option><option>PT</option><option>YU</option><option>DP</option><option>HP</option><option>PH</option></select></label>
+<small id="fareHint">Indian Railways may prompt for a CAPTCHA on the server.</small>
+</div>
 <div id="routeFields" hidden>
 <div class="routePair">
 <label>From<input id="from" required pattern="[A-Za-z][A-Za-z0-9]{0,4}" maxlength="5" value="HWH" disabled></label>

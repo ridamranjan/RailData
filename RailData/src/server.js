@@ -12,6 +12,8 @@ const timetable = require("./api/v1/station-timetable/request");
 const stationLocation = require("./api/v1/station-location-on-map/request");
 const liveCoach=require("./api/v1/coach-layout/live");
 const coachLayout = require("./api/v1/coach-layout/request");
+const seatAvailability = require("./api/v1/seat-availability/request");
+const trainFare = require("./api/v1/train-fare/request");
 const liveStation = require("./api/v1/live-station/request");
 const stationByCode = require("./api/v1/station-by-code/request");
 const stationRoutes = require("./api/v1/station-routes/request");
@@ -65,6 +67,7 @@ for (const slug of docs.pages.keys()) {
 
 function createTrainServer({ databaseFile, refreshManager, autoMapSync=false } = {}) {
     let refresh = refreshManager;
+    const reservationCache=require("./common/reservation-cache")(databaseFile);
     const logs = createLogs(databaseFile ? ":memory:" : undefined);
     const stationBoards=require("./api/v1/live-station/sync")(databaseFile);
     const nationwide=require("./api/v1/live-train-map/request").create(databaseFile);
@@ -130,10 +133,26 @@ function createTrainServer({ databaseFile, refreshManager, autoMapSync=false } =
             const dailyReport = reportPath==="/api/v1/fog-affected-trains" ? fogReport :
                 reportPath==="/api/v1/cancelled-trains" ? cancellations : null;
             const between=path.match(/^\/api\/v1\/(trains-between-stations|station-routes)\/([^/]+)\/([^/]+)\/?$/);
-            if (!national && !between && !dailyReport && !match && !preview && !comparison && !nameComparison && !assets.has(path) && path !== "/logs/data") throw new ApiError("NOT_FOUND");
+            const reservation=path.match(/^\/api\/v1\/(train-fare|seat-availability)\/(?:request\/(IndianRailways|ConfirmTKT|ixigo)\/)?([^/]+)\/([^/]+)\/([^/]+)\/?$/);
+            if (!reservation && !national && !between && !dailyReport && !match && !preview && !comparison && !nameComparison && !assets.has(path) && path !== "/logs/data") throw new ApiError("NOT_FOUND");
             if (req.method !== "GET") {
                 res.setHeader("Allow", "GET");
                 throw new ApiError("METHOD_NOT_ALLOWED");
+            }
+            if (reservation) {
+                const start=performance.now();
+                const [,slug,reservationProvider,number,from,to]=reservation;
+                const lookup=slug==="train-fare" ? trainFare : seatAvailability;
+                const safe=/^\d{5}$/.test(number) && [from,to].every(c=>/^[a-z][a-z0-9]{0,4}$/i.test(c));
+                const logPath="/api/v1/"+slug+"/"+(reservationProvider?"request/"+reservationProvider+"/":"")+(safe ? [number,from.toUpperCase(),to.toUpperCase()].join("/") : "invalid");
+                usage=0;
+                res.once("finish",()=>logs.record(logPath,res.statusCode,performance.now()-start,[],usage));
+                res.setHeader("Cache-Control","no-store");
+                res.setHeader("X-API-Usage","0");
+                const result=await lookup(number,from,to,new URLSearchParams(req.url.slice(path.length)),{signal:controller.signal,provider:reservationProvider,cache:reservationCache});
+                usage=1;
+                res.setHeader("X-API-Usage","1");
+                return res.end(JSON.stringify(result));
             }
             if (national) {
                 const start=performance.now();
@@ -324,6 +343,7 @@ function createTrainServer({ databaseFile, refreshManager, autoMapSync=false } =
     server.once("close",stationBoards.close);
     server.once("close",nationwide.close);
     server.once("close",coachCache.close);
+    server.once("close",reservationCache.close);
     server.once("close",logs.close);
     return server;
 }

@@ -14,6 +14,8 @@ const samples={
     "fog-affected-trains":"",
     "cancelled-trains":"",
     "station-location-on-map":"/ASN",
+    "seat-availability":"/12345/HWH/GHY?class=3A&quota=GN",
+    "train-fare":"/12345/HWH/GHY?class=3A&quota=GN",
     "live-station":"/ASN",
     "station-by-code":"/ASN",
     "stations-by-name":"/surat?count=1",
@@ -38,6 +40,9 @@ function catalog() {
         } else if (slug==="live-train-status") {
             for (const provider of [...require("./api/v1/live-train-status/request").providers,"Sequential"])
                 add(provider,"/request/"+provider+"/12345");
+        } else if (slug==="train-fare" || slug==="seat-availability") {
+            for (const provider of ["IndianRailways","ConfirmTKT","ixigo"])
+                add("Live · "+provider,"/request/"+provider+samples[slug]);
         } else if (Object.hasOwn(samples,slug)) add("Default",samples[slug]);
         else {
             const board=slug==="station-timetable";

@@ -98,7 +98,7 @@ function compareRows(records, route, byNumber = false) {
 
 function available(endpoint, mode, version = "v1") {
     return version === "v1" && (endpoint==="live-train-map" && mode==="request" || endpoint==="coach-layout" && mode==="layout" || endpoint==="live-train-status" && ["request","seqential"].includes(mode)
-        || ["fog-affected-trains","cancelled-trains","stations-by-name","train-autocomplete","station-autocomplete","station-amenities","live-station","station-by-code","station-location-on-map","station-timetable"].includes(endpoint) && mode === "request"
+        || ["seat-availability","train-fare","fog-affected-trains","cancelled-trains","stations-by-name","train-autocomplete","station-autocomplete","station-amenities","live-station","station-by-code","station-location-on-map","station-timetable"].includes(endpoint) && mode === "request"
         || ["train-information","station-timetable"].includes(endpoint) && ["combined","seqential","request"].includes(mode)
         || ["coach-layout","average-train-delay","train-history","train-by-number","trains-by-name","trains-by-category","trains-between-stations","station-routes"].includes(endpoint) && mode === "request");
 }
@@ -237,6 +237,7 @@ const search = $("endpointSearch");
 const list = $("endpointList");
 const select = $("endpoint");
 const trainLookup = slug => ["coach-layout","average-train-delay","train-history","train-by-number","trains-by-name","trains-by-category","trains-between-stations","station-routes"].includes(slug);
+const reservationSelected=()=>["train-fare","seat-availability"].includes(select.value);
 const between=()=>["trains-between-stations","station-routes"].includes(select.value);
 const useSaved=()=>select.value==="train-information" && mode.value==="combined" && $("savedSchedule").checked;
 const routeInputs=["from","to","via","travelDate"];
@@ -329,6 +330,10 @@ const weekly = ()=>mode.value === "request" && ["eTrain","ConfirmTKT"].includes(
 if (trainLookup(preset.get("endpoint")) && preset.get("endpoint")!=="coach-layout") preset.set("mode","request");
 if (preset.get("mode") === "fallback") preset.set("mode","seqential");
 const saved = preset.has("endpoint") && !history.state?.railData ? {} : railSession.saved;
+const reservationProvider=$("form").elements.namedItem("reservationProvider");
+const chosenProvider=saved.reservationProvider ?? preset.get("provider");
+reservationProvider.value=Array.from(reservationProvider).some(r=>r.value===chosenProvider)?chosenProvider:"IndianRailways";
+const undatedFare=()=>select.value==="train-fare" && reservationProvider.value!=="IndianRailways";
 const coachProvider=$("form").elements.namedItem("coachProvider");
 coachProvider.value=saved.coachProvider ?? (coach() ? preset.get("provider") : null) ?? "NTES";
 if (preset.get("endpoint")==="coach-layout" && !saved.coachProvider)
@@ -338,6 +343,8 @@ $("coachDate").value=saved.coachDate ?? (preset.get("endpoint")==="coach-layout"
 $("layout").value=saved.layout ?? preset.get("layout") ?? "SL-72";
 $("seat").value=saved.seat ?? preset.get("seat") ?? "";
 $("savedSchedule").checked=saved.savedSchedule ?? (preset.get("saved")==="1");
+$("fareClass").value=saved.fareClass ?? preset.get("class") ?? "3A";
+$("fareQuota").value=saved.fareQuota ?? preset.get("quota") ?? "GN";
 for (const id of routeInputs) {
     const value=saved.routeInputs?.[id] ?? preset.get(id==="travelDate"?"date":id);
     if (value!=null) $(id).value=value;
@@ -416,6 +423,11 @@ function endpoint() {
     if (isHistory()) return "/api/v1/train-history/"+encodeURIComponent($("number").value.trim())+
         ($("historyDate").value ? "?date="+$("historyDate").value : "");
     if (useSaved()) return "/api/v1/train-information/database/Consensus/"+encodeURIComponent($("number").value);
+    if (reservationSelected()) {
+        const params=new URLSearchParams({class:$("fareClass").value,quota:$("fareQuota").value});
+        if (!undatedFare() && $("travelDate").value) params.set("date",$("travelDate").value);
+        return "/api/v1/"+select.value+"/request/"+reservationProvider.value+"/" +["number","from","to"].map(id=>encodeURIComponent($(id).value.toUpperCase())).join("/")+"?"+params;
+    }
     if (between()) {
         const params=new URLSearchParams();
         if ($("via").value) params.set("via",$("via").value.toUpperCase());
@@ -450,8 +462,34 @@ function status(id, enabled) {
 }
 function refresh() {
     const auto = suggesting() || stationByName() || byCategory();
-    $("routeFields").hidden=!between();
-    for (const id of [...routeInputs,"swapStations"]) $(id).disabled=!between() || !!controller;
+    const fare=reservationSelected();
+    $("fareFields").hidden=!fare;
+    for (const id of ["fareClass","fareQuota"]) $(id).disabled=!fare || !!controller;
+    $("routeFields").hidden=!between() && !fare;
+    for (const id of [...routeInputs,"swapStations"]) $(id).disabled=$("routeFields").hidden || !!controller;
+    $("via").closest("label").hidden=fare;
+    $("routeFields").querySelector("small").textContent=fare
+        ? "Leave the date blank to use today’s date in India."
+        : "Leave the date blank for all weekly services. Results depend on saved schedules.";
+    $("reservationField").hidden=!fare;
+    $("reservationField").disabled=!fare || !!controller;
+    $("travelDate").closest("label").hidden=undatedFare();
+    $("routeFields").querySelector("small").hidden=undatedFare();
+    if (undatedFare()) $("travelDate").disabled=true;
+    if (fare) {
+        $("via").disabled=true;
+        const provider=reservationProvider.value;
+        const indian=provider==="IndianRailways";
+        const tatkal=provider==="ConfirmTKT" && !undatedFare();
+        for (const opt of $("fareQuota").options)
+            opt.disabled=!indian && opt.value!=="GN" && !(tatkal && opt.value==="TQ");
+        if ($("fareQuota").selectedOptions[0]?.disabled) $("fareQuota").value="GN";
+        $("fareHint").textContent=indian ? "Indian Railways may prompt for a CAPTCHA on the server."
+            : undatedFare() ? "Normal fare for the full route only · General quota · No journey date"
+            : tatkal ? "General or Tatkal · Calendar starts on the selected date."
+            : "Full route only · General quota · Dates shown from the selected day.";
+    }
+    $("travelDate").min=fare ? new Date(Date.now()+19800000).toISOString().slice(0,10) : "";
     const national=select.value==="live-train-map";
     $("nationalHint").hidden=!national;
     $("layoutMode").hidden=!coach();
@@ -500,9 +538,9 @@ function refresh() {
     const amenities = station();
     $("stationField").hidden = !amenities;
     $("stationCode").disabled = !amenities || !!controller;
-    $("compareTab").hidden = select.value==="live-train-map" || coach() || liveSelected() || historical() || between() || reportSelected() || auto || amenities;
-    const individual = national || reportSelected() || (amenities && !timetable) || auto || trainLookup(select.value);
-    $("requestLabel").lastChild.textContent = coach() ? "Live Provider" : individual ? "Default" : timetable ? "Live Provider" : "Live provider";
+    $("compareTab").hidden = fare || select.value==="live-train-map" || coach() || liveSelected() || historical() || between() || reportSelected() || auto || amenities;
+    const individual = fare || national || reportSelected() || (amenities && !timetable) || auto || trainLookup(select.value);
+    $("requestLabel").lastChild.textContent = (coach() || fare) ? "Live Provider" : individual ? "Default" : timetable ? "Live Provider" : "Live provider";
     $("stationQueryField").hidden = !stationSearch();
     $("stationQuery").disabled = !stationSearch() || !!controller;
     $("suggestField").hidden = !suggesting() || stationSearch();
@@ -716,7 +754,7 @@ function render() {
     output.scrollTop = output.scrollLeft = 0;
     if (!data) {
         output.replaceChildren(el("div",!canRun() ? "Select an available endpoint to run a request." :
-            controller ? "Fetching data…" : "Run a request to see the response.","summary"));
+            controller ? (reservationSelected() && reservationProvider.value==="IndianRailways" ? "Checking Indian Railways. If a CAPTCHA opens on the server, enter the answer there to continue." : "Fetching data…") : "Run a request to see the response.","summary"));
         return;
     }
     if ($("views").querySelector(".active").textContent === "JSON") return jsonView();
@@ -728,6 +766,45 @@ function render() {
     }
     if (select.value==="live-train-map") {
         disposeMap=renderNationwideMap(box,data.data,el);
+        return;
+    }
+    if (select.value==="seat-availability") {
+        const result=data.data;
+        box.append(el("h3",result.trainNo+" · "+result.trainName),
+            el("p",result.from+" → "+result.to+" · "+result.class+" · "+result.quota),
+            el("small",(result.provider || "Indian Railways")+" · Requested "+result.date+" · "+result.count+" dates returned"));
+        if (!result.count) box.append(el("p","No dates returned."));
+        for (const entry of result.availability) {
+            const row=el("article","","stationReport");
+            const odds=entry.predictionPercentage;
+            const prediction=entry.prediction ?? "No prediction";
+            row.append(el("b",entry.date),el("span",entry.availabilityText),
+                el("small",entry.status.replaceAll("_"," ")+" · "+entry.rawStatus+" · "+(entry.canBook?"Bookable":"Booking unavailable")));
+            const estimate=prediction+(odds!=null && !prediction.includes("%") && entry.canBook?" · "+odds+"%":"");
+            const source=entry.predictionProvider ? entry.predictionProvider+" estimate for "+entry.predictionFor+" · " : "";
+            const mismatch=entry.predictionExactMatch===false;
+            row.append(el("small",source+estimate+(mismatch?" · Different position from "+entry.availabilityText:""),
+                mismatch?"stationDelay":""));
+            box.append(row);
+        }
+        return;
+    }
+    if (reservationSelected()) {
+        const quote=data.data;
+        const money=new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"});
+        box.append(el("h3",quote.trainNo+" · "+quote.trainName),
+            el("p",quote.from+" → "+quote.to+" · "+(quote.date || "Full route · normal fare")+" · "+quote.class+" · "+quote.quota),
+            el("h2",money.format(quote.totalFare)));
+        if (quote.distanceKm!=null) box.append(el("small",quote.distanceKm+" km · "+(quote.provider || "Indian Railways")));
+        const stats=el("div","","stats");
+        for (const [key,value] of Object.entries(quote.breakdown)) {
+            if (value==null) continue;
+            const item=el("div","");
+            const label=key.replace(/[A-Z]/g,c=>" "+c.toLowerCase());
+            item.append(el("small",label[0].toUpperCase()+label.slice(1)),el("div",money.format(value)));
+            stats.append(item);
+        }
+        box.append(stats);
         return;
     }
     if (select.value==="live-station") {
@@ -1139,7 +1216,7 @@ async function run(event) {
         const text = await response.text();
         const ms = Math.round(performance.now()-start);
         data = JSON.parse(text);
-        if (select.value==="live-train-map" && data.success)
+        if ((select.value==="live-train-map" || reservationSelected()) && data.success)
             for (const b of $("views").children) b.classList.toggle("active",b.textContent==="Preview");
         if (byName() || stationByName() || byCategory()) showUsage(data.data?.count ?? 0);
         $("metrics").replaceChildren(el("b",response.status + " " + response.statusText,response.ok ? "" : "bad"),
@@ -1244,13 +1321,13 @@ function drawCode() {
     }
     const auto = slug.endsWith("-autocomplete") || slug === "stations-by-name";
     const exactStation = slug === "live-station" || slug === "station-location-on-map" || slug === "station-by-code" || slug === "station-timetable";
-    const defaultOnly = slug==="live-train-map" || dailyReport(slug) || (exactStation && !timetable) || slug === "station-amenities" || trainLookup(slug);
+    const defaultOnly = slug==="seat-availability" || slug==="train-fare" || slug==="live-train-map" || dailyReport(slug) || (exactStation && !timetable) || slug === "station-amenities" || trainLookup(slug);
     if (defaultOnly && category === "seqential") category = "all";
     if (auto && ["live","seqential"].includes(category)) category = "all";
     if (!enabled || (!combined && category === "combined")) category = "all";
     for (const b of $("categories").children) {
         if (b.dataset.category === "seqential") b.textContent = timetable || live ? "Sequential" : "Seqential";
-        if (b.dataset.category === "live") b.textContent = slug==="coach-layout" ? "Examples" : defaultOnly ? "Default" : "Live providers";
+        if (b.dataset.category === "live") b.textContent = slug==="coach-layout" ? "Examples" : defaultOnly && !["train-fare","seat-availability"].includes(slug) ? "Default" : "Live providers";
         b.hidden = (defaultOnly && b.dataset.category === "seqential") || (auto && ["seqential","live"].includes(b.dataset.category)) || (!enabled && b.dataset.category !== "all") || (b.dataset.category === "combined" && !combined);
         b.classList.toggle("active",b.dataset.category === category);
         b.setAttribute("aria-pressed",String(b.dataset.category === category));
@@ -1259,7 +1336,21 @@ function drawCode() {
     const language = $("languages").querySelector(".active").textContent;
     const cards = [];
     if (enabled) {
-        if (slug==="live-train-map") cards.push({kind:"live",title:"Nationwide · RailJournal",path:base,output:samples[slug]});
+        if (["seat-availability","train-fare"].includes(slug)) {
+            for (const provider of ["ConfirmTKT","ixigo"]) {
+                const data={...samples[slug].data,provider};
+                if (slug==="train-fare") Object.assign(data,{date:null,fareType:"normal",totalFare:1275,breakdown:{}});
+                else data.availability=data.availability.map(day=>({
+                    ...day,rawStatus:day.availabilityText,
+                    ...(day.predictionProvider ? {predictionProvider:provider,predictionFor:day.availabilityText,predictionExactMatch:true} : {})
+                }));
+                cards.push({kind:"live",title:provider+" · Illustrative "+(slug==="train-fare"?"normal fare":"calendar"),
+                    path:base+"/request/"+provider+"/12345/HWH/GHY?class=3A&quota=GN",output:{success:true,data}});
+            }
+        }
+        if (slug==="seat-availability") cards.push({kind:"live",title:"Indian Railways · Illustrative availability",path:base+"/12345/HWH/GHY?class=3A&quota=GN",output:samples[slug]});
+        else if (slug==="train-fare") cards.push({kind:"live",title:"Indian Railways · Illustrative fare",path:base+"/12345/HWH/GHY?class=3A&quota=GN",output:samples[slug]});
+        else if (slug==="live-train-map") cards.push({kind:"live",title:"Nationwide · RailJournal",path:base,output:samples[slug]});
         else if (slug==="coach-layout") {
             for (const [provider,output] of Object.entries(samples.coachProviders))
                 cards.push({kind:"live",title:provider,path:base+"/request/"+provider+"/12010",output});
@@ -1294,7 +1385,7 @@ function drawCode() {
                 else cards.unshift({kind:mode.value === "combined" ? "combined" : "live",title:"Current request",path,output:data,actual:true});
             }
         }
-        const errors = slug==="live-train-map"?[{title:"Unexpected parameter",path:"?date=invalid",output:{success:false,status:400,error:{code:"BAD_REQUEST",message:"The request is malformed."}}}]:slug==="coach-layout"?samples.coachErrors:live ? samples.liveErrors : ["station-routes","trains-between-stations"].includes(slug) ? samples.betweenErrors : slug==="trains-by-category" ? samples.categoryErrors : dailyReport(slug) ? samples.cancellationErrors : exactStation ? samples.codeErrors : slug==="average-train-delay" ? samples.delayErrors : ["train-history","train-by-number"].includes(slug) ? samples.numberErrors : slug === "station-amenities" ? samples.stationErrors : auto ? samples.autocompleteErrors : slug === "trains-by-name" ? samples.nameErrors : samples.errors;
+        const errors = ["seat-availability","train-fare"].includes(slug)?[{title:"Missing class",path:"12345/HWH/GHY",output:{success:false,status:400,error:{code:"MISSING_PARAMETER",message:"A required parameter is missing."}}}]:slug==="live-train-map"?[{title:"Unexpected parameter",path:"?date=invalid",output:{success:false,status:400,error:{code:"BAD_REQUEST",message:"The request is malformed."}}}]:slug==="coach-layout"?samples.coachErrors:live ? samples.liveErrors : ["station-routes","trains-between-stations"].includes(slug) ? samples.betweenErrors : slug==="trains-by-category" ? samples.categoryErrors : dailyReport(slug) ? samples.cancellationErrors : exactStation ? samples.codeErrors : slug==="average-train-delay" ? samples.delayErrors : ["train-history","train-by-number"].includes(slug) ? samples.numberErrors : slug === "station-amenities" ? samples.stationErrors : auto ? samples.autocompleteErrors : slug === "trains-by-name" ? samples.nameErrors : samples.errors;
         for (const error of errors) cards.push({...error,kind:"errors",path:base+(dailyReport(slug)||slug==="live-train-map"?"":"/")+(auto ? encodeURIComponent(samples[slug].data.query)+"?count=0" : error.path).replace("/12345","/"+number)});
     } else {
         cards.push({title:"Endpoint unavailable",path:base+(option.dataset.example || ""),output:samples.unavailable});
@@ -1427,7 +1518,7 @@ async function compare(event) {
 }
 function showMode() {
     const examples = location.hash === "#code-examples";
-    const comparing = select.value!=="live-train-map" && !coach() && !liveSelected() && !historical() && !between() && !byCategory() && !reportSelected() && !station() && !stationByName() && !suggesting() && location.hash === "#comparison";
+    const comparing = !reservationSelected() && select.value!=="live-train-map" && !coach() && !liveSelected() && !historical() && !between() && !byCategory() && !reportSelected() && !station() && !stationByName() && !suggesting() && location.hash === "#comparison";
     $("codeMenu").hidden = !examples;
     $("explorer").hidden = comparing || examples;
     $("comparison").hidden = !comparing;
@@ -1471,6 +1562,7 @@ document.querySelector('.navActions a[href="/playground"]').onclick = event=>{
 window.addEventListener("hashchange",showMode);
 railSession.capture(()=>({
     savedSchedule:$("savedSchedule").checked,
+    reservationProvider:reservationProvider.value,fareClass:$("fareClass").value,fareQuota:$("fareQuota").value,
     routeInputs:Object.fromEntries(routeInputs.map(id=>[id,$(id).value])),
     coachProvider:coachProvider.value,coachTrain:$("coachTrain").value,coachDate:$("coachDate").value,layout:$("layout").value,seat:$("seat").value,endpoint:select.value,mode:mode.value,source:source.value,liveSource:liveSource.value,liveDate:$("liveDate").value,number:$("number").value,trainName:$("trainName").value,trainCategory:$("trainCategory").value,query:$("suggestQuery").value,stationName:$("stationName").value,stationQuery:$("stationQuery").value,board:board.value,date:$("journeyDate").value,historyDate:$("historyDate").value,savedDate:$("savedDate").value,liveTo:$("liveTo").value,liveHours:$("liveHours").value,liveMinutes:$("liveMinutes").value,stationCode:$("stationCode").value,count:$("resultCount").value,
     data,lastPath,metrics:Array.from($("metrics").children,node=>node.textContent),
