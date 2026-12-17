@@ -6,11 +6,10 @@ const schedule = require("./api/v1/train-information/request");
 const {formatError} = require("./common/error");
 
 async function populate(number,databaseFile) {
-    for (const provider of ["RailYatri","NTES","ConfirmTKT"]) {
+    for (const provider of ["RailYatri","NTES","ConfirmTKT","eRail"]) {
         try {
-            // The shared schedule writer also persists directory fields in the same transaction.
-            const {data:{trainInfo:info}}=await schedule(number,{provider,databaseFile});
-            if (info.running_days && info.type && info.from_time && info.travel_time) return true;
+            await schedule.fetchSchedule(number,provider,{databaseFile,timeoutMs:12000});
+            return true;
         } catch (error) {
             if (formatError(error).status===500) throw error;
         }
@@ -20,26 +19,42 @@ async function populate(number,databaseFile) {
 
 async function enrich(progress=()=>{},databaseFile) {
     const numbers=syncCandidates(databaseFile);
+    const retry=[];
     const total=numbers.length;
-    let cursor=0,done=0,failed=0;
+    let done=0,failed=0;
     progress(done,total,failed);
-    async function worker() {
-        while (cursor<total) {
-            const number=numbers[cursor++];
-            if (await populate(number,databaseFile)) done++;
-            else failed++;
-            if ((done+failed)%10===0) progress(done,total,failed);
-            if ((done+failed)%250===0) console.log("Train directory",done,"updated,",failed,"failed of",total);
+    async function pass(queue,final=false) {
+        let cursor=0;
+        async function worker() {
+            while (cursor<queue.length) {
+                const number=queue[cursor++];
+                if (await populate(number,databaseFile)) done++;
+                else if (final) failed++;
+                else {
+                    retry.push(number);
+                    continue;
+                }
+                if ((done+failed)%10===0) progress(done,total,failed);
+                if ((done+failed)%250===0) console.log("Train directory",done,"updated,",failed,"failed of",total);
+            }
         }
+        const workers=Array.from({length:Math.min(3,queue.length)},()=>worker().catch(error=>{
+            cursor=queue.length;
+            throw error;
+        }));
+        const results=await Promise.allSettled(workers);
+        progress(done,total,failed);
+        const failure=results.find(result=>result.status==="rejected");
+        if (failure) throw failure.reason;
     }
-    const workers=Array.from({length:3},()=>worker().catch(error=>{
-        cursor=total;
-        throw error;
-    }));
-    const results=await Promise.allSettled(workers);
-    progress(done,total,failed);
-    const failure=results.find(result=>result.status==="rejected");
-    if (failure) throw failure.reason;
+    await pass(numbers);
+    if (retry.length) {
+        await new Promise(resolve=>setTimeout(resolve,1000));
+        const missing=new Set(syncCandidates(databaseFile));
+        const pending=retry.filter(number=>missing.has(number));
+        done+=retry.length-pending.length;
+        await pass(pending,true);
+    }
     console.log("Train directory",done,"updated,",failed,"failed of",total);
     return {done,total,failed};
 }

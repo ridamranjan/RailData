@@ -10,6 +10,9 @@
     "start": "node src/server.js",
     "sync:timetable": "node src/sync-timetable.js",
     "sync:exceptions": "node src/sync-exceptions.js",
+    "sync:schedules": "node src/sync-schedules.js",
+    "sync:erail": "node src/sync-schedules.js --erail",
+    "index:consensus": "node src/common/trains/consensus.js",
     "sync:trains": "node src/sync-trains.js",
     "read:amenities": "node src/api/v1/station-amenities/database.js",
     "sync:amenities": "node src/sync-amenities.js"

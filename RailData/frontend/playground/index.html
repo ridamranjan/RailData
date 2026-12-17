@@ -51,7 +51,7 @@
 <option value="train-autocomplete">Train autocomplete</option>
 <option value="train-history">Train history</option>
 <option value="average-train-delay">Average train delay</option>
-<option value="trains-between-stations" data-alias="via station" data-example="?via=NDLS" data-parameters="Optional via query parameter. Enter an intermediate station code to limit results to trains passing through that station.">Trains between stations</option>
+<option value="trains-between-stations" data-alias="via station">Trains between stations</option>
 <option value="coach-layout">Coach layout</option>
 </optgroup>
 <optgroup label="Live tracking">
@@ -92,6 +92,7 @@
 <div id="combinedUsage" data-icon="layers">Consensus · 5x API Usage</div>
 <div id="seqentialUsage" data-icon="layers" hidden><span id="seqentialMessage">Seqential · Up to 5× API usage</span></div>
 </fieldset>
+<label id="savedScheduleField" hidden><input type="checkbox" id="savedSchedule"> Use saved Consensus</label>
 <fieldset id="provider" hidden><legend>Provider</legend>
 <div class="choices">
 <label><input type="radio" name="source" value="NTES" checked><span data-icon="train">NTES</span></label>
@@ -101,6 +102,16 @@
 <label><input type="radio" name="source" value="eRail"><span data-icon="track">eRail</span></label>
 </div></fieldset>
 <label id="trainField">Train number<input id="number" value="12345" required pattern="[0-9]{5}" maxlength="5" inputmode="numeric" autocomplete="off" title="Enter a five-digit train number"></label>
+<div id="routeFields" hidden>
+<div class="routePair">
+<label>From<input id="from" required pattern="[A-Za-z][A-Za-z0-9]{0,4}" maxlength="5" value="HWH" disabled></label>
+<button id="swapStations" type="button" aria-label="Swap stations" title="Swap stations">⇄</button>
+<label>To<input id="to" required pattern="[A-Za-z][A-Za-z0-9]{0,4}" maxlength="5" value="GHY" disabled></label>
+</div>
+<label>Via station (optional)<input id="via" pattern="[A-Za-z][A-Za-z0-9]{0,4}" maxlength="5" placeholder="NJP" disabled></label>
+<label>Boarding date (optional, IST)<input id="travelDate" type="date" disabled></label>
+<small>Leave the date blank for all weekly services. Results depend on saved schedules.</small>
+</div>
 <label id="stationField" hidden>Station code<input id="stationCode" required pattern="[A-Za-z][A-Za-z0-9]{0,4}" maxlength="5" value="ASN" autocomplete="off" disabled></label>
 <label id="stationNameField" hidden>Station name<input id="stationName" value="Delhi" maxlength="160" required autocomplete="off" placeholder="Try Delhi or Howrah" disabled></label>
 <fieldset id="boardField" hidden><legend>Timetable provider</legend><div class="choices">

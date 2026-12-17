@@ -30,13 +30,27 @@ Open [the playground](http://127.0.0.1:3000/playground). Opening the page does n
 
 The playground also shows HTTP status, response time, JSON, a timetable preview and code snippets.
 
-## Planned filters
+## Trains between stations
 
-These examples describe planned operations. They currently return HTTP 404.
+[Search direct trains](http://127.0.0.1:3000/api-docs/trains-between-stations) with `GET /api/v1/trains-between-stations/HWH/GHY?via=NJP&date=2026-12-17`. Use distinct station codes in travel order. Both query parameters are optional. The date is the boarding day in India. Omitting it includes all weekly services. Results follow departure time and show segment distance, duration, classes and running days. Arrival day 1 is the boarding day.
 
-| Operation | Planned filter | Example |
+Routes use the saved Consensus index in `database/train-consensus.sqlite` and fall back to the latest saved route for trains still awaiting indexing. Populating the train directory alone does not supply routes. Search makes no provider calls and does not check cancellations. A nonempty response costs one usage unit. No matches return an empty array and cost zero.
+
+## Schedule refresh and history
+
+Run commands from `RailData/` after populating the train directory. Start with `npm run index:consensus` to build or repair the index from existing schedules without network requests.
+
+| Command | Frequency (IST) | Sources |
 | --- | --- | --- |
-| Trains between stations | Optional intermediate station | `/api/v1/trains-between-stations?via=NDLS` |
+| `npm run sync:trains` | Monthly | Directory and missing routes |
+| `npm run sync:schedules` | Every seven days | NTES, RailYatri, ConfirmTKT |
+| `npm run sync:erail` | Calendar month | eRail |
+
+Schedule jobs start automatically at the first IST midnight after registration or when next due. Health can start a due job immediately. Each provider starts with one worker, grows to three after successful batches and slows on failures. Transient failures get one retry, respecting Retry-After. Interrupted runs resume on restart using successful provider timestamps from that run's IST day onward. Health shows progress, failures, rate and estimated finish for each provider. These jobs can make thousands of requests. IndianRailways remains on demand.
+
+`GET /api/v1/train-information/database/Consensus/12345` reads the saved result without provider calls. Select **Use saved Consensus** in the playground. Live Consensus continues to check five providers. The saved index chooses the most common station sequence and distance, breaking ties in NTES, RailYatri, ConfirmTKT, eRail, IndianRailways order. It combines class codes from schedules with matching endpoints. Data can remain older when providers fail. Classes describe a train and do not guarantee availability on a journey.
+
+Each successful schedule write updates the index. The `history` table retains previous provider and merged payloads only when they change. Default directory lookups and searches use merged details. Station Timetable Consensus can fill missing classes and train type for matching stops without adding trains. Provider-specific timetable output is unchanged.
 
 ## Explore the API
 
@@ -104,7 +118,7 @@ All routes use GET. The server listens on `127.0.0.1:3000`. Use five digits for 
 | Path | Behaviour |
 | --- | --- |
 | `/api/v1/train-information/request/{provider}/{trainNo}` | Choose `Consensus`, `Seqential` or an individual provider. |
-| `/api/v1/train-information/database/{provider}/{trainNo}` | Read an unexpired response without refreshing it. Use Consensus to combine stored schedules locally. |
+| `/api/v1/train-information/database/{provider}/{trainNo}` | Read an unexpired response without refreshing it. Use Consensus for the persistent merged schedule. |
 | `/api/v1/train-information/{trainNo}` | Compatibility alias for Consensus. |
 
 For example, after saving an NTES response, compare the stored and combined results locally with
@@ -138,11 +152,11 @@ Live provider names are `NTES`, `IndianRailways`, `RailYatri`, `ConfirmTKT` and 
 
 The IndianRailways adapter may require a manual CAPTCHA. Its optional local Python helper is excluded from the repository. Without the helper, a challenge cannot be completed. The other adapters and offline tests work independently.
 
-Run `npm run sync:trains` to update the directory monthly. Health displays the processing rate and estimated finish time during the sync. The sync imports IndianRailways names and numbers, then fills running days, type, departure, travel minutes and schedule timestamps using RailYatri, NTES and ConfirmTKT as needed. It skips complete entries updated within 24 hours. Failed refreshes preserve saved details. Both number and name lookups read the directory without provider calls, even after full schedules expire.
+Run `npm run sync:trains` to update the directory monthly. Health displays the processing rate and estimated finish time during the sync. The sync imports IndianRailways names and numbers, then fills running days, type, departure, travel minutes and schedule timestamps using RailYatri, NTES, ConfirmTKT and eRail as needed. Sync skips trains with a valid saved route regardless of the separate 24-hour live response expiry. A directory summary alone does not count as a route. After the first pass, sync waits one second, checks saved schedules again and retries unresolved numbers once. Successful routes are saved immediately. Unresolved trains remain eligible for the next sync. Both number and name lookups read the directory without provider calls, even after full schedules expire.
 
-The first successful save creates `RailData/database/train-information.sqlite`. RailData keeps the latest successful result per train and provider, the parsed provider schedule and comparison metadata. Failed requests leave previous records intact. Records expire 24 hours after the successful fetch. Reads never extend that window. Expired full schedules stay on disk until replaced and are excluded from Train Information responses. Directory summaries remain available independently.
+The first successful save creates `RailData/database/train-information.sqlite`. RailData keeps the latest successful result per train and provider, the parsed provider schedule and comparison metadata. Failed requests leave previous records intact. The live provider cache expires after 24 hours. Reads never extend that window. Saved Consensus and directory summaries remain available independently.
 
-The [combiner](RailData/src/common/trains/combine.js) selects the most common station sequence, then the most common distance within that group. Ties follow IndianRailways, NTES, RailYatri, ConfirmTKT and eRail in that order. Compatible schedules fill missing fields and contribute travel classes. Repeated visits to a station are matched by occurrence. A combined schedule can contain conflicting source observations and is not a guarantee of current service.
+The [combiner](RailData/src/common/trains/combine.js) selects the most common station sequence, then the most common distance within that group. Live Consensus breaks ties in IndianRailways, NTES, RailYatri, ConfirmTKT and eRail order. The Comparison tab follows the saved index priority and can include older provider observations. Compatible schedules fill missing fields and contribute travel classes. Repeated visits to a station are matched by occurrence. A combined schedule can contain conflicting source observations and is not a guarantee of current service.
 
 ## Development
 

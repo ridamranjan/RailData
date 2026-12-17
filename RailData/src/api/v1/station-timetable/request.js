@@ -152,6 +152,7 @@ module.exports = async function timetable(input,{date,signal,provider="NTES",pro
     signal?.throwIfAborted();
     const base = results.slice(0,dated.length).find(r=>r.status==="fulfilled");
     if (!base) throw results[0].reason;
-    return merge(base.value,results.filter(r=>r!==base && r.status==="fulfilled").map(r=>r.value));
+    const board=merge(base.value,results.filter(r=>r!==base && r.status==="fulfilled").map(r=>r.value));
+    return require("../../../common/trains/consensus").supplementBoard(board,databaseFile);
 };
 module.exports.providers = providers;

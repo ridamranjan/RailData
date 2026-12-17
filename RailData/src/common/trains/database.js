@@ -3,6 +3,7 @@
 const { DatabaseSync } = require("node:sqlite");
 const path = require("node:path");
 const { mkdirSync, statSync } = require("node:fs");
+const consensus = require("./consensus");
 const combine = require("./combine");
 const providerOrder = ["IndianRailways", "NTES", "RailYatri", "ConfirmTKT", "eRail"];
 
@@ -96,6 +97,7 @@ function save(provider, result, file, schedule) {
     const db = open(file);
     try {
         const number = result.data.trainInfo.train_no;
+        if (schedule) consensus.attach(db,file,true);
         const now = new Date().toISOString();
         db.exec("BEGIN IMMEDIATE");
         db.prepare(`INSERT INTO train_information (provider, train_no, fetched_at, payload)
@@ -104,8 +106,12 @@ function save(provider, result, file, schedule) {
             .run(provider, number, now, JSON.stringify(result));
         directory.save(db, provider, number, result.data.trainInfo.train_name, now, result.data.trainInfo);
         if (schedule) {
+            const previous=db.prepare("SELECT schedule AS payload,fetched_at FROM provider_schedules WHERE provider=? AND train_no=?").get(provider,number);
+            const payload=JSON.stringify(schedule);
+            consensus.archive(db,number,provider,previous,payload);
             db.prepare("INSERT OR REPLACE INTO provider_schedules VALUES (?, ?, ?, ?)")
-                .run(provider, number, now, JSON.stringify(schedule));
+                .run(provider, number, now, payload);
+            consensus.update(db,number);
         }
         saveComparison(db, number);
         db.exec("COMMIT");
@@ -157,11 +163,15 @@ function searchDirectory(params, file) {
 function directoryRows(query, file, count, byNumber=false, types) {
     const db = open(file);
     try {
-        // Pick the newest known type per train before applying the category and result limit.
+        const indexed=consensus.attach(db,file);
+        // A category must match the type shown in the default result.
+        const categorySource=indexed ? `SELECT d.train_no,coalesce(s.train_type,d.train_type) train_type,
+            d.schedule_fetched_at,d.provider FROM train_directory d
+            LEFT JOIN consensus.schedules s ON s.train_no=d.train_no` : "SELECT * FROM train_directory";
         const rows = types ? db.prepare(`WITH ranked AS (
             SELECT train_no, train_type, row_number() OVER (
                 PARTITION BY train_no ORDER BY schedule_fetched_at DESC, provider
-            ) AS position FROM train_directory WHERE train_type IS NOT NULL
+            ) AS position FROM (${categorySource}) WHERE train_type IS NOT NULL
         ), matches AS (
             SELECT train_no FROM ranked WHERE position=1
             AND replace(replace(upper(trim(train_type)), '_', ' '), '-', ' ') IN (${types.map(()=>"?").join(",")})
@@ -185,19 +195,33 @@ function directoryRows(query, file, count, byNumber=false, types) {
             if (types || byNumber || row.train_name.includes(query)) match.aliases.set(row.provider,row.train_name);
             if (row.schedule_fetched_at) match.schedules.set(row.provider,row);
         }
+        if (indexed) {
+            const summary=db.prepare(`SELECT running_days,train_type,source_departure,travel_minutes,
+                fetched_at AS schedule_fetched_at FROM consensus.schedules WHERE train_no=?`);
+            for (const match of matches.values()) match.consensus=summary.get(match.trainNo);
+        }
         return [...matches.values()];
     } finally { db.close(); }
 }
 
+// The route index survives the live response TTL. A summary alone cannot serve a journey.
 function syncCandidates(file) {
+    const normalize=require("../../api/v1/train-information/normalize");
     const db=open(file);
     try {
-        return db.prepare(`SELECT train_no FROM train_directory GROUP BY train_no
-            HAVING max(CASE WHEN running_days IS NOT NULL AND train_type IS NOT NULL
-                AND source_departure IS NOT NULL AND travel_minutes IS NOT NULL
-                AND schedule_fetched_at>=? AND schedule_fetched_at<=? THEN 1 ELSE 0 END)=0
-            ORDER BY train_no`).all(new Date(Date.now()-maxAgeMs).toISOString(),new Date().toISOString())
-            .map(row=>row.train_no);
+        const missing=new Set(db.prepare("SELECT DISTINCT train_no FROM train_directory ORDER BY train_no")
+            .all().map(row=>row.train_no));
+        const schedules=db.prepare("SELECT train_no,schedule FROM provider_schedules ORDER BY fetched_at DESC,provider");
+        for (const {train_no,schedule} of schedules.iterate()) {
+            if (!missing.has(train_no)) continue;
+            try {
+                normalize(JSON.parse(schedule),train_no);
+                missing.delete(train_no);
+            } catch (error) {
+                if (!(error instanceof SyntaxError || error instanceof TypeError || error.code==="SERVICE_UNAVAILABLE")) throw error;
+            }
+        }
+        return [...missing];
     } finally { db.close(); }
 }
 

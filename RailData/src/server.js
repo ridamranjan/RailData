@@ -10,6 +10,7 @@ const stationAmenities = require("./api/v1/station-amenities/request");
 const timetable = require("./api/v1/station-timetable/request");
 const stationLocation = require("./api/v1/station-location-on-map/request");
 const stationByCode = require("./api/v1/station-by-code/request");
+const betweenStations = require("./api/v1/trains-between-stations/request");
 const byCategory = require("./api/v1/trains-by-category/request");
 const directorySearches = new Map([
     ["station-autocomplete", require("./api/v1/station-autocomplete/request")],
@@ -105,10 +106,26 @@ function createTrainServer({ databaseFile, refreshManager } = {}) {
                 res.once("finish", () => logs.record(safePath, res.statusCode, performance.now()-start, providerLog, usage));
             }
             const cancelled = path==="/api/v1/cancelled-trains" || path==="/api/v1/cancelled-trains/";
-            if (!cancelled && !match && !preview && !comparison && !nameComparison && !assets.has(path) && path !== "/logs/data") throw new ApiError("NOT_FOUND");
+            const between=path.match(/^\/api\/v1\/trains-between-stations\/([^/]+)\/([^/]+)\/?$/);
+            if (!between && !cancelled && !match && !preview && !comparison && !nameComparison && !assets.has(path) && path !== "/logs/data") throw new ApiError("NOT_FOUND");
             if (req.method !== "GET") {
                 res.setHeader("Allow", "GET");
                 throw new ApiError("METHOD_NOT_ALLOWED");
+            }
+            if (between) {
+                const start=performance.now();
+                usage=0;
+                const label=between.slice(1).map(code=>/^[a-z][a-z0-9]{0,4}$/i.test(code)?code.toUpperCase():"invalid").join("/");
+                res.once("finish",()=>logs.record("/api/v1/trains-between-stations/"+label,res.statusCode,performance.now()-start,[],usage));
+                res.setHeader("X-API-Usage","0");
+                const params=new URLSearchParams(req.url.slice(path.length));
+                for (const key of params.keys()) {
+                    if (!["via","date"].includes(key) || params.getAll(key).length!==1) throw new ApiError("BAD_REQUEST");
+                }
+                const result=betweenStations(between[1],between[2],{databaseFile,via:params.get("via")??undefined,date:params.get("date")??undefined});
+                usage=result.data.count ? 1 : 0;
+                res.setHeader("X-API-Usage",String(usage));
+                return res.end(JSON.stringify(result));
             }
             if (cancelled) {
                 const start=performance.now();
@@ -202,7 +219,15 @@ function createTrainServer({ databaseFile, refreshManager } = {}) {
             const trainNumber = value;
             let result;
             if (mode === "database") {
+                if (endpoint==="train-information" && provider.toLowerCase()==="consensus") {
+                    usage=0;
+                    res.setHeader("X-API-Usage","0");
+                }
                 result = request.readStored(trainNumber, { provider, databaseFile });
+                if (usage===0 && endpoint==="train-information") {
+                    usage=1;
+                    res.setHeader("X-API-Usage","1");
+                }
             } else {
                 res.setHeader("Cache-Control", "no-store");
                 const defaultProvider = endpoint === "train-by-number" ? undefined : "Consensus";
@@ -251,6 +276,9 @@ if (require.main === module) {
         let schedule;
         function refreshTimetable() {
             try {
+                for (const name of ["schedules","erail"]) {
+                    recovery.autoSchedule(name)?.catch(error=>console.error(name+" sync failed",error.message));
+                }
                 recovery.run("timetable")?.catch(error=>console.error("Timetable sync failed",error.message));
             } catch (error) { console.error("Timetable check failed",error.message); }
             // Align checks to the clock so midnight IST is a scheduled tick even after standby.

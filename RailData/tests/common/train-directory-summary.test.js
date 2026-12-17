@@ -45,13 +45,18 @@ test("upgrade retains expired summaries independently of full schedules and alia
     assert.equal(mock.mock.callCount(),0);
 });
 
-test("monthly refresh skips complete recent summaries and keeps older details on failure",async t=>{
+test("monthly refresh skips valid routes and keeps older details on failure",async t=>{
     const databaseFile=setup(t);
     for (const train_no of ["01234","01235"]) {
         db.save("NTES",{success:true,data:{trainInfo:{train_no,train_name:"TEST MAIL",running_days:"1111111",
             type:"MAIL",from_time:"23:00",travel_time:"01:30 hrs"},route:[{stnCode:"ABC"}]}},databaseFile);
     }
     const connection=new DatabaseSync(databaseFile);
+    connection.prepare("INSERT INTO provider_schedules VALUES ('NTES','01234','2020-01-01T00:00:00.000Z',?)").run(
+        JSON.stringify({trainNumber:"01234",trainName:"TEST MAIL",runningDays:"DAILY",stops:[
+            {code:"ABC",name:"Start",day:1,distanceKm:0,departure:"23:00"},
+            {code:"DEF",name:"End",day:2,distanceKm:90,arrival:"00:30"}
+        ]}));
     connection.exec("UPDATE train_directory SET schedule_fetched_at='2020-01-01T00:00:00.000Z' WHERE train_no='01235'; DELETE FROM train_information");
     connection.close();
     const calls=t.mock.method(globalThis,"fetch",async url=>String(url).includes("FetchTrainData")
@@ -61,4 +66,37 @@ test("monthly refresh skips complete recent summaries and keeps older details on
     assert.equal((await name("test",{databaseFile})).data.count,2);
     assert.equal((await number("01235",{databaseFile})).data.trains[0].trainType,"MAIL");
     assert.equal(calls.mock.callCount(),before);
+});
+
+test("retry visits only unresolved routes and subsequent runs make no schedule calls",async t=>{
+    const databaseFile=setup(t);
+    const {enrich}=require("../../src/sync-trains");
+    const request=require("../../src/api/v1/train-information/request");
+    const normalize=require("../../src/api/v1/train-information/normalize");
+    const {ApiError}=require("../../src/common/error");
+    db.importDirectory(["01234 - EXPRESS","01235 - MAIL"],databaseFile);
+    const attempts=[];
+    t.mock.method(request,"fetchSchedule",async (trainNumber,provider)=>{
+        attempts.push(trainNumber);
+        if (trainNumber==="01235" && attempts.filter(n=>n===trainNumber).length<=4)
+            throw new ApiError("SERVICE_UNAVAILABLE");
+        const schedule={trainNumber,trainName:"MAIL",runningDays:"MON",stops:[
+            {name:"Start",code:"AAA",day:1,distanceKm:0,departure:"21:00"},
+            {name:"Halt",code:"BBB",day:2,distanceKm:100,arrival:"23:51",departure:"00:01"},
+            {name:"End",code:"CCC",day:2,distanceKm:150,arrival:"01:00"}
+        ]};
+        const result=normalize(schedule);
+        assert.equal(result.data.route[1].day,"1");
+        assert.equal(result.data.route[1].haltMinutes,10);
+        assert.equal(result.data.trainInfo.travel_time,"4:00 hrs");
+        db.save(provider,result,databaseFile,schedule);
+        return result;
+    });
+    const progress=[];
+    assert.deepEqual(await enrich((...args)=>progress.push(args),databaseFile),{done:2,total:2,failed:0});
+    assert.deepEqual(progress.at(-1),[2,2,0]);
+    assert.equal(attempts.filter(n=>n==="01234").length,1);
+    assert.equal(attempts.filter(n=>n==="01235").length,5);
+    assert.deepEqual(await enrich(undefined,databaseFile),{done:0,total:0,failed:0});
+    assert.equal(attempts.length,6);
 });

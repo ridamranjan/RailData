@@ -24,6 +24,8 @@ function validateLookup(trainNumber, provider) {
 
 function readComparison(trainNumber, { databaseFile } = {}) {
     validateTrainNumber(trainNumber);
+    const saved=require("../../../common/trains/consensus").comparison(trainNumber,databaseFile);
+    if (saved) return saved;
     const rows = database.readAll(trainNumber, databaseFile);
     if (!rows.length) throw new ApiError("TRAIN_NOT_FOUND");
     return combine(rows, true);
@@ -34,7 +36,11 @@ function readCombined(trainNumber, options) {
 }
 
 function readStored(trainNumber, { provider, databaseFile }) {
-    if (String(provider).toLowerCase() === "consensus") return readCombined(trainNumber, { databaseFile });
+    if (String(provider).toLowerCase() === "consensus") {
+        validateTrainNumber(trainNumber);
+        return require("../../../common/trains/consensus").read(trainNumber,databaseFile)
+            ?? readCombined(trainNumber,{databaseFile});
+    }
     const key = validateLookup(trainNumber, provider);
     const stored = database.read(key, trainNumber, databaseFile);
     if (!stored) throw new ApiError("TRAIN_NOT_FOUND");
@@ -95,6 +101,12 @@ async function lookup(trainNumber, key, { signal, timeoutMs, databaseFile }, ent
         if (entry) entry.source = "local";
         return publicResponse(stored.response);
     }
+    return fetchSchedule(trainNumber,key,{signal,timeoutMs,databaseFile});
+}
+
+// Called by the sync only after checking the full saved route, independent of the response cache.
+async function fetchSchedule(trainNumber,key,{signal,timeoutMs,databaseFile}) {
+    validateLookup(trainNumber,key);
     const schedule = await providers.get(key)(trainNumber, { signal, timeoutMs });
     const result = normalize(schedule, trainNumber);
     signal?.throwIfAborted();
@@ -103,6 +115,7 @@ async function lookup(trainNumber, key, { signal, timeoutMs, databaseFile }, ent
 }
 
 module.exports = request;
+module.exports.fetchSchedule = fetchSchedule;
 module.exports.readStored = readStored;
 module.exports.readCombined = readCombined;
 module.exports.readComparison = readComparison;

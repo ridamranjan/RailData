@@ -39,7 +39,12 @@ module.exports = function normalize(schedule, trainNumber = schedule?.trainNumbe
         const arrival = minutes(stop.arrival ?? stop.departure);
         const departure = minutes(stop.departure ?? stop.arrival);
         const halt = (departure - arrival + 1440) % 1440;
-        const absolute = (stop.day - 1) * 1440 + arrival;
+        // Some providers label a midnight halt with the departure day.
+        // Use the arrival day only when the next stop proves the later day impossible.
+        const next = schedule.stops[index + 1];
+        const departureDay = departure < arrival && stop.day > 1 && next?.day === stop.day;
+        const day = stop.day - Number(departureDay);
+        const absolute = (day - 1) * 1440 + arrival;
         check(absolute >= previousTime);
         previousTime = absolute + halt;
         previousDistance = stop.distanceKm;
@@ -48,7 +53,7 @@ module.exports = function normalize(schedule, trainNumber = schedule?.trainNumbe
             stnCode: stop.code, stnName: stop.name.trim().toUpperCase(),
             arrival: stop.arrival ?? "--", departure: stop.departure ?? "--",
             halt: halt + " min", haltMinutes: halt,
-            distance: String(stop.distanceKm), day: String(stop.day),
+            distance: String(stop.distanceKm), day: String(day),
             platform: Number.isInteger(platform) && platform > 0 ? platform : null,
             coordinates: { latitude: stop.latitude ?? null, longitude: stop.longitude ?? null },
             stationNameHindi: stop.stationNameHindi ?? null, division: stop.division ?? null,

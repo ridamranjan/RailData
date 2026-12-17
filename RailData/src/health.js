@@ -5,6 +5,7 @@ const trains=require("./api/v1/train-information/request").providers;
 const stations=require("./api/v1/station-timetable/request").providers;
 
 const samples={
+    "trains-between-stations":"/HWH/GHY?via=NJP",
     "cancelled-trains":"",
     "station-location-on-map":"/ASN",
     "station-by-code":"/ASN",
@@ -26,6 +27,7 @@ function catalog() {
         if (Object.hasOwn(samples,slug)) add("Default",samples[slug]);
         else {
             const board=slug==="station-timetable";
+            if (!board) add("Saved Consensus","/database/Consensus/12345");
             const providers=board?stations:trains;
             for (const name of [...providers,board?"Sequential":"Seqential","Consensus"]) {
                 add(providers.includes(name)?"Live · "+name:name,"/request/"+name+(board?"/ST":"/12345"));

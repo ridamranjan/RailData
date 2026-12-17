@@ -10,6 +10,7 @@ const { providers } = require("./api/v1/train-information/request");
 const base = "/api/v1/train-information";
 const {categories}=require("./api/v1/trains-by-category/request");
 const routes = [
+    ["trains-between-stations","Trains between stations","/:from/:to","Find direct trains in departure order using saved consensus schedules. Classes combine compatible sources and describe the train, not seat availability. Coverage depends on available routes. Results do not include live cancellations or seat availability."],
     ["cancelled-trains","Cancelled trains","","View fully and partially cancelled trains, diverted trains and rescheduled trains in one report by train start date."],
     ["station-timetable","Station timetable","/request/:provider/:stationCode","View scheduled arrivals and departures in Indian Standard Time, including originating and terminating trains."],
     ["stations-by-name","Stations by name","/:query","Search full or partial station names without regard to case. Exact names appear first, followed by prefixes and other matches. Each block of up to 10 returned stations counts as one usage unit. Empty results are free."],
@@ -94,6 +95,10 @@ const exampleData = {
         {...numberSample.data.trains[0],sourceDeparture:"17:00",travelMinutes:1440,scheduleFetchedAt:"2026-12-16T10:00:00.000Z"}
     ]}},
     "trains-by-name": {success:true,data:{query:"bbs",count:nameTrains.length,trains:nameTrains}},
+    "trains-between-stations":{success:true,data:{from:"HWH",to:"GHY",via:"NJP",date:null,count:1,trains:[
+        {trainNo:"12345",trainName:"SARAIGHAT EXP",trainType:"SUPERFAST",departure:"16:05",arrival:"09:40",arrivalDay:2,travelMinutes:1055,distanceKm:1020,daysOfRun:"DAILY",classes:["1A","2A","3A","SL"]}
+    ]}},
+    betweenErrors:[{title:"Identical stations",path:"HWH/HWH",output:errorResponse(new ApiError("BAD_REQUEST"))}],
     "stations-by-name": {success:true,data:{query:"howrah",count:1,stations:[{stationCode:"HWH",stationName:"HOWRAH JN",state:"WEST BENGAL",district:"HOWRAH",railway:"ER"}]}},
     "station-timetable": {success:true,data:{summary:"1 Train scheduled at ST - SURAT on 16-Dec-2026",station:"ST",totalTrains:1,trains:[
         {trainNo:"22946",trainName:"SAURASHTRA MAIL",source:"OKHA",sourceName:"Okha",destination:"MMCT",destinationName:"Mumbai Central",
@@ -140,7 +145,7 @@ const exampleData = {
 };
 function examples(path, available, slug) {
     const summary = slug !== "train-information" && available;
-    const url = "http://127.0.0.1:3000" + path.replace(":stationCode",slug === "station-timetable" ? "ST" : "ASN").replace(":query",(exampleData[slug]?.data?.query ?? "") + "?count=10").replace(":provider",slug === "station-amenities" ? "RailDrishti" : summary ? "NTES" : "Consensus").replace(":trainNo",summary ? "22824" : "12345").replace(":category","rajdhani?count=10").replace(":trainName","bbs?count=10");
+    const url = "http://127.0.0.1:3000" + path.replace(":from/:to","HWH/GHY?via=NJP").replace(":stationCode",slug === "station-timetable" ? "ST" : "ASN").replace(":query",(exampleData[slug]?.data?.query ?? "") + "?count=10").replace(":provider",slug === "station-amenities" ? "RailDrishti" : summary ? "NTES" : "Consensus").replace(":trainNo",summary ? "22824" : "12345").replace(":category","rajdhani?count=10").replace(":trainName","bbs?count=10");
     const response = available ? exampleData[slug] : exampleData.unavailable;
     return `<h2>Code examples</h2>
     <div class="docTools"><button aria-pressed="true" data-lang="curl">cURL</button><button aria-pressed="false" data-lang="js">JavaScript</button><button aria-pressed="false" data-lang="py">Python</button><button data-copy="request">Copy</button></div>
@@ -165,6 +170,18 @@ except HTTPError as error:
 }
 for (const [slug,title,suffix,description] of routes) {
     const path = "/api/v1/" + slug + suffix;
+    if (slug==="trains-between-stations") {
+        add(slug,title,"Trains",`<p>${description}</p>
+        <div class="routeLine"><b>GET</b> <code>${path}</code></div>
+        <a class="docAction" href="/playground?endpoint=trains-between-stations&amp;mode=request&amp;from=HWH&amp;to=GHY&amp;via=NJP">Try in Playground</a>
+        <h2>Parameters</h2><table><tbody>
+        <tr><th>from / to</th><td>Required boarding and destination station codes, in travel order.</td></tr>
+        <tr><th>via</th><td>Optional intermediate stop code. All station codes must be distinct.</td></tr>
+        <tr><th>date</th><td>Optional boarding date in IST (YYYY-MM-DD). Omit for all weekly services. Unknown running days are excluded on dated searches.</td></tr>
+        </tbody></table><p>Days of run apply at boarding. Arrival day 1 means the same day. Distance and duration cover only the selected segment. Each train appears once. One usage unit per nonempty result. No matches return an empty list. Invalid parameters return 400.</p>
+        ${examples(path,true,slug)}`,"GET");
+        continue;
+    }
     if (slug==="cancelled-trains") {
         add(slug,title,"Service updates",`<p>${description} Each train counts once in the total and can appear in multiple lists.</p>
         <div class="routeLine"><b>GET</b> <code>${path}</code></div>
@@ -228,6 +245,10 @@ for (const [slug,title,suffix,description] of routes) {
         <div class="routeLine"><b>GET</b> <code id="docRoute">${path.replace(":provider",choices[0])}</code></div>
         <a id="tryProvider" class="docAction" href="/playground?endpoint=${slug}&amp;mode=combined&amp;provider=${choices[0]}&amp;trainNo=12345">Try in Playground</a>
     </div>`}
+    ${individual ? "" : `<h2>Saved Consensus</h2>
+    <p>Read a saved route without contacting providers. NTES, RailYatri and ConfirmTKT refresh weekly. eRail refreshes monthly. IndianRailways contributes on demand. Failed refreshes retain the last successful schedule. The response has the same fields as live Consensus. Missing schedules return 404.</p>
+    <div class="routeLine"><b>GET</b> <code>/api/v1/train-information/database/Consensus/:trainNo</code></div>
+    <a class="docAction" href="/playground?endpoint=train-information&amp;mode=combined&amp;saved=1&amp;trainNo=12345">Try saved Consensus</a>`}
     <h2>Path parameters</h2>
     <table><thead><tr><th>Name</th><th>Type</th><th>Required</th><th>Accepted values</th></tr></thead><tbody>
     ${individual ? "" : `<tr><td>provider</td><td>string</td><td>Yes</td><td>${choices.join(", ")} (case insensitive)</td></tr>`}

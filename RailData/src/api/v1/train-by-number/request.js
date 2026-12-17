@@ -15,6 +15,7 @@ function providerKey(provider,stored=false) {
 function project(match,key,extended=false) {
     const rows=key ? [match.schedules.get(key)].filter(Boolean) :
         [...match.schedules.values()].sort((a,b)=>b.schedule_fetched_at.localeCompare(a.schedule_fetched_at));
+    if (!key && match.consensus) rows.unshift(match.consensus);
     const field=name=>rows.find(row=>row[name]!=null)?.[name] ?? null;
     const mask=field("running_days");
     const train={

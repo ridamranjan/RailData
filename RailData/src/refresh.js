@@ -3,21 +3,24 @@ const {DatabaseSync} = require("node:sqlite");
 const {existsSync,mkdirSync} = require("node:fs");
 const {join} = require("node:path");
 const folder = join(__dirname,"../database");
+const scheduleJob=name=>name==="schedules" || name==="erail";
 const jobs = {
     exceptions:()=>require("./sync-exceptions").main(),
     timetable:(progress,day)=>require("./sync-timetable").sync(progress,day),
     trains:progress=>require("./sync-trains").sync(progress),
+    schedules:(progress,day)=>require("./sync-schedules").sync("schedules",progress,day),
+    erail:(progress,day)=>require("./sync-schedules").sync("erail",progress,day),
     amenities:progress=>require("./sync-amenities").sync(progress)
 };
 const today = (ms=Date.now())=>new Date(ms+330*60000).toISOString().slice(0,10);
 
 function nextDate(name,day) {
     const date = new Date(day);
-    if (name==="amenities" || name==="trains") {
+    if (name==="amenities" || name==="trains" || name==="erail") {
         const target = date.getUTCDate();
         date.setUTCMonth(date.getUTCMonth()+2,0);
         date.setUTCDate(Math.min(target,date.getUTCDate()));
-    } else date.setUTCDate(date.getUTCDate()+1);
+    } else date.setUTCDate(date.getUTCDate()+(name==="schedules"?7:1));
     return date.toISOString().slice(0,10);
 }
 
@@ -35,7 +38,7 @@ function query(dir,file,sql,...params) {
 }
 
 function previous(dir,name) {
-    if (name==="timetable") return null;
+    if (name==="timetable" || scheduleJob(name)) return null;
     if (name==="exceptions") return query(dir,"ntes-exceptions","SELECT max(start_date) day FROM scan") [0]?.day;
     const stamp = name==="amenities"
         ? query(dir,"station-amenities","SELECT max(checked) stamp FROM station_sync")[0]?.stamp
@@ -58,8 +61,11 @@ function manager(dir=folder,tasks=jobs,clock=today,now=Date.now) {
     const retryDelays=[60000,300000];
     const get = db.prepare("SELECT * FROM runs WHERE name=?");
     const put = db.prepare("INSERT OR REPLACE INTO runs VALUES(?,?,?,?)");
+    db.exec("CREATE TABLE IF NOT EXISTS schedule_status(name TEXT PRIMARY KEY,registered TEXT,providers TEXT)");
+    const details=db.prepare("SELECT registered,providers FROM schedule_status WHERE name=?");
     const names = Object.keys(tasks);
     for (const name of names) {
+        if (scheduleJob(name)) db.prepare("INSERT OR IGNORE INTO schedule_status VALUES(?,?,NULL)").run(name,clock());
         if (get.get(name)) continue;
         const day = previous(dir,name);
         db.prepare("INSERT OR IGNORE INTO runs VALUES(?,?,?,NULL)").run(name,day||null,day?"recorded":"new");
@@ -77,12 +83,26 @@ function manager(dir=folder,tasks=jobs,clock=today,now=Date.now) {
             job.nextAt=next ? Date.parse(next+"T00:00:00+05:30") : null;
             if (row.state==="interrupted") job.due=true;
         }
+        if (scheduleJob(name)) {
+            const extra=details.get(name);
+            job.providers=JSON.parse(extra.providers||"null") ?? require("./sync-schedules").providers[name].map(provider=>({provider}));
+            if (row.state==="interrupted") job.due=true;
+            if (!next) job.firstAuto=nextDate("timetable",extra.registered);
+        }
         // Read checkpoints directly so runs launched by another process remain visible.
         const counts=name==="exceptions" ? query(dir,"ntes-exceptions",
             "SELECT count(*) total,sum(state='done') done,sum(state='failed') failed FROM scan WHERE start_date=?",row.day)[0] : saved;
         if (counts?.total) {
             const {done,total,failed}=counts;
             job.progress={done,total,failed,pending:total-done-failed,percent:Math.floor(done*10000/total)/100};
+        }
+        if (job.providers && job.progress && row.state==="running") {
+            const active=job.providers.filter(p=>p.workers);
+            Object.assign(job.progress,{
+                workers:active.reduce((n,p)=>n+p.workers,0),
+                perSecond:Number(active.reduce((n,p)=>n+p.perSecond,0).toFixed(3)),
+                etaSeconds:active.some(p=>p.etaSeconds==null)?null:Math.max(0,...active.map(p=>p.etaSeconds))
+            });
         }
         if (["timetable","trains"].includes(name) && row.state==="running" && job.progress) {
             const p=job.progress;
@@ -107,7 +127,7 @@ function manager(dir=folder,tasks=jobs,clock=today,now=Date.now) {
         if (saved?.retry_at && row.state!=="running") job.retryAt=saved.retry_at;
         return job;
     }
-    function run(name,recover=false,backfill=false) {
+    function run(name,recover=false,backfill=false,automatic=false) {
         if (tasks===jobs && name==="timetable" && !require("./common/stations/database").search("",1).length) {
             return null;
         }
@@ -115,6 +135,15 @@ function manager(dir=folder,tasks=jobs,clock=today,now=Date.now) {
         db.exec("BEGIN IMMEDIATE");
         try {
             const job=status(name);
+            if (scheduleJob(name)) {
+                if (automatic && job.firstAuto && day<job.firstAuto ||
+                    tasks===jobs && job.due && !require("./sync-schedules").hasDirectory()) {
+                    db.exec("ROLLBACK");
+                    return null;
+                }
+                if (job.state==="interrupted" && day<job.next) day=job.last;
+                if (job.due) db.prepare("UPDATE schedule_status SET providers=NULL WHERE name=?").run(name);
+            }
             const retries=job.retries||0;
             if (backfill) {
                 // Upgrade a previously imported name-only directory without moving its monthly deadline.
@@ -149,7 +178,10 @@ function manager(dir=folder,tasks=jobs,clock=today,now=Date.now) {
             db.exec("ROLLBACK");
             throw error;
         }
-        const progress=(done,total,failed=0)=>saveProgress.run(done,total,failed,name,day);
+        const progress=(done,total,failed=0,providers)=>{
+            saveProgress.run(done,total,failed,name,day);
+            if (providers) db.prepare("UPDATE schedule_status SET providers=? WHERE name=?").run(JSON.stringify(providers),name);
+        };
         return Promise.resolve().then(()=>backfill ? require("./sync-trains").enrich(progress,join(dir,"train-information.sqlite")) : tasks[name](progress,day)).then(result=>{
             put.run(name,day,result?.failed?"partial":"done",null);
             return result;
@@ -158,7 +190,7 @@ function manager(dir=folder,tasks=jobs,clock=today,now=Date.now) {
             throw error;
         });
     }
-    return {run,backfillTrains:()=>run("trains",false,true),recover:()=>run("exceptions",true),close:()=>db.close(),snapshot:()=>({
+    return {run,autoSchedule:name=>run(name,false,false,true),backfillTrains:()=>run("trains",false,true),recover:()=>run("exceptions",true),close:()=>db.close(),snapshot:()=>({
         today:clock(),jobs:names.map(status),
         dates:query(dir,"ntes-exceptions","SELECT start_date FROM published_exception_dates ORDER BY start_date").map(r=>r.start_date)
     })};
@@ -170,6 +202,7 @@ async function cli(name) {
         const work=store.run(name);
         if (!work) {
             const job=store.snapshot().jobs.find(j=>j.name===name);
+            if (scheduleJob(name) && job.due) throw new Error("Populate the directory with npm run sync:trains first.");
             if (name==="timetable" && job.due) throw new Error("Populate the directory with npm run sync:amenities first.");
             console.log("Already run. Next eligible (IST)",job.nextAt ? new Date(job.nextAt).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"}) : job.next);
         }

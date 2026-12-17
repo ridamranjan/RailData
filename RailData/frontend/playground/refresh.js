@@ -3,7 +3,7 @@
     const button=document.getElementById("syncRefresh");
     const info=document.getElementById("syncInfo");
     if (!button && !["/","/playground","/playground/"].includes(location.pathname)) return;
-    const names={exceptions:"Exceptions",timetable:"Timetable",trains:"Trains",amenities:"Amenities"};
+    const names={exceptions:"Exceptions",timetable:"Timetable",trains:"Train directory",schedules:"Schedules · weekly",erail:"eRail · monthly",amenities:"Amenities"};
     const dateOptions={timeZone:"Asia/Kolkata",day:"numeric",month:"short"};
     const date=new Intl.DateTimeFormat("en-IN",dateOptions);
     const time=new Intl.DateTimeFormat("en-IN",{...dateOptions,hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
@@ -43,12 +43,40 @@
                         busy ? "Preparing" : job.last ? "Last run "+date.format(midnight(job.last)) : "No runs yet"];
                     if (p?.failed) details.push(p.failed+" failed");
                     if (p?.pausedUntil>Date.now()) details.push("Paused");
-                    else if (busy && p?.perSecond) details.push(p.perSecond+(job.name==="trains"?" trains/s":"/s"),"ETA "+time.format(Date.now()+p.etaSeconds*1000));
+                    else if (busy && p?.perSecond && p.etaSeconds!=null) details.push(p.perSecond+(job.name==="trains"?" trains/s":"/s"),"ETA "+time.format(Date.now()+p.etaSeconds*1000));
                     else if (busy && job.name==="trains") details.push("Estimating finish time…");
                     if (job.retryAt) details.push("Retry "+time.format(job.retryAt));
                     field("span",details.join(" · "));
                     field("small",job.due ? "Due now" : "Next "+time.format(job.nextAt ?? midnight(job.next)));
+                    if (job.firstAuto) row.lastChild.textContent="First automatic run "+time.format(midnight(job.firstAuto));
                     info.append(row);
+                    if (job.providers) {
+                        const group=document.createElement("section");
+                        group.className="scheduleProviders";
+                        for (const provider of job.providers) {
+                            const item=document.createElement("article");
+                            const label=document.createElement("b");
+                            label.textContent=provider.provider;
+                            const meter=document.createElement("progress");
+                            meter.max=provider.total || 1;
+                            meter.value=provider.done || 0;
+                            meter.setAttribute("aria-label",provider.provider+" schedules saved");
+                            const detail=document.createElement("span");
+                            const parts=provider.total ? [
+                                (100*provider.done/provider.total).toFixed(1)+"% · "+provider.done+" / "+provider.total,
+                                provider.reused+" reused",provider.failed+" failed",provider.retries+" retries"
+                            ] : ["Awaiting first run"];
+                            if (busy && provider.workers) {
+                                parts.push(provider.workers+" active workers",provider.perSecond+"/s");
+                                if (provider.pausedUntil>Date.now()) parts.push("Paused until "+time.format(provider.pausedUntil));
+                                else if (provider.etaSeconds) parts.push("ETA "+time.format(Date.now()+provider.etaSeconds*1000));
+                            }
+                            detail.textContent=parts.join(" · ");
+                            item.append(label,meter,detail);
+                            group.append(item);
+                        }
+                        info.append(group);
+                    }
                 }
             }
             const previous=window.railSyncStatus;

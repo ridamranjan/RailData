@@ -40,10 +40,12 @@ test("playground serves local assets and exposes registered providers only", asy
     assert.equal(health('nav a[aria-current=page]').attr("href"),"/health");
     assert.equal(health("main #syncRefresh").length,1);
     const {checks,planned}=JSON.parse(health("#catalog").text());
-    assert.equal(planned.length,12);
-    assert.equal(checks.length,23);
+    assert.equal(planned.length,11);
+    assert.equal(checks.length,25);
+    assert.ok(checks.some(c=>c.path==="/api/v1/train-information/database/Consensus/12345"));
+    assert.equal($("#savedSchedule").length,1);
     assert.equal(new Set(checks.map(c=>c.path)).size,checks.length);
-    assert.equal(new Set(checks.map(c=>c.slug)).size,12);
+    assert.equal(new Set(checks.map(c=>c.slug)).size,13);
     assert.equal(checks.filter(c=>c.slug==="cancelled-trains").length,1);
     for (const c of checks) assert.ok(endpoints.includes(c.slug));
     for (const asset of ["/health/app.js","/health/style.css"]) assert.equal((await get(asset)).status,200);
@@ -64,7 +66,7 @@ test("playground serves local assets and exposes registered providers only", asy
     for (const name of endpoints) {
         assert.equal(available(name,"seqential"),["station-timetable","train-information"].includes(name));
         assert.equal(available(name,"combined"),["station-timetable","train-information"].includes(name));
-        assert.equal(available(name,"request"),["cancelled-trains","station-timetable","stations-by-name","station-by-code","station-location-on-map","station-autocomplete","station-amenities","train-autocomplete","train-information","train-by-number","trains-by-name","trains-by-category"].includes(name));
+        assert.equal(available(name,"request"),["cancelled-trains","station-timetable","stations-by-name","station-by-code","station-location-on-map","station-autocomplete","station-amenities","train-autocomplete","train-information","train-by-number","trains-by-name","trains-by-category","trains-between-stations"].includes(name));
         assert.equal(available(name,"database"),false);
     }
     assert.equal($("#endpoint").val(), "train-information");
@@ -119,14 +121,8 @@ test("docs link every catalog entry and distinguish implemented operations", asy
     for (const option of playground("#endpoint option").toArray()) {
         assert.ok(paths.includes("/api-docs/" + playground(option).val()));
     }
-    assert.equal(home("article tbody a").length,12);
-    for (const [slug,suffix] of [["trains-between-stations","?via=NDLS"]]) {
-        const page = load(await (await get("/api-docs/"+slug)).text());
-        const example = "/api/v1/"+slug+suffix;
-        assert.ok(page("#curl").text().includes(example));
-        assert.ok(!page("article").text().includes("No parameters are defined"));
-        assert.equal((await get(example)).status,404);
-    }
+    assert.equal(home("article tbody a").length,13);
+    for (const id of ["from","to","via","travelDate","swapStations"]) assert.equal(playground("#"+id).length,1);
     for (const path of paths) {
         const res = await get(path);
         assert.equal(res.status,200,path);
@@ -144,6 +140,12 @@ test("docs link every catalog entry and distinguish implemented operations", asy
             assert.equal(preset.pathname,"/playground");
             const slug = path.split("/").at(-1);
             assert.equal(preset.searchParams.get("endpoint"),slug);
+            if (slug === "trains-between-stations") {
+                for (const field of ["from","to","via"]) assert.equal(preset.searchParams.get(field),body.data[field]);
+                assert.ok($("#curl").text().includes("/trains-between-stations/HWH/GHY?via=NJP"));
+                assert.equal(body.data.trains[0].travelMinutes,1055);
+                continue;
+            }
             if (slug === "cancelled-trains") {
                 assert.equal(body.summary.fullyCancelled,body.data.fullyCancelledTrains.length);
                 assert.ok($("#curl").text().includes("/api/v1/cancelled-trains"));
