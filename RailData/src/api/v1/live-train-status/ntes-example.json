@@ -1,0 +1,1982 @@
+{
+  "success": true,
+  "data": {
+    "trainNo": "12010",
+    "trainName": "MMCT SHATABDI EX",
+    "trainNameHindi": "शताबधी",
+    "date": "17-Dec-2026",
+    "statusNote": "Arrived at MUMBAI CENTRAL(MMCT) at 21:49 17-Dec (Delay: 00:04)",
+    "lastUpdate": "17-Dec-2026 21:53",
+    "totalStations": 104,
+    "totalStoppageStations": 9,
+    "currentStationCode": "MMCT",
+    "trainDelay": 4,
+    "totalDistanceKm": 491,
+    "averageSpeedKmph": 78.56,
+    "progress": {
+      "journeyStatus": "completed",
+      "currentStationIndex": 104,
+      "totalStations": 104,
+      "passedStations": 104,
+      "remainingStations": 0,
+      "currentDistanceKm": 491,
+      "distanceRemainingKm": 0,
+      "percent": 100
+    },
+    "timeline": [
+      {
+        "type": "stoppage",
+        "stationCode": "ADI",
+        "stationName": "AHMEDABAD JN",
+        "stationNameHindi": "अहमदाबाद जं",
+        "distanceKm": "0",
+        "platform": "1",
+        "arrival": {
+          "scheduled": "SRC",
+          "actual": "SRC",
+          "delay": ""
+        },
+        "departure": {
+          "scheduled": "15:10 17-Dec",
+          "actual": "15:10 17-Dec",
+          "delay": "On Time"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 23.025715,
+          "longitude": 72.601716
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "KKEC",
+        "stationName": "KANKARIA SOUTH CABIN",
+        "distanceKm": "2",
+        "arrival": {
+          "scheduled": "15:11"
+        },
+        "departure": {
+          "scheduled": "15:11"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 23.008727,
+          "longitude": 72.607012
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "MAN",
+        "stationName": "MANINAGAR",
+        "distanceKm": "3",
+        "arrival": {
+          "scheduled": "15:11"
+        },
+        "departure": {
+          "scheduled": "15:11"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 22.9986522,
+          "longitude": 72.6113898
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "VTA",
+        "stationName": "VATVA",
+        "distanceKm": "8",
+        "arrival": {
+          "scheduled": "15:15"
+        },
+        "departure": {
+          "scheduled": "15:15"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 22.959728549,
+          "longitude": 72.629436316
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "GER",
+        "stationName": "GERATPUR",
+        "distanceKm": "13",
+        "arrival": {
+          "scheduled": "15:18"
+        },
+        "departure": {
+          "scheduled": "15:18"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 22.917292,
+          "longitude": 72.655151
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "BJD",
+        "stationName": "BAREJADI",
+        "distanceKm": "17",
+        "arrival": {
+          "scheduled": "15:20"
+        },
+        "departure": {
+          "scheduled": "15:20"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 22.8949,
+          "longitude": 72.6773
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "KANJ",
+        "stationName": "KANIL",
+        "distanceKm": "21",
+        "arrival": {
+          "scheduled": "15:23"
+        },
+        "departure": {
+          "scheduled": "15:23"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 22.867204,
+          "longitude": 72.705473
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "NEP",
+        "stationName": "NENPUR",
+        "distanceKm": "24",
+        "arrival": {
+          "scheduled": "15:25"
+        },
+        "departure": {
+          "scheduled": "15:25"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 22.847183,
+          "longitude": 72.725207
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "MHD",
+        "stationName": "MAHEMADAVAD KHEDA ROAD",
+        "distanceKm": "28",
+        "arrival": {
+          "scheduled": "15:27"
+        },
+        "departure": {
+          "scheduled": "15:27"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 22.819556,
+          "longitude": 72.752481
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "GTE",
+        "stationName": "GOTHAJ",
+        "distanceKm": "36",
+        "arrival": {
+          "scheduled": "15:32"
+        },
+        "departure": {
+          "scheduled": "15:32"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 22.759953846,
+          "longitude": 72.801355796
+        }
+      },
+      {
+        "type": "stoppage",
+        "stationCode": "ND",
+        "stationName": "NADIAD JN",
+        "stationNameHindi": "नडियाड जं",
+        "distanceKm": "46",
+        "platform": "1",
+        "arrival": {
+          "scheduled": "15:39 17-Dec",
+          "actual": "15:51 17-Dec",
+          "delay": "00:12"
+        },
+        "departure": {
+          "scheduled": "15:41 17-Dec",
+          "actual": "15:53 17-Dec",
+          "delay": "00:12"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 22.694106,
+          "longitude": 72.855718
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "UTD",
+        "stationName": "UTARSANDA",
+        "distanceKm": "51",
+        "arrival": {
+          "scheduled": "15:45"
+        },
+        "departure": {
+          "scheduled": "15:45"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 22.654716,
+          "longitude": 72.88881
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "KBRV",
+        "stationName": "KANJARI BORIYAVI",
+        "distanceKm": "56",
+        "arrival": {
+          "scheduled": "15:50"
+        },
+        "departure": {
+          "scheduled": "15:50"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 22.614849,
+          "longitude": 72.921535
+        }
+      },
+      {
+        "type": "stoppage",
+        "stationCode": "ANND",
+        "stationName": "ANAND JN",
+        "stationNameHindi": "आणंद जं",
+        "distanceKm": "64",
+        "platform": "4",
+        "arrival": {
+          "scheduled": "15:58 17-Dec",
+          "actual": "16:10 17-Dec",
+          "delay": "00:12"
+        },
+        "departure": {
+          "scheduled": "16:00 17-Dec",
+          "actual": "16:12 17-Dec",
+          "delay": "00:12"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 22.561307,
+          "longitude": 72.965733
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "VXD",
+        "stationName": "VADOD",
+        "distanceKm": "71",
+        "arrival": {
+          "scheduled": "16:05"
+        },
+        "departure": {
+          "scheduled": "16:05"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 22.515278,
+          "longitude": 73.00645
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "ADD",
+        "stationName": "ADAS ROAD",
+        "distanceKm": "75",
+        "arrival": {
+          "scheduled": "16:09"
+        },
+        "departure": {
+          "scheduled": "16:09"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 22.486628078,
+          "longitude": 73.034694454
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "VDA",
+        "stationName": "VASAD JN",
+        "distanceKm": "79",
+        "arrival": {
+          "scheduled": "16:12"
+        },
+        "departure": {
+          "scheduled": "16:12"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 22.452351,
+          "longitude": 73.059991
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "NDR",
+        "stationName": "NANDESARI",
+        "distanceKm": "85",
+        "arrival": {
+          "scheduled": "16:17"
+        },
+        "departure": {
+          "scheduled": "16:17"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 22.418331637,
+          "longitude": 73.095273428
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "RNO",
+        "stationName": "RANOLI",
+        "distanceKm": "87",
+        "arrival": {
+          "scheduled": "16:19"
+        },
+        "departure": {
+          "scheduled": "16:19"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 22.405252095,
+          "longitude": 73.112266211
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "BJW",
+        "stationName": "BAJVA",
+        "distanceKm": "92",
+        "arrival": {
+          "scheduled": "16:23"
+        },
+        "departure": {
+          "scheduled": "16:23"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 22.3662226,
+          "longitude": 73.1431251
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "BRCY",
+        "stationName": "VADODARA MARSHALLING",
+        "distanceKm": "97",
+        "arrival": {
+          "scheduled": "16:27"
+        },
+        "departure": {
+          "scheduled": "16:27"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 22.3073,
+          "longitude": 73.1811
+        }
+      },
+      {
+        "type": "stoppage",
+        "stationCode": "BRC",
+        "stationName": "VADODARA JN",
+        "stationNameHindi": "वडोदरा जं",
+        "distanceKm": "100",
+        "platform": "1",
+        "arrival": {
+          "scheduled": "16:30 17-Dec",
+          "actual": "16:40 17-Dec",
+          "delay": "00:10"
+        },
+        "departure": {
+          "scheduled": "16:35 17-Dec",
+          "actual": "16:45 17-Dec",
+          "delay": "00:10"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 22.310756,
+          "longitude": 73.181065
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "VS",
+        "stationName": "VISHVAMITRI JN.",
+        "distanceKm": "103",
+        "arrival": {
+          "scheduled": "16:37"
+        },
+        "departure": {
+          "scheduled": "16:37"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 22.284444444,
+          "longitude": 73.178888888
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "MPR",
+        "stationName": "MAKAR PURA",
+        "distanceKm": "108",
+        "arrival": {
+          "scheduled": "16:40"
+        },
+        "departure": {
+          "scheduled": "16:40"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 22.232706,
+          "longitude": 73.175422
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "VRM",
+        "stationName": "VARNAMA",
+        "distanceKm": "113",
+        "arrival": {
+          "scheduled": "16:43"
+        },
+        "departure": {
+          "scheduled": "16:43"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 22.184274,
+          "longitude": 73.169283
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "ITA",
+        "stationName": "ITOLA",
+        "distanceKm": "118",
+        "arrival": {
+          "scheduled": "16:47"
+        },
+        "departure": {
+          "scheduled": "16:47"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 22.150277777,
+          "longitude": 73.157222222
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "KSPR",
+        "stationName": "KASHIPURA SARAR",
+        "distanceKm": "122",
+        "arrival": {
+          "scheduled": "16:49"
+        },
+        "departure": {
+          "scheduled": "16:49"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 22.119676,
+          "longitude": 73.145428
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "MYG",
+        "stationName": "MIYAGAM KARJAN",
+        "distanceKm": "129",
+        "arrival": {
+          "scheduled": "16:54"
+        },
+        "departure": {
+          "scheduled": "16:54"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 22.050722,
+          "longitude": 73.120353
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "LKD",
+        "stationName": "LAKODARA",
+        "distanceKm": "137",
+        "arrival": {
+          "scheduled": "16:59"
+        },
+        "departure": {
+          "scheduled": "16:59"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 21.991872,
+          "longitude": 73.098994
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "PLJ",
+        "stationName": "PALEJ",
+        "distanceKm": "145",
+        "arrival": {
+          "scheduled": "17:05"
+        },
+        "departure": {
+          "scheduled": "17:05"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 21.921111111,
+          "longitude": 73.0725
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "VRE",
+        "stationName": "VAREDIYA",
+        "distanceKm": "151",
+        "arrival": {
+          "scheduled": "17:09"
+        },
+        "departure": {
+          "scheduled": "17:09"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 21.85838,
+          "longitude": 73.048979
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "NIU",
+        "stationName": "NABIPUR",
+        "distanceKm": "158",
+        "arrival": {
+          "scheduled": "17:13"
+        },
+        "departure": {
+          "scheduled": "17:13"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 21.80799,
+          "longitude": 73.030808
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "CVJ",
+        "stationName": "CHAVAJ",
+        "distanceKm": "165",
+        "arrival": {
+          "scheduled": "17:18"
+        },
+        "departure": {
+          "scheduled": "17:18"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 21.753134,
+          "longitude": 73.010489
+        }
+      },
+      {
+        "type": "stoppage",
+        "stationCode": "BH",
+        "stationName": "BHARUCH JN",
+        "stationNameHindi": "भरूच जं",
+        "distanceKm": "170",
+        "platform": "4",
+        "arrival": {
+          "scheduled": "17:22 17-Dec",
+          "actual": "17:43 17-Dec",
+          "delay": "00:21"
+        },
+        "departure": {
+          "scheduled": "17:24 17-Dec",
+          "actual": "17:45 17-Dec",
+          "delay": "00:21"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 21.7034,
+          "longitude": 72.9996
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "AKV",
+        "stationName": "ANKLESHWAR JN",
+        "distanceKm": "179",
+        "arrival": {
+          "scheduled": "17:31"
+        },
+        "departure": {
+          "scheduled": "17:31"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 21.623889,
+          "longitude": 73.000633
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "SNJL",
+        "stationName": "SANJALI",
+        "distanceKm": "185",
+        "arrival": {
+          "scheduled": "17:35"
+        },
+        "departure": {
+          "scheduled": "17:35"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 21.580189,
+          "longitude": 72.989559
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "PAO",
+        "stationName": "PANOLI",
+        "distanceKm": "190",
+        "arrival": {
+          "scheduled": "17:39"
+        },
+        "departure": {
+          "scheduled": "17:39"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 21.536111111,
+          "longitude": 72.978333333
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "HAT",
+        "stationName": "HATHURAN",
+        "distanceKm": "193",
+        "arrival": {
+          "scheduled": "17:41"
+        },
+        "departure": {
+          "scheduled": "17:41"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 21.5013,
+          "longitude": 72.9697
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "KSB",
+        "stationName": "KOSAMBA JN",
+        "distanceKm": "198",
+        "arrival": {
+          "scheduled": "17:45"
+        },
+        "departure": {
+          "scheduled": "17:45"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 21.464029,
+          "longitude": 72.954854
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "KIM",
+        "stationName": "KIM",
+        "distanceKm": "206",
+        "arrival": {
+          "scheduled": "17:52"
+        },
+        "departure": {
+          "scheduled": "17:52"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 21.4,
+          "longitude": 72.926666666
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "KDSD",
+        "stationName": "KUDSAD",
+        "distanceKm": "208",
+        "arrival": {
+          "scheduled": "17:53"
+        },
+        "departure": {
+          "scheduled": "17:53"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 21.3766,
+          "longitude": 72.91626
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "SYN",
+        "stationName": "SAYAN",
+        "distanceKm": "215",
+        "arrival": {
+          "scheduled": "17:59"
+        },
+        "departure": {
+          "scheduled": "17:59"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 21.3175,
+          "longitude": 72.890277777
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "GTX",
+        "stationName": "GOTHANGAM",
+        "distanceKm": "218",
+        "arrival": {
+          "scheduled": "18:01"
+        },
+        "departure": {
+          "scheduled": "18:01"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 21.294043,
+          "longitude": 72.880104
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "KSE",
+        "stationName": "KOSAD",
+        "distanceKm": "222",
+        "arrival": {
+          "scheduled": "18:04"
+        },
+        "departure": {
+          "scheduled": "18:04"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 21.255892,
+          "longitude": 72.86573
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "URN",
+        "stationName": "UTRAN",
+        "distanceKm": "225",
+        "arrival": {
+          "scheduled": "18:06"
+        },
+        "departure": {
+          "scheduled": "18:06"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 21.233611111,
+          "longitude": 72.855277777
+        }
+      },
+      {
+        "type": "stoppage",
+        "stationCode": "ST",
+        "stationName": "SURAT",
+        "stationNameHindi": "सूरत",
+        "distanceKm": "229",
+        "platform": "2",
+        "arrival": {
+          "scheduled": "18:10 17-Dec",
+          "actual": "18:28 17-Dec",
+          "delay": "00:18"
+        },
+        "departure": {
+          "scheduled": "18:15 17-Dec",
+          "actual": "18:33 17-Dec",
+          "delay": "00:18"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 21.206568,
+          "longitude": 72.840793
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "UDN",
+        "stationName": "UDHNA JN",
+        "distanceKm": "233",
+        "arrival": {
+          "scheduled": "18:17"
+        },
+        "departure": {
+          "scheduled": "18:17"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 21.171156,
+          "longitude": 72.851461
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "BHET",
+        "stationName": "BHESTAN",
+        "distanceKm": "238",
+        "arrival": {
+          "scheduled": "18:20"
+        },
+        "departure": {
+          "scheduled": "18:20"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 21.1225,
+          "longitude": 72.863333333
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "SCH",
+        "stationName": "SACHIN",
+        "distanceKm": "244",
+        "arrival": {
+          "scheduled": "18:24"
+        },
+        "departure": {
+          "scheduled": "18:24"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 21.077673,
+          "longitude": 72.874083
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "MRL",
+        "stationName": "MAROLI",
+        "distanceKm": "250",
+        "arrival": {
+          "scheduled": "18:28"
+        },
+        "departure": {
+          "scheduled": "18:28"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 21.020555555,
+          "longitude": 72.890277777
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "NVS",
+        "stationName": "NAVSARI",
+        "distanceKm": "258",
+        "arrival": {
+          "scheduled": "18:34"
+        },
+        "departure": {
+          "scheduled": "18:34"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 20.946851,
+          "longitude": 72.914294
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "GNST",
+        "stationName": "GANDHI SMRITI",
+        "distanceKm": "262",
+        "arrival": {
+          "scheduled": "18:36"
+        },
+        "departure": {
+          "scheduled": "18:36"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 20.920848,
+          "longitude": 72.921021
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "HXR",
+        "stationName": "HANSAPORE",
+        "distanceKm": "264",
+        "arrival": {
+          "scheduled": "18:38"
+        },
+        "departure": {
+          "scheduled": "18:38"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 20.906927,
+          "longitude": 72.926044
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "VDH",
+        "stationName": "VEDCHHA",
+        "distanceKm": "267",
+        "arrival": {
+          "scheduled": "18:40"
+        },
+        "departure": {
+          "scheduled": "18:40"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 20.874651,
+          "longitude": 72.936415
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "ACL",
+        "stationName": "ANCHELI",
+        "distanceKm": "270",
+        "arrival": {
+          "scheduled": "18:42"
+        },
+        "departure": {
+          "scheduled": "18:42"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 20.845167,
+          "longitude": 72.944978
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "AML",
+        "stationName": "AMALSAD",
+        "distanceKm": "274",
+        "arrival": {
+          "scheduled": "18:44"
+        },
+        "departure": {
+          "scheduled": "18:44"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 20.8117821,
+          "longitude": 72.9559598
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "BIM",
+        "stationName": "BILIMORA JN",
+        "distanceKm": "279",
+        "arrival": {
+          "scheduled": "18:48"
+        },
+        "departure": {
+          "scheduled": "18:48"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 20.7664,
+          "longitude": 72.9699
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "JRS",
+        "stationName": "JORAVASAN",
+        "distanceKm": "284",
+        "arrival": {
+          "scheduled": "18:51"
+        },
+        "departure": {
+          "scheduled": "18:51"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 20.729778,
+          "longitude": 72.96576
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "DGI",
+        "stationName": "DUNGRI",
+        "distanceKm": "289",
+        "arrival": {
+          "scheduled": "18:54"
+        },
+        "departure": {
+          "scheduled": "18:54"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 20.687777777,
+          "longitude": 72.949166666
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "BL",
+        "stationName": "VALSAD",
+        "distanceKm": "298",
+        "arrival": {
+          "scheduled": "19:00"
+        },
+        "departure": {
+          "scheduled": "19:00"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 20.6085595,
+          "longitude": 72.9335291
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "ATUL",
+        "stationName": "ATUL",
+        "distanceKm": "304",
+        "arrival": {
+          "scheduled": "19:04"
+        },
+        "departure": {
+          "scheduled": "19:04"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 20.5475,
+          "longitude": 72.927777777
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "PAD",
+        "stationName": "PARDI",
+        "distanceKm": "308",
+        "arrival": {
+          "scheduled": "19:07"
+        },
+        "departure": {
+          "scheduled": "19:07"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 20.513888888,
+          "longitude": 72.924444444
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "UVD",
+        "stationName": "UDVADA",
+        "distanceKm": "314",
+        "arrival": {
+          "scheduled": "19:11"
+        },
+        "departure": {
+          "scheduled": "19:11"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 20.462222222,
+          "longitude": 72.919166666
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "BAGD",
+        "stationName": "BAGWADA",
+        "distanceKm": "317",
+        "arrival": {
+          "scheduled": "19:13"
+        },
+        "departure": {
+          "scheduled": "19:13"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 20.43948,
+          "longitude": 72.916866
+        }
+      },
+      {
+        "type": "stoppage",
+        "stationCode": "VAPI",
+        "stationName": "VAPI",
+        "stationNameHindi": "वापी",
+        "distanceKm": "324",
+        "platform": "2",
+        "arrival": {
+          "scheduled": "19:18 17-Dec",
+          "actual": "19:38 17-Dec",
+          "delay": "00:20"
+        },
+        "departure": {
+          "scheduled": "19:20 17-Dec",
+          "actual": "19:40 17-Dec",
+          "delay": "00:20"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 20.3734,
+          "longitude": 72.9084
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "KEB",
+        "stationName": "KARAMBELI",
+        "distanceKm": "330",
+        "arrival": {
+          "scheduled": "19:23"
+        },
+        "departure": {
+          "scheduled": "19:23"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 20.316435,
+          "longitude": 72.901534
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "BLD",
+        "stationName": "BHILAD",
+        "distanceKm": "335",
+        "arrival": {
+          "scheduled": "19:27"
+        },
+        "departure": {
+          "scheduled": "19:27"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 20.2753232,
+          "longitude": 72.887446
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "SJN",
+        "stationName": "SANJAN",
+        "distanceKm": "346",
+        "arrival": {
+          "scheduled": "19:34"
+        },
+        "departure": {
+          "scheduled": "19:34"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 20.192222222,
+          "longitude": 72.821388888
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "UBR",
+        "stationName": "UMBARGAM ROAD",
+        "distanceKm": "352",
+        "arrival": {
+          "scheduled": "19:37"
+        },
+        "departure": {
+          "scheduled": "19:37"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 20.153499,
+          "longitude": 72.790821
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "BRRD",
+        "stationName": "BORDI ROAD",
+        "distanceKm": "356",
+        "arrival": {
+          "scheduled": "19:40"
+        },
+        "departure": {
+          "scheduled": "19:40"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 20.122424,
+          "longitude": 72.766138
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "GVD",
+        "stationName": "GHOLVAD",
+        "distanceKm": "361",
+        "arrival": {
+          "scheduled": "19:43"
+        },
+        "departure": {
+          "scheduled": "19:43"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 20.08688,
+          "longitude": 72.737991
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "DRD",
+        "stationName": "DAHANU ROAD",
+        "distanceKm": "372",
+        "arrival": {
+          "scheduled": "19:50"
+        },
+        "departure": {
+          "scheduled": "19:50"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 19.991217,
+          "longitude": 72.743368
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "VGN",
+        "stationName": "VANGAON",
+        "distanceKm": "384",
+        "arrival": {
+          "scheduled": "19:58"
+        },
+        "departure": {
+          "scheduled": "19:58"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 19.882845,
+          "longitude": 72.763185
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "BOR",
+        "stationName": "BOISAR",
+        "distanceKm": "393",
+        "arrival": {
+          "scheduled": "20:04"
+        },
+        "departure": {
+          "scheduled": "20:04"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 19.7985273,
+          "longitude": 72.761899
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "UOI",
+        "stationName": "UMROLI",
+        "distanceKm": "399",
+        "arrival": {
+          "scheduled": "20:07"
+        },
+        "departure": {
+          "scheduled": "20:07"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 19.754447,
+          "longitude": 72.760337
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "PLG",
+        "stationName": "PALGHAR",
+        "distanceKm": "405",
+        "arrival": {
+          "scheduled": "20:11"
+        },
+        "departure": {
+          "scheduled": "20:11"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 19.698038,
+          "longitude": 72.77248
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "KLV",
+        "stationName": "KELVA ROAD",
+        "distanceKm": "413",
+        "arrival": {
+          "scheduled": "20:16"
+        },
+        "departure": {
+          "scheduled": "20:16"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 19.624601,
+          "longitude": 72.790821
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "SAH",
+        "stationName": "SAPHALE",
+        "distanceKm": "419",
+        "arrival": {
+          "scheduled": "20:20"
+        },
+        "departure": {
+          "scheduled": "20:20"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 19.576592,
+          "longitude": 72.821826
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "VTN",
+        "stationName": "VAITARNA",
+        "distanceKm": "427",
+        "arrival": {
+          "scheduled": "20:25"
+        },
+        "departure": {
+          "scheduled": "20:25"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 19.517672,
+          "longitude": 72.849578
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "VR",
+        "stationName": "VIRAR",
+        "distanceKm": "436",
+        "arrival": {
+          "scheduled": "20:31"
+        },
+        "departure": {
+          "scheduled": "20:31"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 19.454407,
+          "longitude": 72.811737
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "NSP",
+        "stationName": "NALLA SOPARA",
+        "distanceKm": "440",
+        "arrival": {
+          "scheduled": "20:33"
+        },
+        "departure": {
+          "scheduled": "20:33"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 19.418238,
+          "longitude": 72.819464
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "BSR",
+        "stationName": "VASAI ROAD",
+        "distanceKm": "444",
+        "arrival": {
+          "scheduled": "20:36"
+        },
+        "departure": {
+          "scheduled": "20:36"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 19.3824486,
+          "longitude": 72.8322217
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "NIG",
+        "stationName": "NAIGAON",
+        "distanceKm": "448",
+        "arrival": {
+          "scheduled": "20:39"
+        },
+        "departure": {
+          "scheduled": "20:39"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 19.350875,
+          "longitude": 72.845954
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "BYR",
+        "stationName": "BHAYANDAR",
+        "distanceKm": "453",
+        "arrival": {
+          "scheduled": "20:42"
+        },
+        "departure": {
+          "scheduled": "20:42"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 19.311766,
+          "longitude": 72.853039
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "MIRA",
+        "stationName": "MIRA ROAD",
+        "distanceKm": "456",
+        "arrival": {
+          "scheduled": "20:44"
+        },
+        "departure": {
+          "scheduled": "20:44"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 19.280299,
+          "longitude": 72.856072
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "DIC",
+        "stationName": "DAHISAR",
+        "distanceKm": "460",
+        "arrival": {
+          "scheduled": "20:46"
+        },
+        "departure": {
+          "scheduled": "20:46"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 19.250166,
+          "longitude": 72.859587
+        }
+      },
+      {
+        "type": "stoppage",
+        "stationCode": "BVI",
+        "stationName": "BORIVALI",
+        "stationNameHindi": "बोरिवली",
+        "distanceKm": "462",
+        "platform": "7",
+        "arrival": {
+          "scheduled": "20:48 17-Dec",
+          "actual": "20:59 17-Dec",
+          "delay": "00:11"
+        },
+        "departure": {
+          "scheduled": "20:50 17-Dec",
+          "actual": "21:00 17-Dec",
+          "delay": "00:10"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 19.228739,
+          "longitude": 72.856412
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "KILE",
+        "stationName": "KANDIVLI",
+        "distanceKm": "465",
+        "arrival": {
+          "scheduled": "20:55"
+        },
+        "departure": {
+          "scheduled": "20:55"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 19.204551,
+          "longitude": 72.852098
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "MDD",
+        "stationName": "MALAD",
+        "distanceKm": "467",
+        "arrival": {
+          "scheduled": "20:59"
+        },
+        "departure": {
+          "scheduled": "20:59"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 19.187089,
+          "longitude": 72.84917
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "GMN",
+        "stationName": "GOREGOAN",
+        "distanceKm": "469",
+        "arrival": {
+          "scheduled": "21:03"
+        },
+        "departure": {
+          "scheduled": "21:03"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 19.164447,
+          "longitude": 72.849389
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "RMAR",
+        "stationName": "RAM MANDIR",
+        "distanceKm": "471",
+        "arrival": {
+          "scheduled": "21:07"
+        },
+        "departure": {
+          "scheduled": "21:07"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 19.151006,
+          "longitude": 72.850144
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "JOS",
+        "stationName": "JOGESHVARI",
+        "distanceKm": "472",
+        "arrival": {
+          "scheduled": "21:08"
+        },
+        "departure": {
+          "scheduled": "21:08"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 19.136551,
+          "longitude": 72.849066
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "ADH",
+        "stationName": "ANDHERI",
+        "distanceKm": "474",
+        "arrival": {
+          "scheduled": "21:12"
+        },
+        "departure": {
+          "scheduled": "21:12"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 19.119167,
+          "longitude": 72.846944
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "VLP",
+        "stationName": "VILLE PARLE",
+        "distanceKm": "476",
+        "arrival": {
+          "scheduled": "21:16"
+        },
+        "departure": {
+          "scheduled": "21:16"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 19.099274,
+          "longitude": 72.84363
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "STC",
+        "stationName": "SANTA CRUZ",
+        "distanceKm": "478",
+        "arrival": {
+          "scheduled": "21:20"
+        },
+        "departure": {
+          "scheduled": "21:20"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 19.082018,
+          "longitude": 72.841339
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "KHAR",
+        "stationName": "KHAR",
+        "distanceKm": "480",
+        "arrival": {
+          "scheduled": "21:24"
+        },
+        "departure": {
+          "scheduled": "21:24"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 19.069166,
+          "longitude": 72.840078
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "BA",
+        "stationName": "BANDRA",
+        "distanceKm": "481",
+        "arrival": {
+          "scheduled": "21:26"
+        },
+        "departure": {
+          "scheduled": "21:26"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 19.05445443,
+          "longitude": 72.84045439
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "MM",
+        "stationName": "MAHIM JN",
+        "distanceKm": "483",
+        "arrival": {
+          "scheduled": "21:29"
+        },
+        "departure": {
+          "scheduled": "21:29"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 19.040547,
+          "longitude": 72.846876
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "MRU",
+        "stationName": "BMBY MATUNGA RD",
+        "distanceKm": "484",
+        "arrival": {
+          "scheduled": "21:31"
+        },
+        "departure": {
+          "scheduled": "21:31"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 19.028606,
+          "longitude": 72.847143
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "DDR",
+        "stationName": "DADAR",
+        "distanceKm": "486",
+        "arrival": {
+          "scheduled": "21:35"
+        },
+        "departure": {
+          "scheduled": "21:35"
+        },
+        "status": "passed",
+        "coordinates": {
+          "latitude": 19.018335,
+          "longitude": 72.843214
+        }
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "PBHD",
+        "stationName": "PBHD",
+        "distanceKm": "487",
+        "arrival": {
+          "scheduled": "21:37"
+        },
+        "departure": {
+          "scheduled": "21:37"
+        },
+        "status": "passed",
+        "coordinates": null
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "PL",
+        "stationName": "PL",
+        "distanceKm": "488",
+        "arrival": {
+          "scheduled": "21:39"
+        },
+        "departure": {
+          "scheduled": "21:39"
+        },
+        "status": "passed",
+        "coordinates": null
+      },
+      {
+        "type": "intermediate",
+        "stationCode": "MX",
+        "stationName": "MX",
+        "distanceKm": "490",
+        "arrival": {
+          "scheduled": "21:43"
+        },
+        "departure": {
+          "scheduled": "21:43"
+        },
+        "status": "passed",
+        "coordinates": null
+      },
+      {
+        "type": "stoppage",
+        "stationCode": "MMCT",
+        "stationName": "MUMBAI CENTRAL",
+        "stationNameHindi": "मुम्बई सेन्ट्रल",
+        "distanceKm": "491",
+        "platform": "1",
+        "arrival": {
+          "scheduled": "21:45 17-Dec",
+          "actual": "21:49 17-Dec",
+          "delay": "00:04"
+        },
+        "departure": {
+          "scheduled": "DSTN",
+          "actual": "DSTN",
+          "delay": ""
+        },
+        "status": "current",
+        "coordinates": {
+          "latitude": 18.970727,
+          "longitude": 72.819443
+        }
+      }
+    ],
+    "coachPosition": [
+      {
+        "type": "ENG",
+        "number": "ENG",
+        "position": "0",
+        "coachClass": "ENG"
+      },
+      {
+        "type": "EV1",
+        "number": "EV1",
+        "position": "1",
+        "coachClass": "EV"
+      },
+      {
+        "type": "LPR",
+        "number": "LPR",
+        "position": "2",
+        "coachClass": "LPR"
+      },
+      {
+        "type": "EC",
+        "number": "E3",
+        "position": "3",
+        "coachClass": "EC"
+      },
+      {
+        "type": "EC",
+        "number": "E2",
+        "position": "4",
+        "coachClass": "EC"
+      },
+      {
+        "type": "EC",
+        "number": "E1",
+        "position": "5",
+        "coachClass": "EC"
+      },
+      {
+        "type": "K1",
+        "number": "K1",
+        "position": "6",
+        "coachClass": "EA"
+      },
+      {
+        "type": "CC",
+        "number": "C14",
+        "position": "7",
+        "coachClass": "CC"
+      },
+      {
+        "type": "CC",
+        "number": "C13",
+        "position": "8",
+        "coachClass": "CC"
+      },
+      {
+        "type": "CC",
+        "number": "C12",
+        "position": "9",
+        "coachClass": "CC"
+      },
+      {
+        "type": "CC",
+        "number": "C11",
+        "position": "10",
+        "coachClass": "CC"
+      },
+      {
+        "type": "CC",
+        "number": "C10",
+        "position": "11",
+        "coachClass": "CC"
+      },
+      {
+        "type": "CC",
+        "number": "C9",
+        "position": "12",
+        "coachClass": "CC"
+      },
+      {
+        "type": "CC",
+        "number": "C8",
+        "position": "13",
+        "coachClass": "CC"
+      },
+      {
+        "type": "CC",
+        "number": "C7",
+        "position": "14",
+        "coachClass": "CC"
+      },
+      {
+        "type": "CC",
+        "number": "C6",
+        "position": "15",
+        "coachClass": "CC"
+      },
+      {
+        "type": "CC",
+        "number": "C5",
+        "position": "16",
+        "coachClass": "CC"
+      },
+      {
+        "type": "CC",
+        "number": "C4",
+        "position": "17",
+        "coachClass": "CC"
+      },
+      {
+        "type": "CC",
+        "number": "C3",
+        "position": "18",
+        "coachClass": "CC"
+      },
+      {
+        "type": "CC",
+        "number": "C2",
+        "position": "19",
+        "coachClass": "CC"
+      },
+      {
+        "type": "CC",
+        "number": "C1",
+        "position": "20",
+        "coachClass": "CC"
+      },
+      {
+        "type": "LPR",
+        "number": "LPR",
+        "position": "21",
+        "coachClass": "LPR"
+      },
+      {
+        "type": "EV2",
+        "number": "EV2",
+        "position": "22",
+        "coachClass": "EV"
+      }
+    ]
+  }
+}

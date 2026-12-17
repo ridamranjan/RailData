@@ -5,6 +5,7 @@ const trains=require("./api/v1/train-information/request").providers;
 const stations=require("./api/v1/station-timetable/request").providers;
 
 const samples={
+    "coach-layout":"/SL-72?seat=7",
     "average-train-delay":"/12345",
     "train-history":"/12345",
     "station-routes":"/HWH/BHP?via=BWN",
@@ -28,7 +29,14 @@ function catalog() {
         if (page.badge==="Planned") planned.push(page.title);
         if (page.badge!=="GET") continue;
         const add=(type,suffix)=>checks.push({slug,title:page.title,type,path:"/api/v1/"+slug+suffix});
-        if (Object.hasOwn(samples,slug)) add("Default",samples[slug]);
+        if (slug==="coach-layout") {
+            add("Seat map",samples[slug]);
+            for (const name of require("./api/v1/coach-layout/live").providers)
+                add("Live · "+name,"/request/"+name+"/12010");
+        } else if (slug==="live-train-status") {
+            for (const provider of [...require("./api/v1/live-train-status/request").providers,"Sequential"])
+                add(provider,"/request/"+provider+"/12345");
+        } else if (Object.hasOwn(samples,slug)) add("Default",samples[slug]);
         else {
             const board=slug==="station-timetable";
             if (!board) add("Saved Consensus","/database/Consensus/12345");

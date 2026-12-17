@@ -1,8 +1,16 @@
 # RailData
 
+[Coach layout](http://127.0.0.1:3000/api-docs/coach-layout) supports standard seat maps such as `GET /api/v1/coach-layout/SL-72?seat=7`. For a train formation use `GET /api/v1/coach-layout/request/:provider/12010`. NTES returns dated coach positions with an optional `?date=YYYY-MM-DD`. EaseMyTrip returns coaches with seat map labels. TrainMate returns an ordered sequence. Each source is queried independently. Successful formations are cached in `database/coach-layout.sqlite` for 15 minutes per train and journey date on NTES and 24 hours per train on EaseMyTrip and TrainMate. Concurrent identical requests share a lookup. Seat maps are illustrative and do not show availability.
+
 RailData provides Indian train schedules from five providers. Consensus combines their results into one timetable. The playground’s Comparison tab shows which sources supplied each field in the stored combination.
 
-The [Node.js app](RailData/) supports **Train information** for full schedules, **Train by number** for summaries, **Trains by name** for name searches, **Trains by category** for train types and **Train autocomplete** for suggestions. Use **Station by code** for an exact lookup, **Stations by name** for a name search, **Station autocomplete** for suggestions and **Station amenities** for facilities. All lookups except Train information and Station timetable use **Default** in the playground. The playground lists 24 endpoints, including 7 planned operations.
+The [Node.js app](RailData/) supports **Train information** for full schedules, **Train by number** for summaries, **Trains by name** for name searches, **Trains by category** for train types and **Train autocomplete** for suggestions. Use **Station by code** for an exact lookup, **Stations by name** for a name search, **Station autocomplete** for suggestions and **Station amenities** for facilities. All lookups except Train information, Live train status and Station timetable use **Default** in the playground. The playground lists 24 endpoints, including 6 planned operations.
+
+## Live train status
+
+[Live train status](http://127.0.0.1:3000/api-docs/live-train-status) accepts `GET /api/v1/live-train-status/request/NTES/12345`. The short route `/api/v1/live-train-status/12345` defaults to NTES. Sequential tries NTES, RailYatri, WhereIsMyTrain and RailTribe in order until one succeeds. Each attempt counts once. NTES and RailYatri include pass-through stations. RailTribe reports scheduled halts. WhereIsMyTrain uses the latest undated timeline from [whereismytrain.org.in](https://whereismytrain.org.in/status/22828-22828-puri-weekly-sf-express), which may be partial.
+
+Optional `?date=YYYY-MM-DD` selects the origin date in India, today through four days ago. Explicit dates exclude WhereIsMyTrain. Times are IST. Positions are last reports. Missing values are null. NTES returns a station timeline with one-based current position, distance progress and bilingual names where available. Upcoming actual times are forecasts. Intermediate schedules are interpolated by distance. Completed journeys count the destination as passed and retain its current marker. Spot Your Train supplies the dated update time and coach formation alongside the full route. Unpublished coach fields are omitted. Missing coach positions return an empty array and unavailable update times return null. Other providers return a route with signed delays in minutes.
 
 ## Train history
 

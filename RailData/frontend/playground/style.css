@@ -425,3 +425,29 @@ nav{gap:10px;font-size:12px}nav .brand{font-size:16px;gap:4px}nav img{width:28px
 :is(.delayStop,.delayStats) .late {color:#d97706}
 :is(.delayStop,.delayStats) .early {color:#059669}
 @media(max-width:760px){.delayStop {grid-template-columns:1fr 1fr}.delayStop b {grid-column:1/-1}}
+.liveRoute {margin:16px 0 0 8px;border-left:2px solid #96a8c955}
+.liveStop {position:relative;padding:12px 16px;line-height:1.65;font-variant-numeric:tabular-nums}
+.liveStop small {display:block;opacity:.8}
+.liveStop::before {content:"";position:absolute;top:18px;left:-6px;width:10px;height:10px;background:#94a3b8;border-radius:50%}
+.liveStop.passing {font-size:.86em;padding-block:6px}
+.liveStop.passing::before {width:6px;height:6px;left:-4px;top:13px}
+.liveStop.passed::before {background:#059669}
+.liveStop.current {background:#3b82f61a;border-radius:0 12px 12px 0}
+.liveStop.current::before {background:#2563eb;box-shadow:0 0 0 5px #2563eb33}
+.liveGroupLabel {padding:9px 16px;font-size:12px;font-weight:600;color:inherit;opacity:.8}
+summary.liveGroupLabel {cursor:pointer}
+summary.liveGroupLabel:hover,summary.liveGroupLabel:focus-visible {background:#3b82f610;opacity:1}
+
+.coachMap{display:grid;gap:7px;margin:14px auto;max-width:680px;padding:12px 6px;border:1px solid var(--border);border-radius:18px;background:#f6f9ff}
+.coachRow{display:grid;gap:clamp(2px,.4vw,6px);align-items:center;text-align:center}
+.coachRow>small{color:var(--muted);font-size:10px;text-transform:uppercase}
+.coachRow .coachSeat{display:grid;justify-items:center;gap:1px;min-width:0;padding:6px 0;background:white;color:var(--ink);border:1px solid #cddaf0;border-bottom-width:3px;border-radius:7px;cursor:pointer;font:600 13px var(--mono)}
+.coachRow .coachSeat small{font:10px var(--mono);color:inherit}
+.coachRow .coachSeat:hover{border-color:var(--blue)}
+.coachRow .coachSeat[aria-pressed=true]{background:var(--blue);color:white;border-color:#163fbf}
+.coachSummary{background:#eef3ff;padding:10px 14px;border-radius:9px;color:#193eac;font-weight:600}
+
+.formation{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin:18px 0}
+.formation>div{display:grid;text-align:center;padding:10px 4px;background:#f3f7ff;border:1px solid var(--border);border-top:4px solid var(--blue);border-radius:9px}
+.formation b{font:700 18px var(--mono);color:#153fa7}
+.formation small{font-size:11px;color:var(--muted);overflow-wrap:anywhere}

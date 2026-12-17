@@ -44,10 +44,26 @@ for (const button of document.querySelectorAll("[data-copy]")) {
     };
 }
 
+const liveStandard=document.getElementById("liveStandard");
+const initialSample=document.getElementById("response")?.textContent;
 const providerButtons = document.querySelectorAll("[data-provider]");
 for (const button of providerButtons) {
     button.onclick = () => {
         const provider = button.dataset.provider;
+        if (liveStandard) {
+            const sample=JSON.parse(liveStandard.content.textContent);
+            const d=sample.data;
+            d.provider=provider;
+            if (["RailTribe","WhereIsMyTrain"].includes(provider)) {
+                d.route=d.route.filter(s=>s.isHalt);
+                d.currentStation=d.route.at(-1);
+                d.intermediateCount=0;
+                d.totalStations=d.route.length;
+            }
+            if (provider==="WhereIsMyTrain") d.journeyDate=null;
+            document.getElementById("response").textContent=["NTES","Sequential"].includes(provider)
+                ? initialSample : JSON.stringify(sample,null,2);
+        }
         for (const choice of providerButtons) choice.setAttribute("aria-pressed",String(choice === button));
         for (const block of document.querySelectorAll("#docRoute, [data-example]")) {
             block.textContent = block.textContent.replace(/\/request\/[^/]+\//, "/request/" + provider + "/");

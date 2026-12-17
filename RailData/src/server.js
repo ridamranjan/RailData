@@ -10,10 +10,13 @@ const cancellations = require("./api/v1/cancelled-trains/request");
 const stationAmenities = require("./api/v1/station-amenities/request");
 const timetable = require("./api/v1/station-timetable/request");
 const stationLocation = require("./api/v1/station-location-on-map/request");
+const liveCoach=require("./api/v1/coach-layout/live");
+const coachLayout = require("./api/v1/coach-layout/request");
 const stationByCode = require("./api/v1/station-by-code/request");
 const stationRoutes = require("./api/v1/station-routes/request");
 const betweenStations = require("./api/v1/trains-between-stations/request");
 const averageDelay = require("./api/v1/average-train-delay/request");
+const liveStatus = require("./api/v1/live-train-status/request");
 const trainHistory = require("./api/v1/train-history/request");
 const byCategory = require("./api/v1/trains-by-category/request");
 const directorySearches = new Map([
@@ -59,6 +62,7 @@ for (const slug of docs.pages.keys()) {
 function createTrainServer({ databaseFile, refreshManager } = {}) {
     let refresh = refreshManager;
     const logs = createLogs(databaseFile ? ":memory:" : undefined);
+    const coachCache=require("./api/v1/coach-layout/database")(databaseFile);
     const timetableDb = databaseFile === ":memory:" ? new (require("node:sqlite").DatabaseSync)(":memory:") : databaseFile;
     const server = createServer(async (req, res) => {
         const controller = new AbortController();
@@ -85,15 +89,17 @@ function createTrainServer({ databaseFile, refreshManager } = {}) {
                 res.setHeader("Cache-Control","no-store");
                 return res.end(JSON.stringify(refresh.snapshot()));
             }
-            const match = path.match(/^\/api\/v1\/(train-information|train-history|average-train-delay|train-by-number|trains-by-name|trains-by-category|train-autocomplete|station-autocomplete|stations-by-name|station-by-code|station-location-on-map|station-timetable|station-amenities)\/(?:(request|database)\/([^/]+)\/)?([^/]+)\/?$/);
+            const match = path.match(/^\/api\/v1\/(train-information|coach-layout|live-train-status|train-history|average-train-delay|train-by-number|trains-by-name|trains-by-category|train-autocomplete|station-autocomplete|stations-by-name|station-by-code|station-location-on-map|station-timetable|station-amenities)\/(?:(request|database)\/([^/]+)\/)?([^/]+)\/?$/);
             const [, endpoint, mode, requestedProvider, value] = match ?? [];
+            const coach = endpoint==="coach-layout";
+            const live = endpoint==="live-train-status";
             const historical = endpoint==="train-history" || endpoint==="average-train-delay";
             const suggest = directorySearches.has(endpoint);
             const isLocation = endpoint === "station-location-on-map";
             const exactStation = isLocation || endpoint === "station-by-code" || endpoint === "station-timetable";
             const isBoard = endpoint === "station-timetable";
             const boardProvider = isBoard ? requestedProvider ?? new URLSearchParams(req.url.slice(path.length)).get("provider") ?? "NTES" : null;
-            if ((suggest || exactStation || historical) && mode && !(isBoard && mode === "request")) throw new ApiError("NOT_FOUND");
+            if ((coach && mode!=="request" || suggest || exactStation || historical) && mode && !(isBoard && mode === "request")) throw new ApiError("NOT_FOUND");
             const provider = requestedProvider?.toLowerCase() === "fallback" ? "Seqential" : requestedProvider;
             const request = endpoint === "station-amenities" ? stationAmenities : endpoint === "trains-by-name" ? byName : endpoint === "train-by-number" ? byNumber : schedules;
             const preview = path.match(/^\/playground\/suggestions\/(train-autocomplete|station-autocomplete)\/([^/]+)$/);
@@ -101,13 +107,14 @@ function createTrainServer({ databaseFile, refreshManager } = {}) {
             const nameComparison = path.match(/^\/playground\/comparison\/trains-by-name\/([^/]+)$/);
             const comparison = path.match(/^\/playground\/comparison\/(\d{5})$/);
             const providerLog = [];
-            let usage = historical || exactStation || suggest || request === byName ? 0 : null;
+            let usage = coach || live || historical || exactStation || suggest || request === byName ? 0 : null;
             if (match) {
                 const start = performance.now();
-                const safePath = "/api/v1/" + endpoint + "/" + (isBoard ? "request/" +
+                const safePath = "/api/v1/" + endpoint + "/" + (live ? "request/"+
+                    ([...liveStatus.providers,"Sequential"].find(p=>p.toLowerCase()===(requestedProvider??"NTES").toLowerCase())??"unknown")+"/" : isBoard ? "request/" +
                     ([...timetable.providers,"Consensus","Sequential"].find(p=>p.toLowerCase()===boardProvider.toLowerCase()) ?? "unknown") + "/" : mode ? mode + "/" +
-                    ([...request.providers,"Consensus","Seqential"].find(p=>p.toLowerCase()===provider.toLowerCase()) ?? "unknown") + "/" : "") +
-                    (exactStation || request === stationAmenities ? (/^[a-zA-Z][a-zA-Z0-9]{0,4}$/.test(value) ? value.toUpperCase() : "invalid") : suggest ? ":query" : request === byName ? ":name" : /^\d{5}$/.test(value) ? value : "invalid");
+                    (coach ? liveCoach.provider(provider) ?? "unknown" : [...request.providers,"Consensus","Seqential"].find(p=>p.toLowerCase()===provider.toLowerCase()) ?? "unknown") + "/" : "") +
+                    (coach && !mode ? (/^[a-z0-9]{2}(-\d\d)?$/i.test(value)?value.toUpperCase():"invalid") : exactStation || request === stationAmenities ? (/^[a-zA-Z][a-zA-Z0-9]{0,4}$/.test(value) ? value.toUpperCase() : "invalid") : suggest ? ":query" : request === byName ? ":name" : /^\d{5}$/.test(value) ? value : "invalid");
                 res.once("finish", () => logs.record(safePath, res.statusCode, performance.now()-start, providerLog, usage));
             }
             const reportPath = path.replace(/\/$/,"");
@@ -118,6 +125,15 @@ function createTrainServer({ databaseFile, refreshManager } = {}) {
             if (req.method !== "GET") {
                 res.setHeader("Allow", "GET");
                 throw new ApiError("METHOD_NOT_ALLOWED");
+            }
+            if (coach) {
+                res.setHeader("X-API-Usage","0");
+                const params=new URLSearchParams(req.url.slice(path.length));
+                if (!mode && (params.size>1 || (params.size && !params.has("seat")))) throw new ApiError("BAD_REQUEST");
+                const result=mode ? await liveCoach(provider,value,params,controller.signal,coachCache) : coachLayout(value,params.get("seat") ?? undefined);
+                usage=1;
+                res.setHeader("X-API-Usage","1");
+                return res.end(JSON.stringify(result));
             }
             if (between) {
                 const start=performance.now();
@@ -134,6 +150,21 @@ function createTrainServer({ databaseFile, refreshManager } = {}) {
                 const result=lookup(from,to,{databaseFile,via:params.get("via")??undefined,date:params.get("date")??undefined});
                 usage=result.data.count ? 1 : 0;
                 res.setHeader("X-API-Usage",String(usage));
+                return res.end(JSON.stringify(result));
+            }
+            if (live) {
+                res.setHeader("Cache-Control","no-store");
+                if (mode==="database") throw new ApiError("NOT_FOUND");
+                const params=new URLSearchParams(req.url.slice(path.length));
+                if (params.size && (params.size!==1 || !params.has("date"))) throw new ApiError("BAD_REQUEST");
+                let result;
+                try {
+                    result=await liveStatus(value,{databaseFile,provider:requestedProvider,date:params.get("date")??undefined,
+                        providerLog,signal:controller.signal});
+                } finally {
+                    usage=providerLog.length;
+                    res.setHeader("X-API-Usage",String(usage));
+                }
                 return res.end(JSON.stringify(result));
             }
             if (historical) {
@@ -180,6 +211,7 @@ function createTrainServer({ databaseFile, refreshManager } = {}) {
                     }
                     if (slug !== undefined) content = docs.render(content,slug);
                     if (name === "index.html") {
+                        content=content.replace("<!-- layouts -->",coachLayout.variants.map(v=>"<option>"+v+"</option>").join(""));
                         content=content.replace("CATEGORY_ALIASES",byCategory.categories.join(" ")).replace("<!-- categories -->",byCategory.categories.map(value=>
                             `<option value="${value}">${value.replaceAll("-"," ").replace(/\b[a-z]/g,c=>c.toUpperCase())}</option>`).join(""));
                         const examples = JSON.stringify(docs.exampleData).replaceAll("&","&amp;").replaceAll("<","&lt;");
@@ -263,6 +295,7 @@ function createTrainServer({ databaseFile, refreshManager } = {}) {
         }
     });
     if (databaseFile === ":memory:") server.once("close",()=>timetableDb.close());
+    server.once("close",coachCache.close);
     server.once("close",logs.close);
     return server;
 }

@@ -42,5 +42,5 @@ module.exports = async function formRequest(query, fields, { signal, timeoutMs =
 
     const form = new URLSearchParams(fields);
     form.append(token[0],token[1]);
-    return send((query.subOpt === "fullR" ? "tr?" : "q?") + new URLSearchParams(query), form);
+    return send((["fullR","FindRunningInstance"].includes(query.subOpt) ? "tr?" : "q?") + new URLSearchParams(query), form);
 };

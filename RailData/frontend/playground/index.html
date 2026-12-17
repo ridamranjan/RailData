@@ -85,6 +85,7 @@
 </div></fieldset>
 <fieldset id="endpointType"><legend>Endpoint type <span id="typeStatus" class="availability" role="status"></span></legend>
 <div class="choices">
+<label id="layoutMode" hidden><input type="radio" name="mode" value="layout"><span data-icon="layers">Seat map</span></label>
 <label><input type="radio" name="mode" value="combined" checked><span data-icon="layers">Combined</span></label>
 <label><input type="radio" name="mode" value="seqential"><span data-icon="signal">Seqential</span></label>
 <label><input type="radio" name="mode" value="request"><span data-icon="signal" id="requestLabel">Live provider</span></label>
@@ -101,6 +102,13 @@
 <label><input type="radio" name="source" value="ConfirmTKT"><span data-icon="ticket">ConfirmTKT</span></label>
 <label><input type="radio" name="source" value="eRail"><span data-icon="track">eRail</span></label>
 </div></fieldset>
+<fieldset id="liveField" hidden><legend>Live status provider</legend><div class="choices">
+<label><input type="radio" name="liveSource" value="NTES" checked><span data-icon="train">NTES</span></label>
+<label><input type="radio" name="liveSource" value="RailYatri"><span data-icon="pin">RailYatri</span></label>
+<label><input type="radio" name="liveSource" value="WhereIsMyTrain"><span data-icon="pin">Where Is My Train · latest</span></label>
+<label><input type="radio" name="liveSource" value="RailTribe"><span data-icon="station">RailTribe</span></label>
+</div></fieldset>
+<label id="liveDateField" hidden>Origin date (IST, defaults to today)<input type="date" id="liveDate" disabled></label>
 <label id="trainField">Train number<input id="number" value="12345" required pattern="[0-9]{5}" maxlength="5" inputmode="numeric" autocomplete="off" title="Enter a five-digit train number"></label>
 <div id="routeFields" hidden>
 <div class="routePair">
@@ -127,6 +135,15 @@
 <datalist id="stationSuggestions"></datalist>
 <label id="suggestField" hidden>Train name or number<input id="suggestQuery" list="trainSuggestions" value="208" maxlength="160" required autocomplete="off" placeholder="Try 208 or PURI" disabled></label>
 <datalist id="trainSuggestions"></datalist>
+<fieldset id="coachProviders" hidden><legend>Coach provider</legend><div class="choices">
+<label><input type="radio" name="coachProvider" value="NTES" checked><span data-icon="station">NTES</span></label>
+<label><input type="radio" name="coachProvider" value="EaseMyTrip"><span data-icon="signal">EaseMyTrip</span></label>
+<label><input type="radio" name="coachProvider" value="TrainMate"><span data-icon="layers">TrainMate</span></label>
+</div></fieldset>
+<label id="coachTrainField" hidden>Train number<input id="coachTrain" value="12010" required maxlength="5" pattern="[0-9]{5}" inputmode="numeric" disabled></label>
+<label id="coachDateField" hidden>Start date (optional, IST)<input id="coachDate" type="date" disabled></label>
+<label id="layoutField" hidden>Coach class and capacity<select id="layout" required disabled><!-- layouts --></select></label>
+<label id="seatField" hidden>Seat or berth number (optional)<input id="seat" type="number" min="1" step="1" placeholder="All seats" disabled></label>
 <label id="categoryField" hidden>Train category<select id="trainCategory" required disabled><!-- categories --></select></label>
 <label id="nameField" hidden>Train name<input id="trainName" value="bbs" required maxlength="160" placeholder="Full or partial name" disabled></label>
 <label id="countField" hidden>Result count<input id="resultCount" type="number" min="1" max="100" step="1" required value="10" disabled></label>

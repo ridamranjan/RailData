@@ -40,12 +40,12 @@ test("playground serves local assets and exposes registered providers only", asy
     assert.equal(health('nav a[aria-current=page]').attr("href"),"/health");
     assert.equal(health("main #syncRefresh").length,1);
     const {checks,planned}=JSON.parse(health("#catalog").text());
-    assert.equal(planned.length,7);
-    assert.equal(checks.length,29);
+    assert.equal(planned.length,5);
+    assert.equal(checks.length,38);
     assert.ok(checks.some(c=>c.path==="/api/v1/train-information/database/Consensus/12345"));
     assert.equal($("#savedSchedule").length,1);
     assert.equal(new Set(checks.map(c=>c.path)).size,checks.length);
-    assert.equal(new Set(checks.map(c=>c.slug)).size,17);
+    assert.equal(new Set(checks.map(c=>c.slug)).size,19);
     assert.equal(checks.filter(c=>c.slug==="cancelled-trains").length,1);
     for (const c of checks) assert.ok(endpoints.includes(c.slug));
     for (const asset of ["/health/app.js","/health/style.css"]) assert.equal((await get(asset)).status,200);
@@ -64,9 +64,9 @@ test("playground serves local assets and exposes registered providers only", asy
         assert.ok(matchesEndpoint(slug,term,option.attr("data-alias") || option.attr("data-parameters")),term);
     }
     for (const name of endpoints) {
-        assert.equal(available(name,"seqential"),["station-timetable","train-information"].includes(name));
+        assert.equal(available(name,"seqential"),["live-train-status","station-timetable","train-information"].includes(name));
         assert.equal(available(name,"combined"),["station-timetable","train-information"].includes(name));
-        assert.equal(available(name,"request"),["fog-affected-trains","cancelled-trains","station-timetable","stations-by-name","station-by-code","station-location-on-map","station-autocomplete","station-amenities","train-autocomplete","train-information","train-history","average-train-delay","train-by-number","trains-by-name","trains-by-category","trains-between-stations","station-routes"].includes(name));
+        assert.equal(available(name,"request"),["coach-layout","live-train-status","fog-affected-trains","cancelled-trains","station-timetable","stations-by-name","station-by-code","station-location-on-map","station-autocomplete","station-amenities","train-autocomplete","train-information","train-history","average-train-delay","train-by-number","trains-by-name","trains-by-category","trains-between-stations","station-routes"].includes(name));
         assert.equal(available(name,"database"),false);
     }
     assert.equal($("#endpoint").val(), "train-information");
@@ -78,7 +78,10 @@ test("playground serves local assets and exposes registered providers only", asy
     assert.equal($("#resultCount").val(),"10");
     assert.equal($("#countMessage, #seqentialMessage").length,2);
     assert.equal($("#endpointType input[type=radio]:checked").val(), "combined");
-    assert.deepEqual($("#endpointType input").toArray().map(input=>$(input).val()), ["combined","seqential","request"]);
+    assert.deepEqual($("#endpointType input").toArray().map(input=>$(input).val()), ["layout","combined","seqential","request"]);
+    assert.deepEqual($("#coachProviders input").toArray().map(e=>$(e).val()),["NTES","EaseMyTrip","TrainMate"]);
+    assert.equal($("#layout option").length,8);
+    assert.ok(available("coach-layout","layout"));
     assert.equal($("#compareTab").text(), "Comparison");
     assert.equal($("header #showCode").attr("href"), "/playground#code-examples");
     assert.equal($("#codeMenu select").length,0);
@@ -121,7 +124,7 @@ test("docs link every catalog entry and distinguish implemented operations", asy
     for (const option of playground("#endpoint option").toArray()) {
         assert.ok(paths.includes("/api-docs/" + playground(option).val()));
     }
-    assert.equal(home("article tbody a").length,17);
+    assert.equal(home("article tbody a").length,19);
     for (const id of ["from","to","via","travelDate","swapStations"]) assert.equal(playground("#"+id).length,1);
     for (const path of paths) {
         const res = await get(path);
@@ -140,6 +143,13 @@ test("docs link every catalog entry and distinguish implemented operations", asy
             assert.equal(preset.pathname,"/playground");
             const slug = path.split("/").at(-1);
             assert.equal(preset.searchParams.get("endpoint"),slug);
+            if (slug==="coach-layout") {
+                assert.equal(preset.searchParams.get("layout"),"SL-72");
+                assert.equal(preset.searchParams.get("seat"),"7");
+                assert.ok($("#curl").text().includes("/coach-layout/SL-72?seat=7"));
+                assert.equal(body.data.selectedSeat.type,"SL");
+                continue;
+            }
             if (slug === "station-routes") {
                 for (const key of ["from","to","via"]) assert.equal(preset.searchParams.get(key),body.data[key]);
                 assert.ok($("#curl").text().includes("/station-routes/HWH/BHP?via=BWN"));
@@ -175,6 +185,16 @@ test("docs link every catalog entry and distinguish implemented operations", asy
                 assert.equal(preset.searchParams.get("query"),"howrah");
                 assert.ok($("#curl").text().includes("/api/v1/stations-by-name/howrah?count=10"));
                 assert.equal(body.data.stations[0].stationCode,"HWH");
+                continue;
+            }
+            if (slug === "live-train-status") {
+                assert.equal(preset.searchParams.get("trainNo"),"12010");
+                assert.equal(preset.searchParams.get("provider"),"NTES");
+                assert.ok($("#curl").text().includes("/live-train-status/request/NTES/12010"));
+                assert.equal(body.data.timeline[0].type,"stoppage");
+                assert.equal(body.data.timeline[body.data.progress.currentStationIndex-1].stationCode,"MMCT");
+                assert.equal(body.data.coachPosition.length,23);
+                assert.equal($("[data-provider]").length,5);
                 continue;
             }
             if (slug === "station-timetable") {
