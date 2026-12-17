@@ -14,6 +14,16 @@ const html = [
     ["3", "GAMMA CCC", "2", "01:45 DSTN", "", "110"]
 ].map(row => "<tr><td>" + row.join("</td><td>") + "</td></tr>").join("");
 
+test("NTES resolves a code-only stop only when the station profile confirms it", t => {
+    const profiles = require("../../../../src/common/stations/profiles");
+    t.mock.method(profiles, "details", code => ({ stationName: code === "BBB" ? "Beta" : null }));
+    const route = parse(html.replace("BETA BBB", "<br>BBB &nbsp; Train Reversal Point(1)"), "01234");
+    assert.equal(route.stops[1].directionChangeCount, 1);
+    assert.equal(route.stops[1].name, "Beta");
+    assert.equal(route.stops[1].code, "BBB");
+    assert.throws(() => parse(html.replace("BETA BBB", "<br>XXX"), "01234"), {code:"SERVICE_UNAVAILABLE"});
+});
+
 test("rejects invalid train numbers before fetching", async t => {
     const mock = t.mock.method(globalThis, "fetch", () => assert.fail());
     for (const number of ["00000", "1234", "123456", "abcde", 12345, null]) {

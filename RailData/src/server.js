@@ -32,6 +32,9 @@ const createLogs = require("./logs");
 const docs = require("./docs");
 
 const assets = new Map([
+    ["/playground/leaflet.js", ["../../node_modules/leaflet/dist/leaflet.js","text/javascript"]],
+    ["/playground/leaflet.css", ["../../node_modules/leaflet/dist/leaflet.css","text/css"]],
+    ["/playground/live-map.js", ["live-map.js","text/javascript"]],
     ["/refresh.js", ["refresh.js", "text/javascript"]],
     ["/session.js", ["session.js", "text/javascript"]],
     ["/health", ["../health/index.html", "text/html"]],
@@ -59,9 +62,10 @@ for (const slug of docs.pages.keys()) {
     }
 }
 
-function createTrainServer({ databaseFile, refreshManager } = {}) {
+function createTrainServer({ databaseFile, refreshManager, autoMapSync=false } = {}) {
     let refresh = refreshManager;
     const logs = createLogs(databaseFile ? ":memory:" : undefined);
+    const nationwide=require("./api/v1/live-train-map/request").create(databaseFile);
     const coachCache=require("./api/v1/coach-layout/database")(databaseFile);
     const timetableDb = databaseFile === ":memory:" ? new (require("node:sqlite").DatabaseSync)(":memory:") : databaseFile;
     const server = createServer(async (req, res) => {
@@ -87,8 +91,10 @@ function createTrainServer({ databaseFile, refreshManager } = {}) {
                     }
                 }
                 res.setHeader("Cache-Control","no-store");
-                return res.end(JSON.stringify(refresh.snapshot()));
+                const status=refresh.snapshot();
+                return res.end(JSON.stringify({...status,jobs:[...status.jobs,nationwide.status()]}));
             }
+            const national=path==="/api/v1/live-train-map" || path==="/api/v1/live-train-map/";
             const match = path.match(/^\/api\/v1\/(train-information|coach-layout|live-train-status|train-history|average-train-delay|train-by-number|trains-by-name|trains-by-category|train-autocomplete|station-autocomplete|stations-by-name|station-by-code|station-location-on-map|station-timetable|station-amenities)\/(?:(request|database)\/([^/]+)\/)?([^/]+)\/?$/);
             const [, endpoint, mode, requestedProvider, value] = match ?? [];
             const coach = endpoint==="coach-layout";
@@ -121,10 +127,22 @@ function createTrainServer({ databaseFile, refreshManager } = {}) {
             const dailyReport = reportPath==="/api/v1/fog-affected-trains" ? fogReport :
                 reportPath==="/api/v1/cancelled-trains" ? cancellations : null;
             const between=path.match(/^\/api\/v1\/(trains-between-stations|station-routes)\/([^/]+)\/([^/]+)\/?$/);
-            if (!between && !dailyReport && !match && !preview && !comparison && !nameComparison && !assets.has(path) && path !== "/logs/data") throw new ApiError("NOT_FOUND");
+            if (!national && !between && !dailyReport && !match && !preview && !comparison && !nameComparison && !assets.has(path) && path !== "/logs/data") throw new ApiError("NOT_FOUND");
             if (req.method !== "GET") {
                 res.setHeader("Allow", "GET");
                 throw new ApiError("METHOD_NOT_ALLOWED");
+            }
+            if (national) {
+                const start=performance.now();
+                usage=0;
+                res.once("finish",()=>logs.record("/api/v1/live-train-map",res.statusCode,performance.now()-start,[],usage));
+                res.setHeader("X-API-Usage","0");
+                res.setHeader("Cache-Control","no-store");
+                if (new URLSearchParams(req.url.slice(path.length)).size) throw new ApiError("BAD_REQUEST");
+                const result=await nationwide();
+                usage=1;
+                res.setHeader("X-API-Usage","1");
+                return res.end(JSON.stringify(result));
             }
             if (coach) {
                 res.setHeader("X-API-Usage","0");
@@ -219,7 +237,7 @@ function createTrainServer({ databaseFile, refreshManager } = {}) {
                     }
                 }
                 res.setHeader("Content-Type", type + "; charset=utf-8");
-                res.setHeader("Content-Security-Policy", "default-src 'self'; " + (name==="index.html" ? "frame-src https://www.openstreetmap.org; " : "") + "object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+                res.setHeader("Content-Security-Policy", "default-src 'self'; " + (name==="index.html" ? "frame-src https://www.openstreetmap.org; img-src 'self' data: https://tile.openstreetmap.org; " : "") + "object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
                 return res.end(content);
             }
             if (comparison) {
@@ -295,6 +313,8 @@ function createTrainServer({ databaseFile, refreshManager } = {}) {
         }
     });
     if (databaseFile === ":memory:") server.once("close",()=>timetableDb.close());
+    if (autoMapSync) server.once("listening",nationwide.start);
+    server.once("close",nationwide.close);
     server.once("close",coachCache.close);
     server.once("close",logs.close);
     return server;
@@ -304,7 +324,7 @@ if (require.main === module) {
     const start = require("./start");
     const port = Number(process.argv.find(arg => arg.startsWith("--port="))?.slice(7) ?? 3000);
     const origin = "http://127.0.0.1:" + port;
-    const server=createTrainServer();
+    const server=createTrainServer({autoMapSync:true});
     start(server, port).then(() => {
         console.log("RailData listening on " + origin);
         const {maintain}=require("./api/v1/cancelled-trains/publication");

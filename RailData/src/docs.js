@@ -11,6 +11,7 @@ const base = "/api/v1/train-information";
 const {categories}=require("./api/v1/trains-by-category/request");
 const coachLayout=require("./api/v1/coach-layout/request");
 const routes = [
+    ["live-train-map","Live train map","","View all active journeys reported by RailJournal nationwide."],
     ["coach-layout","Coach layout","/:layout","Find a seat or berth in a standard coach layout. Actual coaches can differ. This diagram does not indicate seat availability."],
     ["station-routes","Station routes","/:from/:to","Compare direct routes by their ordered scheduled stops. Trains sharing the same stops form one route. Different stopping patterns can use the same tracks. Results use saved Consensus schedules without calling providers."],
     ["trains-between-stations","Trains between stations","/:from/:to","Find direct trains in departure order using saved consensus schedules. Classes combine compatible sources and describe the train, not seat availability. Coverage depends on available routes. Results do not include live cancellations or seat availability."],
@@ -85,6 +86,13 @@ const nameTrains = [
     trainNo,trainName,daysOfRun,trainType,sourceDeparture,travelMinutes,scheduleFetchedAt:"2026-10-28T18:24:"+seconds+"Z"
 }));
 const exampleData = {
+    "live-train-map":{success:true,data:{lastSweepAt:"2026-12-17T23:27:12.000+05:30",count:1,mappedCount:1,trains:[
+        {trainNo:"22504",journeyDate:"14-12-2026",trainName:"VIVEK EXPRESS",trainType:"SUPERFAST",
+            currentStation:{code:"TCR",name:"THRISUR",lat:10.51479,lon:76.207919},
+            upcomingStation:{code:"OLR",name:"OLLUR",lat:10.473342,lon:76.237184},lastChangedAt:"2026-12-17T23:25:00.000+05:30"}
+    ]}},
+    "coach-layout":coachLayout("SL-72","7"),
+
     "coach-layout":coachLayout("SL-72","7"),
     coachProviders:{
         NTES:{success:true,data:{trainNo:"12010",provider:"NTES",date:"2026-12-17",updatedAt:"17-Dec-2026 21:53",
@@ -221,7 +229,7 @@ except HTTPError as error:
     <h2>Expected response</h2>
     <div class="docTools"><b>${available ? "200 OK" : "404 Not Found"} · JSON</b><button data-copy="response">Copy</button></div>
     <pre id="response">${JSON.stringify(response,null,2)}</pre>
-    ${slug==="coach-layout" ? "<p>Seat 7 is the side lower berth in bay 1.</p>" : slug==="live-train-status" ? "<p>NTES shows an example completed journey. Other provider examples are excerpts. Sequential uses the first successful provider's format.</p>" : slug === "station-amenities" ? "<p>Illustrative values. The station profile can supply a missing category. Missing or invalid fields are null. Zero and false are reported explicitly.</p>" : slug === "station-timetable" ? "<p>Live Provider returns one source with missing values set to null. Sequential tries NTES, RailTribe, eTrain and ConfirmTKT until one succeeds. An explicit date restricts Sequential to dated boards. Consensus fills missing fields on matching NTES stops, using RailTribe as the base if NTES fails. Weekly boards never add trains to a dated result. RailTribe supports today and tomorrow. eTrain and ConfirmTKT are weekly and do not accept dates. Each provider attempted costs one usage unit.</p>" : ["station-by-code","station-location-on-map"].includes(slug) ? "<p>Invalid codes return 400. Unknown codes return 404.</p>" : ["stations-by-name","station-autocomplete"].includes(slug) ? "<p>Each match includes state, district and railway zone code. Missing or invalid details are null. No matches return an empty stations array.</p>" : slug === "trains-by-category" ? "<p>Illustrative result. Unknown schedule fields are null.</p>" : slug === "train-autocomplete" ? "<p>No matches return an empty trains array.</p>" : slug==="fog-affected-trains" ? "<p>Illustrative single-train scan.</p>" : slug==="cancelled-trains" ? "<p>Example of a finished scan with one failed lookup.</p>" : ["train-history","average-train-delay"].includes(slug) ? "<p>One stop shown. Delays are in minutes.</p>" : summary ? "<p>Running days start on Monday. Unavailable values can be null.</p>" : available ? "<p>Stops appear in route order. Running days start on Monday. Unavailable values can be null. The first arrival and last departure use two dashes.</p>" : ""}
+    ${slug==="live-train-map" ? "<p>Example with one journey. The endpoint returns the complete snapshot.</p>" : slug==="coach-layout" ? "<p>Seat 7 is the side lower berth in bay 1.</p>" : slug==="live-train-status" ? "<p>NTES shows an example completed journey. Other provider examples are excerpts. Sequential uses the first successful provider's format.</p>" : slug === "station-amenities" ? "<p>Illustrative values. The station profile can supply a missing category. Missing or invalid fields are null. Zero and false are reported explicitly.</p>" : slug === "station-timetable" ? "<p>Live Provider returns one source with missing values set to null. Sequential tries NTES, RailTribe, eTrain and ConfirmTKT until one succeeds. An explicit date restricts Sequential to dated boards. Consensus fills missing fields on matching NTES stops, using RailTribe as the base if NTES fails. Weekly boards never add trains to a dated result. RailTribe supports today and tomorrow. eTrain and ConfirmTKT are weekly and do not accept dates. Each provider attempted costs one usage unit.</p>" : ["station-by-code","station-location-on-map"].includes(slug) ? "<p>Invalid codes return 400. Unknown codes return 404.</p>" : ["stations-by-name","station-autocomplete"].includes(slug) ? "<p>Each match includes state, district and railway zone code. Missing or invalid details are null. No matches return an empty stations array.</p>" : slug === "trains-by-category" ? "<p>Illustrative result. Unknown schedule fields are null.</p>" : slug === "train-autocomplete" ? "<p>No matches return an empty trains array.</p>" : slug==="fog-affected-trains" ? "<p>Illustrative single-train scan.</p>" : slug==="cancelled-trains" ? "<p>Example of a finished scan with one failed lookup.</p>" : ["train-history","average-train-delay"].includes(slug) ? "<p>One stop shown. Delays are in minutes.</p>" : summary ? "<p>Running days start on Monday. Unavailable values can be null.</p>" : available ? "<p>Stops appear in route order. Running days start on Monday. Unavailable values can be null. The first arrival and last departure use two dashes.</p>" : ""}
     <a href="/api-docs/status-codes">Status codes and errors →</a>`;
 }
 for (const [slug,title,suffix,description] of routes) {
@@ -271,6 +279,16 @@ for (const [slug,title,suffix,description] of routes) {
         <a class="docAction" href="/playground?endpoint=cancelled-trains&amp;mode=request">Try in Playground</a>
         <h2>Query parameters</h2><p>Optional <code>date</code> in YYYY-MM-DD format defaults to today in India.
         New dates become available after the scan finishes. Missing, unpublished and expired dates return 404. Reports are kept for 30 past days plus today and future dates. Check <code>scan.complete</code> before interpreting counts. Full cancellations use <code>cancelledSegment</code> with the value <code>Full</code>. Partial cancellations include the affected stations. Empty train type, source update time and reason fields are omitted.</p>
+        ${examples(path,true,slug)}`,"GET");
+        continue;
+    }
+    if (slug==="live-train-map") {
+        add(slug,title,"Live tracking",`<p>${description}</p>
+        <div class="routeLine"><b>GET</b> <code>${path}</code></div>
+        <a class="docAction" href="/playground?endpoint=live-train-map&amp;mode=request">Try in Playground</a>
+        <h2>Parameters</h2><p>None. RailData refreshes every five minutes while the server is running. During a refresh the previous complete snapshot remains visible. The first request waits if there is no saved snapshot. Failed refreshes return 503 until the next successful sync. A successful request uses one unit.</p>
+        <h2>Reading the map</h2><p>count includes every reported journey. mappedCount includes journeys with current station coordinates. The same train number can run on multiple origin dates. Missing stations or coordinates are null. The next station may be a non-stop.</p>
+        <p>lastSweepAt is the RailJournal snapshot time in IST. lastChangedAt uses the latest station report time at minute precision. These are station locations, not exact GPS readings. Preview loads OpenStreetMap tiles. Unexpected parameters return 400. An unavailable or stale feed returns 503.</p>
         ${examples(path,true,slug)}`,"GET");
         continue;
     }

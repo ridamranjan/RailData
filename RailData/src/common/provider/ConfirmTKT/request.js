@@ -20,7 +20,7 @@ module.exports = async function request(trainNumber, options) {
         const parts = station.match(/^(.+) - ([A-Z0-9]+)$/);
         if (!parts || Number(number) !== stops.length + 1) throw new ApiError("SERVICE_UNAVAILABLE");
         stops.push({
-            name: parts[1], code: parts[2], day: Number(day), distanceKm: parseFloat(distance),
+            name: parts[1], code: parts[2], day: Number(day), distanceKm: number === "1" && arrival === "Start" ? 0 : parseFloat(distance),
             arrival: arrival === "Start" ? null : arrival,
             departure: departure === "End" ? null : departure
         });

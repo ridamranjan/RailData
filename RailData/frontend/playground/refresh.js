@@ -3,7 +3,7 @@
     const button=document.getElementById("syncRefresh");
     const info=document.getElementById("syncInfo");
     if (!button && !["/","/playground","/playground/"].includes(location.pathname)) return;
-    const names={exceptions:"Exceptions",timetable:"Timetable",trains:"Train directory",schedules:"Schedules · weekly",erail:"eRail · monthly",amenities:"Amenities"};
+    const names={liveMap:"Live train map · 5 min",exceptions:"Exceptions",timetable:"Timetable",trains:"Train directory",schedules:"Schedules · weekly",erail:"eRail · monthly",amenities:"Amenities"};
     const dateOptions={timeZone:"Asia/Kolkata",day:"numeric",month:"short"};
     const date=new Intl.DateTimeFormat("en-IN",dateOptions);
     const time=new Intl.DateTimeFormat("en-IN",{...dateOptions,hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
@@ -36,26 +36,31 @@
                     field("b",names[job.name]);
                     const p=job.progress;
                     const busy=job.state==="running";
-                    const state=job.retryAt ? "Retry pending" : busy && p ? p.percent.toFixed(2)+"%" :
+                    const finishing=busy && p?.percent>=100;
+                    const state=job.retryAt ? "Retry pending" : finishing ? "Finishing" : busy && p ? p.percent.toFixed(2)+"%" :
                         job.due ? "Due" : job.state==="recorded" ? "Done" : job.state;
                     field("strong",state).dataset.state=job.state;
-                    const details=[p ? (p.completed ?? p.done).toLocaleString("en-IN")+" / "+p.total.toLocaleString("en-IN")+" complete" :
-                        busy ? "Preparing" : job.last ? "Last run "+date.format(midnight(job.last)) : "No runs yet"];
+                    const details=[job.name==="liveMap" ?
+                        (job.lastAt ? job.count.toLocaleString("en-IN")+" journeys · Last sync "+time.format(job.lastAt) : "First snapshot pending") :
+                        busy && !finishing && p ? (p.completed ?? p.done).toLocaleString("en-IN")+" / "+p.total.toLocaleString("en-IN")+" complete" :
+                        finishing ? "Saving results" : busy ? "Preparing" : job.last ? "Last run "+date.format(midnight(job.last)) : "No runs yet"];
                     if (p?.processed!=null) details.push(p.successful+" successful",p.reused+" reused",
-                        p.unavailable+" unavailable",p.pendingRetry+" pending retry",p.failed+" failed");
+                        p.unavailable+" unavailable",...(p.pendingRetry ? [p.pendingRetry+" pending retry"] : []),p.failed+" failed");
                     else if (p?.failed) details.push(p.failed+" failed");
-                    if (p?.pausedUntil>Date.now()) details.push("Paused");
-                    else if (busy && p?.perSecond && p.etaSeconds!=null) details.push(p.perSecond+(job.name==="trains"?" trains/s":"/s"),"ETA "+time.format(Date.now()+p.etaSeconds*1000));
-                    else if (busy && job.name==="trains") details.push("Estimating finish time…");
+                    if (busy && !finishing && p?.pausedUntil>Date.now()) details.push("Paused");
+                    else if (busy && !finishing && p?.perSecond && p.etaSeconds!=null) details.push(p.perSecond+(job.name==="trains"?" trains/s":"/s"),"ETA "+time.format(Date.now()+p.etaSeconds*1000));
+                    else if (busy && !finishing && job.name==="trains") details.push("Estimating finish time…");
                     if (job.retryAt) details.push("Retry "+time.format(job.retryAt));
                     field("span",details.join(" · "));
                     field("small",job.due ? "Due now" : "Next "+time.format(job.nextAt ?? midnight(job.next)));
                     if (job.firstAuto) row.lastChild.textContent="First automatic run "+time.format(midnight(job.firstAuto));
                     info.append(row);
-                    if (job.providers) {
+                    const activeProviders=busy && !finishing ? (job.providers ?? []).filter(provider=>
+                        !provider.total || (provider.completed ?? provider.done ?? 0)<provider.total) : [];
+                    if (activeProviders.length) {
                         const group=document.createElement("section");
                         group.className="scheduleProviders";
-                        for (const provider of job.providers) {
+                        for (const provider of activeProviders) {
                             const item=document.createElement("article");
                             const label=document.createElement("b");
                             label.textContent=provider.provider;
@@ -65,7 +70,7 @@
                             meter.setAttribute("aria-label",provider.provider+" schedules processed");
                             const detail=document.createElement("span");
                             const parts=provider.total ? [
-                                (100*meter.value/provider.total).toFixed(1)+"% · "+meter.value+" / "+provider.total,
+                                (Math.floor(1000*meter.value/provider.total)/10).toFixed(1)+"% · "+meter.value+" / "+provider.total,
                                 (provider.successful ?? provider.done-provider.reused)+" successful",
                                 provider.reused+" reused",(provider.unavailable ?? 0)+" unavailable",
                                 (provider.pendingRetry ?? 0)+" pending retry",provider.failed+" failed",provider.retries+" retries"

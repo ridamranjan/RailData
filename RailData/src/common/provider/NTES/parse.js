@@ -30,7 +30,13 @@ module.exports = function parseSchedule(html, trainNumber) {
     for (const row of rows.slice(header + 1)) {
         const [number, station, day, times, , distance] = row;
         if (number !== String(stops.length + 1)) break;
-        const parts = station?.match(/^(.+) ([A-Z0-9]+)(?: Train Reversal Point\((\d+)\))?$/);
+        let parts = station?.match(/^(.+) ([A-Z0-9]+)(?: Train Reversal Point\((\d+)\))?$/);
+        // Some NTES rows contain only the station code in the second line.
+        if (!parts) {
+            const codeOnly = station?.match(/^([A-Z0-9]{1,6})(?: Train Reversal Point\((\d+)\))?$/);
+            const name = codeOnly && require("../../stations/profiles").details(codeOnly[1]).stationName;
+            if (name) parts = [station, name, codeOnly[1], codeOnly[2]];
+        }
         const clock = times?.match(/^(SRC|\d\d:\d\d) (\d\d:\d\d|DSTN)$/);
         if (!parts || !clock || !/^\d+$/.test(day) || !/^\d+$/.test(distance)) {
             throw new ApiError("SERVICE_UNAVAILABLE");

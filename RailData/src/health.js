@@ -5,6 +5,7 @@ const trains=require("./api/v1/train-information/request").providers;
 const stations=require("./api/v1/station-timetable/request").providers;
 
 const samples={
+    "live-train-map":"",
     "coach-layout":"/SL-72?seat=7",
     "average-train-delay":"/12345",
     "train-history":"/12345",

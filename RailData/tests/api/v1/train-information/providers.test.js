@@ -37,7 +37,7 @@ const pages = {
         JSON.stringify({ props: { pageProps: { trainTimeTable: table } } }) + '</script>',
     ConfirmTKT: '<h1>01234 Example: Train Route</h1><table>' +
         [["Total Stops", "2"], ["Service Days", "Mon, Wed"],
-         [1, "Alpha - AAA", "Start", "23:30", "-", "0 km", "-", 1],
+         [1, "Alpha - AAA", "Start", "23:30", "-", "5 km", "-", 1],
          [2, "Beta - BBB", "00:40", "End", "-", "51 km", "-", 2]]
             .map(cells => "<tr><td>" + cells.join("</td><td>") + "</td></tr>").join("") + "</table>",
     eRail: '<span class="ts-no">01234</span><span class="ts-name">Example</span>' +
@@ -72,8 +72,8 @@ test("HTTP selects exactly one provider, persists separate schedules and preserv
     const folder = mkdtempSync(join(tmpdir(), "raildata-"));
     const databaseFile = join(folder, "test.sqlite");
     const server = createServer({ databaseFile });
-    t.after(() => {
-        server.close();
+    t.after(async () => {
+        await new Promise(resolve => server.close(resolve));
         rmSync(folder, { recursive: true, force: true });
     });
     await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
@@ -129,8 +129,8 @@ test("Consensus checks all five providers and only fetches missing or expired sc
     const folder = mkdtempSync(join(tmpdir(), "raildata-consensus-"));
     const databaseFile = join(folder, "test.sqlite");
     const server = createServer({ databaseFile });
-    t.after(() => {
-        server.close();
+    t.after(async () => {
+        await new Promise(resolve => server.close(resolve));
         rmSync(folder, { recursive: true, force: true });
     });
     await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
@@ -182,8 +182,8 @@ test("Seqential tries one provider at a time, stops on success and logs only att
     const folder = mkdtempSync(join(tmpdir(), "raildata-seqential-"));
     const databaseFile = join(folder, "test.sqlite");
     const server = createServer({ databaseFile });
-    t.after(() => {
-        server.close();
+    t.after(async () => {
+        await new Promise(resolve => server.close(resolve));
         rmSync(folder, { recursive: true, force: true });
     });
     await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));

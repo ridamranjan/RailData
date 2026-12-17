@@ -2,7 +2,10 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="/logo.svg"><title>API Playground · RailData</title>
+<link rel="stylesheet" href="/playground/leaflet.css">
 <link rel="stylesheet" href="/playground/style.css">
+<script defer src="/playground/leaflet.js"></script>
+<script defer src="/playground/live-map.js"></script>
 <script defer src="/playground/app.js"></script></head>
 <body>
 <!-- navigation -->
@@ -94,6 +97,7 @@
 <div id="seqentialUsage" data-icon="layers" hidden><span id="seqentialMessage">Seqential · Up to 5× API usage</span></div>
 </fieldset>
 <label id="savedScheduleField" hidden><input type="checkbox" id="savedSchedule"> Use saved Consensus</label>
+<p id="nationalHint" hidden>RailJournal · All active journeys · 5-minute cache</p>
 <fieldset id="provider" hidden><legend>Provider</legend>
 <div class="choices">
 <label><input type="radio" name="source" value="NTES" checked><span data-icon="train">NTES</span></label>

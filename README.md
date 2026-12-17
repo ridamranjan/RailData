@@ -6,6 +6,14 @@ RailData provides Indian train schedules from five providers. Consensus combines
 
 The [Node.js app](RailData/) supports **Train information** for full schedules, **Train by number** for summaries, **Trains by name** for name searches, **Trains by category** for train types and **Train autocomplete** for suggestions. Use **Station by code** for an exact lookup, **Stations by name** for a name search, **Station autocomplete** for suggestions and **Station amenities** for facilities. All lookups except Train information, Live train status and Station timetable use **Default** in the playground. The playground lists 24 endpoints, including 6 planned operations.
 
+## Live train map
+
+[Live train map](http://127.0.0.1:3000/api-docs/live-train-map) accepts `GET /api/v1/live-train-map` without parameters. RailData syncs RailJournal every five minutes while running. The latest complete snapshot persists in `database/live-train-map.sqlite` and stays available while the next sync runs. Failed refreshes return 503 until a successful sync. Health shows the last and next sync times. All reported journeys are included, even without a mapped station. The map shows station locations. lastSweepAt is the source sweep time and lastChangedAt is the latest reported event time in IST. Preview uses Leaflet and OpenStreetMap.
+
+## Schedule sync in Health
+
+Provider progress bars appear during active work. After a run, Health shows the outcome and next scheduled run. A partial run has processed its queue but still has failures. The last valid schedule remains available in storage when a replacement fails validation. NTES can resolve a code-only stop from a known station profile. ConfirmTKT routes start at zero kilometres.
+
 ## Live train status
 
 [Live train status](http://127.0.0.1:3000/api-docs/live-train-status) accepts `GET /api/v1/live-train-status/request/NTES/12345`. The short route `/api/v1/live-train-status/12345` defaults to NTES. Sequential tries NTES, RailYatri, WhereIsMyTrain and RailTribe in order until one succeeds. Each attempt counts once. NTES and RailYatri include pass-through stations. RailTribe reports scheduled halts. WhereIsMyTrain uses the latest undated timeline from [whereismytrain.org.in](https://whereismytrain.org.in/status/22828-22828-puri-weekly-sf-express), which may be partial.
