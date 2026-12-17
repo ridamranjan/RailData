@@ -14,6 +14,7 @@ const samples={
     "fog-affected-trains":"",
     "cancelled-trains":"",
     "station-location-on-map":"/ASN",
+    "live-station":"/ASN",
     "station-by-code":"/ASN",
     "stations-by-name":"/surat?count=1",
     "station-autocomplete":"/ST?count=1",

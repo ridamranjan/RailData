@@ -460,3 +460,9 @@ summary.liveGroupLabel:hover,summary.liveGroupLabel:focus-visible {background:#3
 .nationalList{display:grid;gap:6px;max-height:260px;overflow:auto}
 .nationalList button{height:auto;display:block;text-align:left;white-space:normal;padding:9px 12px;border-radius:10px}
 .nationalList small{font-weight:400}
+
+.stationReport{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:14px 16px;margin:8px 0;border:1px solid #7892ad42;border-radius:12px;background:#448cff09}
+.stationReport span{color:#2684dd;font-weight:650}
+.stationReport small{grid-column:1/-1;line-height:1.45}
+.stationReport .stationDelay{color:#bc5800;font-weight:600}
+.stationReport .stationCancelled{color:#cf354c}

@@ -3,7 +3,7 @@
     const button=document.getElementById("syncRefresh");
     const info=document.getElementById("syncInfo");
     if (!button && !["/","/playground","/playground/"].includes(location.pathname)) return;
-    const names={liveMap:"Live train map · 5 min",exceptions:"Exceptions",timetable:"Timetable",trains:"Train directory",schedules:"Schedules · weekly",erail:"eRail · monthly",amenities:"Amenities"};
+    const names={liveStation:"Live station · 5 min",liveMap:"Live train map · 5 min",exceptions:"Exceptions",timetable:"Timetable",trains:"Train directory",schedules:"Schedules · weekly",erail:"eRail · monthly",amenities:"Amenities"};
     const dateOptions={timeZone:"Asia/Kolkata",day:"numeric",month:"short"};
     const date=new Intl.DateTimeFormat("en-IN",dateOptions);
     const time=new Intl.DateTimeFormat("en-IN",{...dateOptions,hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
@@ -40,7 +40,9 @@
                     const state=job.retryAt ? "Retry pending" : finishing ? "Finishing" : busy && p ? p.percent.toFixed(2)+"%" :
                         job.due ? "Due" : job.state==="recorded" ? "Done" : job.state;
                     field("strong",state).dataset.state=job.state;
-                    const details=[job.name==="liveMap" ?
+                    const details=[job.name==="liveStation" ?
+                        (job.count ? job.count+" active boards · "+job.failed+" failed · Last sync "+time.format(job.lastAt) : "Waiting for station requests") :
+                        job.name==="liveMap" ?
                         (job.lastAt ? job.count.toLocaleString("en-IN")+" journeys · Last sync "+time.format(job.lastAt) : "First snapshot pending") :
                         busy && !finishing && p ? (p.completed ?? p.done).toLocaleString("en-IN")+" / "+p.total.toLocaleString("en-IN")+" complete" :
                         finishing ? "Saving results" : busy ? "Preparing" : job.last ? "Last run "+date.format(midnight(job.last)) : "No runs yet"];
@@ -52,7 +54,7 @@
                     else if (busy && !finishing && job.name==="trains") details.push("Estimating finish time…");
                     if (job.retryAt) details.push("Retry "+time.format(job.retryAt));
                     field("span",details.join(" · "));
-                    field("small",job.due ? "Due now" : "Next "+time.format(job.nextAt ?? midnight(job.next)));
+                    field("small",job.name==="liveStation" && !job.nextAt ? "On demand" : job.due ? "Due now" : "Next "+time.format(job.nextAt ?? midnight(job.next)));
                     if (job.firstAuto) row.lastChild.textContent="First automatic run "+time.format(midnight(job.firstAuto));
                     info.append(row);
                     const activeProviders=busy && !finishing ? (job.providers ?? []).filter(provider=>

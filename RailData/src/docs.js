@@ -20,6 +20,7 @@ const routes = [
     ["station-timetable","Station timetable","/request/:provider/:stationCode","View scheduled arrivals and departures in Indian Standard Time, including originating and terminating trains."],
     ["stations-by-name","Stations by name","/:query","Search full or partial station names without regard to case. Exact names appear first, followed by prefixes and other matches. Each block of up to 10 returned stations counts as one usage unit. Empty results are free."],
     ["station-location-on-map","Station location on map","/:stationCode","Get a station’s name, latitude, longitude and OpenStreetMap link by station code. Missing or disputed coordinates return HTTP 404 (STATION_LOCATION_UNAVAILABLE). Each successful lookup counts as one request."],
+    ["live-station","Live station","/:stationCode","Check NTES arrivals and departures for the next 8 hours or a shorter window, optionally filtered by onward station."],
     ["station-by-code","Station by code","/:stationCode","Find a station by its exact code. Includes railway zone, division, location, category, station type and engineering section. Missing or invalid details and unverified coordinates are null. Each successful lookup counts as one API request."],
     ["station-autocomplete","Station autocomplete","/:query","Search by station code prefix or partial name. Exact matches appear first. Playground suggestions are free. Run request counts one unit for every 10 results, rounded up."],
     ["station-amenities","Station amenities","/request/:provider/:stationCode","Look up station facilities, passenger volumes, seating, accessibility and ticketing."],
@@ -168,6 +169,13 @@ const exampleData = {
     "station-location-on-map": {success:true,data:{stationCode:"ASN",stationName:"ASANSOL JN",
         coordinates:{latitude:23.691101,longitude:86.974812},
         mapUrl:"https://www.openstreetmap.org/?mlat=23.691101&mlon=86.974812#map=16/23.691101/86.974812"}},
+    "live-station": {success:true,data:{stationCode:"ST",stationName:"SURAT",to:"BRC",hours:1,minutes:30,summary:"1 Train departing from/arriving at ST- SURAT in next 1 Hrs. 30 Mins. going to BRC",totalTrains:1,count:1,
+        trains:[{trainNo:"22633",trainName:"TVC NZM SF EXP",runDate:"16-Dec-2026",journeyDate:"16-Dec-2026",
+            source:"TVC",sourceName:"THIRUVANANTHAPURAM CENTRAL",dest:"NZM",destName:"HAZRAT NIZAMUDDIN",destination:"NZM",
+            trainType:"SUPERFAST",classes:"2A,3A,3E,SL,GEN",classesSource:"NTES",cancelled:null,
+            arrival:{actual:"23:57",scheduled:"22:15",delay:"01:42 Hrs.",delayed:true,time:"23:57",estimated:false,delayMinutes:102,status:"01:42 Hrs."},
+            departure:{actual:"23:58",scheduled:"22:18",delay:"01:40 Hrs.",delayed:true,time:"23:58",estimated:true,delayMinutes:100,status:"01:40 Hrs."},
+            platform:"1",platformNumber:"1",platformEstimated:false}]}},
     "station-by-code": {success:true,data:{query:"ASN",count:1,stations:[{stationCode:"ASN",stationName:"ASANSOL JN",railway:"ER",railwayName:"Eastern Railway",division:"ASN",divisionName:"Asansol",state:"WEST BENGAL",district:null,city:null,stationType:"JUNCTION",category:"NSG2",engineeringSection:"Khana-Sitarampur",lat:23.691101,lon:86.974812}]}},
     codeErrors: [
         {title:"Invalid station code",path:"123",output:errorResponse(new ApiError("INVALID_STATION_CODE"))},
@@ -315,6 +323,20 @@ for (const [slug,title,suffix,description] of routes) {
         <h2>Parameters</h2><table><tbody><tr><th>stationCode</th><td>Required station code, such as ST for Surat.</td></tr>
         <tr><th>date</th><td>Optional YYYY-MM-DD query parameter. Yesterday, today (default) or tomorrow in IST.</td></tr></tbody></table>
         ${examples(path,true,slug)}`, "GET");
+        continue;
+    }
+    if (slug === "live-station") {
+        add(slug,title,"Stations",`<p>${description}</p>
+        <div class="routeLine"><b>GET</b> <code>${path}</code></div>
+        <a class="docAction" href="/playground?endpoint=live-station&amp;mode=request&amp;stationCode=ST">Try in Playground</a>
+        <h2>Parameters</h2><table><tbody><tr><th>stationCode</th><td>Required station code in the path.</td></tr>
+        <tr><th>to</th><td>Optional onward station code. Must differ from the origin.</td></tr>
+        <tr><th>hours</th><td>Whole hours from 1 to 8. Default window is 8 hours.</td></tr>
+        <tr><th>minutes</th><td>0 to 59. At 8 hours, minutes must be zero. Total duration must be 60–480 minutes.</td></tr></tbody></table>
+        <p>NTES supplies an eight-hour board. Shorter windows use departure time or arrival at a terminal. Untimed rows appear only on the full board. Boards refresh every five minutes for 30 minutes after last use.</p>
+        <p>Arrival and departure each use a single NTES Live Station cell for actual, scheduled and delay (IST). When estimated is true, actual is a forecast. SRC and DSTN mark journey boundaries. Cancelled services have cancelled set to true, otherwise null.</p>
+        <p>Station names come from the station directory. classesSource identifies NTES or a matching consensus schedule used for missing classes. Missing classes are empty. totalTrains and count reflect the filtered list. A successful request costs one unit, including an empty board.</p>
+        ${examples("/api/v1/live-station/ST?hours=1&amp;minutes=30&amp;to=BRC",true,slug)}`, "GET");
         continue;
     }
     if (slug === "station-by-code" || slug === "station-location-on-map") {

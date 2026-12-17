@@ -6,6 +6,14 @@ RailData provides Indian train schedules from five providers. Consensus combines
 
 The [Node.js app](RailData/) supports **Train information** for full schedules, **Train by number** for summaries, **Trains by name** for name searches, **Trains by category** for train types and **Train autocomplete** for suggestions. Use **Station by code** for an exact lookup, **Stations by name** for a name search, **Station autocomplete** for suggestions and **Station amenities** for facilities. All lookups except Train information, Live train status and Station timetable use **Default** in the playground. The playground lists 24 endpoints, including 6 planned operations.
 
+## Live station
+
+`GET /api/v1/live-station/ST` requests the full eight-hour NTES arrivals and departures board. Use `GET /api/v1/live-station/ST?hours=1&minutes=30&to=BRC` to filter by onward station. Choose 1–8 hours and 0–59 minutes. At 8 hours, minutes must be zero. Shorter windows use the reported departure or terminal arrival in IST. Untimed trains remain on the full board. RailData stores each station and destination pair in `database/live-station.sqlite` and refreshes it every five minutes for 30 minutes after last use. Each successful call costs one unit, including an empty board.
+
+Each arrival and departure uses the same NTES Live Station report for `actual`, `scheduled` and `delay` in IST. Check `estimated` before interpreting `actual` as confirmed. Journey boundaries use `SRC` and `DSTN`. Cancelled services have `cancelled: true`. The board retains `time`, `status`, `delayMinutes`, `platformEstimated`, `platformNumber`, `journeyDate`, `destination` and `count` alongside `platform`, `runDate`, `dest` and `totalTrains`.
+
+Station names use the station directory. NTES classes take priority. Missing classes on active services can use a consensus schedule matching the train, route endpoints, station and published stop times. `classesSource` identifies the source. No schedule database supplies live times or delays.
+
 ## Live train map
 
 [Live train map](http://127.0.0.1:3000/api-docs/live-train-map) accepts `GET /api/v1/live-train-map` without parameters. RailData syncs RailJournal every five minutes while running. The latest complete snapshot persists in `database/live-train-map.sqlite` and stays available while the next sync runs. Failed refreshes return 503 until a successful sync. Health shows the last and next sync times. All reported journeys are included, even without a mapped station. The map shows station locations. lastSweepAt is the source sweep time and lastChangedAt is the latest reported event time in IST. Preview uses Leaflet and OpenStreetMap.
@@ -34,7 +42,7 @@ Optional `?date=YYYY-MM-DD` selects the origin date in India, today through four
 
 ## Run the playground
 
-On Windows with Node.js 22.13+ and npm installed, double-click [start.bat](start.bat) in the repository root. It opens the playground in your default browser, reusing a running RailData server or installing missing dependencies and starting one. Keep the server window open while using the playground.
+On Windows with Node.js 22.13+ and npm installed, double-click [start.bat](start.bat) in the repository root. It checks dependencies, starts the current local code, replaces the previous server from this checkout and opens the playground in your default browser. **The launcher forcibly stops any remaining application blocking port 3000 after attempting a graceful restart.** Save work in any application using that port first. Keep the server window open while using the playground.
 
 Install Node.js 22.13 or newer with npm. From a terminal, run
 
@@ -47,7 +55,7 @@ npm start
 
 The first directory is the checkout. The second contains [package.json](RailData/package.json). In Windows PowerShell, use `npm.cmd` if script execution is restricted.
 
-Running `npm start` again replaces the running server from this checkout. Active requests have up to two seconds to finish. If another application owns port 3000, RailData leaves it running and reports the conflict.
+Running `npm start` again replaces the running server from this checkout. Active requests have up to two seconds to finish. Plain `npm start` leaves other applications running and reports a port conflict. On Windows, `start.bat` passes `--replace-port` to stop conflicting listeners.
 
 Open [the playground](http://127.0.0.1:3000/playground). Opening the page does not call providers. A fresh checkout has no saved trains.
 

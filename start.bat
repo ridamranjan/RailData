@@ -1,24 +1,16 @@
 @echo off
 setlocal
 pushd "%~dp0RailData" || exit /b 1
-set "PLAYGROUND=http://127.0.0.1:3000/playground"
-
 where node.exe >nul 2>&1 || goto :missing
 where npm.cmd >nul 2>&1 || goto :missing
 
-rem Reuse an existing RailData server, including older versions without restart support.
-node -e "fetch(process.env.PLAYGROUND,{signal:AbortSignal.timeout(2000),redirect:'error'}).then(async r=>{if(!r.ok || !(await r.text()).includes('API Playground '+String.fromCharCode(183)+' RailData')) process.exitCode=1;}).catch(()=>process.exitCode=1)"
-if not errorlevel 1 (
-    start "" "%PLAYGROUND%"
-    popd
-    exit /b 0
-)
-
-if not exist "node_modules\cheerio\package.json" (
+rem Always launch this checkout. RailData replaces its own previous listener.
+call npm.cmd ls --depth=0 --omit=dev >nul 2>&1
+if errorlevel 1 (
     call npm.cmd ci --ignore-scripts
     if errorlevel 1 goto :failed
 )
-call npm.cmd start -- --open
+call npm.cmd start -- --open --replace-port
 if errorlevel 1 goto :failed
 popd
 exit /b 0

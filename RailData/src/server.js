@@ -12,6 +12,7 @@ const timetable = require("./api/v1/station-timetable/request");
 const stationLocation = require("./api/v1/station-location-on-map/request");
 const liveCoach=require("./api/v1/coach-layout/live");
 const coachLayout = require("./api/v1/coach-layout/request");
+const liveStation = require("./api/v1/live-station/request");
 const stationByCode = require("./api/v1/station-by-code/request");
 const stationRoutes = require("./api/v1/station-routes/request");
 const betweenStations = require("./api/v1/trains-between-stations/request");
@@ -65,6 +66,7 @@ for (const slug of docs.pages.keys()) {
 function createTrainServer({ databaseFile, refreshManager, autoMapSync=false } = {}) {
     let refresh = refreshManager;
     const logs = createLogs(databaseFile ? ":memory:" : undefined);
+    const stationBoards=require("./api/v1/live-station/sync")(databaseFile);
     const nationwide=require("./api/v1/live-train-map/request").create(databaseFile);
     const coachCache=require("./api/v1/coach-layout/database")(databaseFile);
     const timetableDb = databaseFile === ":memory:" ? new (require("node:sqlite").DatabaseSync)(":memory:") : databaseFile;
@@ -85,6 +87,7 @@ function createTrainServer({ databaseFile, refreshManager, autoMapSync=false } =
                 }
                 refresh ??= require("./refresh").manager();
                 if (trigger) {
+                    stationBoards.sync();
                     for (const job of refresh.snapshot().jobs) {
                         if (!job.due) continue;
                         refresh.run(job.name)?.catch(error=>console.error(job.name,"sync failed",error.message));
@@ -92,17 +95,17 @@ function createTrainServer({ databaseFile, refreshManager, autoMapSync=false } =
                 }
                 res.setHeader("Cache-Control","no-store");
                 const status=refresh.snapshot();
-                return res.end(JSON.stringify({...status,jobs:[...status.jobs,nationwide.status()]}));
+                return res.end(JSON.stringify({...status,jobs:[...status.jobs,nationwide.status(),stationBoards.status()]}));
             }
             const national=path==="/api/v1/live-train-map" || path==="/api/v1/live-train-map/";
-            const match = path.match(/^\/api\/v1\/(train-information|coach-layout|live-train-status|train-history|average-train-delay|train-by-number|trains-by-name|trains-by-category|train-autocomplete|station-autocomplete|stations-by-name|station-by-code|station-location-on-map|station-timetable|station-amenities)\/(?:(request|database)\/([^/]+)\/)?([^/]+)\/?$/);
+            const match = path.match(/^\/api\/v1\/(train-information|coach-layout|live-train-status|train-history|average-train-delay|train-by-number|trains-by-name|trains-by-category|train-autocomplete|station-autocomplete|stations-by-name|live-station|station-by-code|station-location-on-map|station-timetable|station-amenities)\/(?:(request|database)\/([^/]+)\/)?([^/]+)\/?$/);
             const [, endpoint, mode, requestedProvider, value] = match ?? [];
             const coach = endpoint==="coach-layout";
             const live = endpoint==="live-train-status";
             const historical = endpoint==="train-history" || endpoint==="average-train-delay";
             const suggest = directorySearches.has(endpoint);
             const isLocation = endpoint === "station-location-on-map";
-            const exactStation = isLocation || endpoint === "station-by-code" || endpoint === "station-timetable";
+            const exactStation = endpoint === "live-station" || isLocation || endpoint === "station-by-code" || endpoint === "station-timetable";
             const isBoard = endpoint === "station-timetable";
             const boardProvider = isBoard ? requestedProvider ?? new URLSearchParams(req.url.slice(path.length)).get("provider") ?? "NTES" : null;
             if ((coach && mode!=="request" || suggest || exactStation || historical) && mode && !(isBoard && mode === "request")) throw new ApiError("NOT_FOUND");
@@ -254,6 +257,7 @@ function createTrainServer({ databaseFile, refreshManager, autoMapSync=false } =
                 try {
                     result = isBoard
                         ? await timetable(value,{databaseFile:timetableDb,provider:boardProvider,providerLog,date:dates[0],signal:controller.signal})
+                        : endpoint === "live-station" ? await liveStation(value,{params,read:stationBoards,databaseFile})
                         : isLocation ? stationLocation(value,{databaseFile}) : stationByCode(value,{databaseFile});
                 } finally {
                     usage = providerLog.length || (result ? 1 : 0);
@@ -313,7 +317,11 @@ function createTrainServer({ databaseFile, refreshManager, autoMapSync=false } =
         }
     });
     if (databaseFile === ":memory:") server.once("close",()=>timetableDb.close());
-    if (autoMapSync) server.once("listening",nationwide.start);
+    if (autoMapSync) {
+        server.once("listening",nationwide.start);
+        server.once("listening",stationBoards.start);
+    }
+    server.once("close",stationBoards.close);
     server.once("close",nationwide.close);
     server.once("close",coachCache.close);
     server.once("close",logs.close);
@@ -325,7 +333,7 @@ if (require.main === module) {
     const port = Number(process.argv.find(arg => arg.startsWith("--port="))?.slice(7) ?? 3000);
     const origin = "http://127.0.0.1:" + port;
     const server=createTrainServer({autoMapSync:true});
-    start(server, port).then(() => {
+    start(server, port, {replacePort:process.argv.includes("--replace-port")}).then(() => {
         console.log("RailData listening on " + origin);
         const {maintain}=require("./api/v1/cancelled-trains/publication");
         const {today}=require("./refresh");
@@ -361,7 +369,8 @@ if (require.main === module) {
         refreshTimetable();
         server.once("close",()=>clearTimeout(schedule));
         retryExceptions();
-        setInterval(retryExceptions,15000).unref();
+        const exceptionTimer=setInterval(retryExceptions,15000).unref();
+        server.once("close",()=>clearInterval(exceptionTimer));
         if (process.platform === "win32" && process.argv.includes("--open")) {
             const { execFile } = require("node:child_process");
             const url = origin + "/playground";
@@ -371,7 +380,7 @@ if (require.main === module) {
         }
     }).catch(error => {
         console.error(error.code === "EADDRINUSE"
-            ? origin + " is in use by another application. No process was stopped."
+            ? origin + " is still in use. Check the listener and your Windows permissions."
             : error.message);
         process.exitCode = 1;
     });

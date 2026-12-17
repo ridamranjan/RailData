@@ -134,6 +134,9 @@
 </fieldset>
 <label id="savedDateField" hidden>Journey date (IST)<select id="savedDate" disabled></select></label>
 <label id="historyField" hidden>Journey start date (IST, defaults to two days ago)<input type="date" id="historyDate" disabled></label>
+<label id="liveToField" hidden>To station (optional)<input id="liveTo" pattern="[A-Za-z][A-Za-z0-9]{0,4}" maxlength="5" placeholder="BRC" autocomplete="off" disabled></label>
+<label id="liveHoursField" hidden>Hours<select id="liveHours" required disabled><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8" selected>8</option></select></label>
+<label id="liveMinutesField" hidden>Minutes<input id="liveMinutes" type="number" required min="0" max="59" value="0" disabled></label>
 <label id="dateField" hidden>Journey date (IST, defaults to today)<input type="date" id="journeyDate" disabled></label>
 <label id="stationQueryField" hidden>Station name or code<input id="stationQuery" list="stationSuggestions" value="NDLS" maxlength="160" required autocomplete="off" placeholder="Try NDLS or Delhi" disabled></label>
 <datalist id="stationSuggestions"></datalist>

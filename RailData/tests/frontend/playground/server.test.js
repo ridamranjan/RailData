@@ -40,12 +40,12 @@ test("playground serves local assets and exposes registered providers only", asy
     assert.equal(health('nav a[aria-current=page]').attr("href"),"/health");
     assert.equal(health("main #syncRefresh").length,1);
     const {checks,planned}=JSON.parse(health("#catalog").text());
-    assert.equal(planned.length,4);
-    assert.equal(checks.length,39);
+    assert.equal(planned.length,3);
+    assert.equal(checks.length,40);
     assert.ok(checks.some(c=>c.path==="/api/v1/train-information/database/Consensus/12345"));
     assert.equal($("#savedSchedule").length,1);
     assert.equal(new Set(checks.map(c=>c.path)).size,checks.length);
-    assert.equal(new Set(checks.map(c=>c.slug)).size,20);
+    assert.equal(new Set(checks.map(c=>c.slug)).size,21);
     assert.equal(checks.filter(c=>c.slug==="cancelled-trains").length,1);
     for (const c of checks) assert.ok(endpoints.includes(c.slug));
     for (const asset of ["/health/app.js","/health/style.css"]) assert.equal((await get(asset)).status,200);
@@ -66,7 +66,7 @@ test("playground serves local assets and exposes registered providers only", asy
     for (const name of endpoints) {
         assert.equal(available(name,"seqential"),["live-train-status","station-timetable","train-information"].includes(name));
         assert.equal(available(name,"combined"),["station-timetable","train-information"].includes(name));
-        assert.equal(available(name,"request"),["live-train-map","coach-layout","live-train-status","fog-affected-trains","cancelled-trains","station-timetable","stations-by-name","station-by-code","station-location-on-map","station-autocomplete","station-amenities","train-autocomplete","train-information","train-history","average-train-delay","train-by-number","trains-by-name","trains-by-category","trains-between-stations","station-routes"].includes(name));
+        assert.equal(available(name,"request"),["live-station","live-train-map","coach-layout","live-train-status","fog-affected-trains","cancelled-trains","station-timetable","stations-by-name","station-by-code","station-location-on-map","station-autocomplete","station-amenities","train-autocomplete","train-information","train-history","average-train-delay","train-by-number","trains-by-name","trains-by-category","trains-between-stations","station-routes"].includes(name));
         assert.equal(available(name,"database"),false);
     }
     assert.equal($("#endpoint").val(), "train-information");
@@ -125,7 +125,7 @@ test("docs link every catalog entry and distinguish implemented operations", asy
     for (const option of playground("#endpoint option").toArray()) {
         assert.ok(paths.includes("/api-docs/" + playground(option).val()));
     }
-    assert.equal(home("article tbody a").length,20);
+    assert.equal(home("article tbody a").length,21);
     for (const id of ["from","to","via","travelDate","swapStations"]) assert.equal(playground("#"+id).length,1);
     for (const path of paths) {
         const res = await get(path);
@@ -208,6 +208,15 @@ test("docs link every catalog entry and distinguish implemented operations", asy
                 assert.equal(preset.searchParams.get("stationCode"),"ST");
                 assert.ok($("#curl").text().includes("/station-timetable/request/NTES/ST"));
                 assert.equal(body.data.totalTrains,body.data.trains.length);
+                continue;
+            }
+            if (slug === "live-station") {
+                assert.equal(preset.searchParams.get("stationCode"),"ST");
+                assert.deepEqual(playground("#liveHours option").map((_,option)=>playground(option).val()).get(),["1","2","3","4","5","6","7","8"]);
+                assert.equal(playground("#liveHours").val(),"8");
+                assert.equal(playground("#liveMinutes").val(),"0");
+                assert.ok($("#curl").text().includes("/api/v1/live-station/ST?hours=1&minutes=30&to=BRC"));
+                assert.equal(body.data.trains[0].arrival.delayMinutes,102);
                 continue;
             }
             if (slug === "station-location-on-map") {

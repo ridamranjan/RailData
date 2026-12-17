@@ -36,3 +36,18 @@ test("unrelated listeners are left running", async t => {
     const response = await fetch("http://127.0.0.1:" + port);
     assert.equal(await response.text(), "other");
 });
+
+test("Windows launcher replaces a child listener without a RailData control pipe",
+    {skip:process.platform!=="win32",timeout:30000},async t=>{
+        const child=require("node:child_process").spawn(process.execPath,["-e",
+            "const s=require('node:net').createServer();s.listen(0,'127.0.0.1',()=>console.log(s.address().port))"],
+            {windowsHide:true});
+        t.after(()=>{if(child.exitCode===null) child.kill();});
+        const [chunk]=await once(child.stdout,"data");
+        const port=Number(chunk.toString().trim());
+        assert.ok(port>0);
+        const server=instance(t,"latest");
+        await start(server,port,{replacePort:true});
+        const response=await fetch("http://127.0.0.1:"+port);
+        assert.equal(await response.text(),"latest");
+    });
