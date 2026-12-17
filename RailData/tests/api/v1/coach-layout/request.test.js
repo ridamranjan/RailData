@@ -37,6 +37,25 @@ test("coach layout validates input and counts only successful requests",async t=
     for (const value of ["ZZ","SL-99","database/NTES/12010"]) assert.equal((await get(value)).status,404);
 });
 
+test("TrainMate uses a matching verified rake when its coach page is missing",async t=>{
+    const mate=require("../../../../src/common/provider/TrainMate/coach");
+    const train={number:"22828",name:"SURAT PURI EXP",fromName:"SURAT",toName:"PURI",
+        isVerifiedRake:true,rakeCoaches:["LPR","GEN","GEN","B1"]};
+    t.mock.method(global,"fetch",async url=>{
+        if (url==="https://trainmate.in/train-coach/22828") return new Response(null,{status:404});
+        assert.equal(url,"https://api.trainmate.in/api/lookup/trains/22828");
+        return Response.json({train});
+    });
+    const lookup=()=>mate.lookup("22828",{});
+    assert.deepEqual(await lookup(),{trainName:train.name,from:"SURAT",to:"PURI",
+        coachCount:4,sequence:train.rakeCoaches});
+    train.isVerifiedRake=false;
+    await assert.rejects(lookup(),{code:"NOT_FOUND"});
+    train.isVerifiedRake=true;
+    train.number="22827";
+    await assert.rejects(lookup(),{code:"NOT_FOUND"});
+});
+
 test("independent sources preserve repeated coach numbers and their own output",()=>{
     const emt=require("../../../../src/common/provider/EaseMyTrip/coach");
     const mate=require("../../../../src/common/provider/TrainMate/coach");

@@ -15,7 +15,25 @@ function parse(html,trainNo) {
         coachCount:sequence.length,sequence};
 }
 async function lookup(trainNo,{signal}) {
-    return parse(await fetchData("https://trainmate.in/train-coach/"+trainNo,
-        {responseType:"text",signal}),trainNo);
+    try {
+        const html=await fetchData("https://trainmate.in/train-coach/"+trainNo,
+            {responseType:"text",signal});
+        return parse(html,trainNo);
+    } catch (error) {
+        if (error.status!==404 && error.code!=="NOT_FOUND") throw error;
+    }
+
+    // TrainMate's finder covers trains without a published coach page.
+    const result=await fetchData("https://api.trainmate.in/api/lookup/trains/"+trainNo,
+        {responseType:"json",signal});
+    const train=result?.train ?? result;
+    const coaches=train?.rakeCoaches;
+    if (String(train?.number)!==trainNo || train.isVerifiedRake!==true ||
+        !Array.isArray(coaches) || !coaches.length) throw new ApiError("NOT_FOUND");
+    if (!coaches.every(code=>typeof code==="string" && code.trim())) {
+        throw new ApiError("SERVICE_UNAVAILABLE");
+    }
+    return {trainName:train.name,from:train.fromName,to:train.toName,
+        coachCount:coaches.length,sequence:coaches.map(code=>code.trim())};
 }
 module.exports={parse,lookup};
