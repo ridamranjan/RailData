@@ -30,7 +30,7 @@ test("station by code returns only exact matches and charges only successful loo
     assert.equal(response.status,200);
     assert.equal(response.headers.get("X-API-Usage"),"1");
     assert.deepEqual(await response.json(),{success:true,data:{
-        query:"NDLS",count:1,stations:[{stationCode:"NDLS",stationName:"NEW DELHI"}]
+        query:"NDLS",count:1,stations:[{stationCode:"NDLS",stationName:"NEW DELHI",state:null,district:null,railway:null,railwayName:null,division:null,divisionName:null,city:null,stationType:null,category:null,engineeringSection:null,lat:null,lon:null}]
     }});
     for (const code of ["ND","DELHI","123","N%20D","ABCDEF"]) {
         const invalid = ["123","N%20D","ABCDEF"].includes(code);

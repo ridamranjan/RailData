@@ -8,10 +8,13 @@ const byNumber = require("./api/v1/train-by-number/request");
 const cancellations = require("./api/v1/cancelled-trains/request");
 const stationAmenities = require("./api/v1/station-amenities/request");
 const timetable = require("./api/v1/station-timetable/request");
+const stationLocation = require("./api/v1/station-location-on-map/request");
 const stationByCode = require("./api/v1/station-by-code/request");
+const byCategory = require("./api/v1/trains-by-category/request");
 const directorySearches = new Map([
     ["station-autocomplete", require("./api/v1/station-autocomplete/request")],
     ["train-autocomplete", require("./api/v1/train-autocomplete/request")],
+    ["trains-by-category", byCategory],
     ["stations-by-name", require("./api/v1/stations-by-name/request")]
 ]);
 const byName = require("./api/v1/trains-by-name/request");
@@ -77,10 +80,11 @@ function createTrainServer({ databaseFile, refreshManager } = {}) {
                 res.setHeader("Cache-Control","no-store");
                 return res.end(JSON.stringify(refresh.snapshot()));
             }
-            const match = path.match(/^\/api\/v1\/(train-information|train-by-number|trains-by-name|train-autocomplete|station-autocomplete|stations-by-name|station-by-code|station-timetable|station-amenities)\/(?:(request|database)\/([^/]+)\/)?([^/]+)\/?$/);
+            const match = path.match(/^\/api\/v1\/(train-information|train-by-number|trains-by-name|trains-by-category|train-autocomplete|station-autocomplete|stations-by-name|station-by-code|station-location-on-map|station-timetable|station-amenities)\/(?:(request|database)\/([^/]+)\/)?([^/]+)\/?$/);
             const [, endpoint, mode, requestedProvider, value] = match ?? [];
             const suggest = directorySearches.has(endpoint);
-            const exactStation = endpoint === "station-by-code" || endpoint === "station-timetable";
+            const isLocation = endpoint === "station-location-on-map";
+            const exactStation = isLocation || endpoint === "station-by-code" || endpoint === "station-timetable";
             const isBoard = endpoint === "station-timetable";
             const boardProvider = isBoard ? requestedProvider ?? new URLSearchParams(req.url.slice(path.length)).get("provider") ?? "NTES" : null;
             if ((suggest || exactStation) && mode && !(isBoard && mode === "request")) throw new ApiError("NOT_FOUND");
@@ -138,12 +142,14 @@ function createTrainServer({ databaseFile, refreshManager } = {}) {
                     }
                     if (slug !== undefined) content = docs.render(content,slug);
                     if (name === "index.html") {
+                        content=content.replace("CATEGORY_ALIASES",byCategory.categories.join(" ")).replace("<!-- categories -->",byCategory.categories.map(value=>
+                            `<option value="${value}">${value.replaceAll("-"," ").replace(/\b[a-z]/g,c=>c.toUpperCase())}</option>`).join(""));
                         const examples = JSON.stringify(docs.exampleData).replaceAll("&","&amp;").replaceAll("<","&lt;");
                         content = content.replace("<!-- examples -->",()=>examples);
                     }
                 }
                 res.setHeader("Content-Type", type + "; charset=utf-8");
-                res.setHeader("Content-Security-Policy", "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+                res.setHeader("Content-Security-Policy", "default-src 'self'; " + (name==="index.html" ? "frame-src https://www.openstreetmap.org; " : "") + "object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
                 return res.end(content);
             }
             if (comparison) {
@@ -160,7 +166,7 @@ function createTrainServer({ databaseFile, refreshManager } = {}) {
                 try {
                     result = isBoard
                         ? await timetable(value,{databaseFile:timetableDb,provider:boardProvider,providerLog,date:dates[0],signal:controller.signal})
-                        : stationByCode(value,{databaseFile});
+                        : isLocation ? stationLocation(value,{databaseFile}) : stationByCode(value,{databaseFile});
                 } finally {
                     usage = providerLog.length || (result ? 1 : 0);
                     res.setHeader("X-API-Usage",String(usage));

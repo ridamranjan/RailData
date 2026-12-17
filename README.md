@@ -2,7 +2,7 @@
 
 RailData provides Indian train schedules from five providers. Consensus combines their results into one timetable. The playground’s Comparison tab shows which sources supplied each field in the stored combination.
 
-The [Node.js app](RailData/) supports **Train information** for full schedules, **Train by number** for summaries, **Trains by name** for name searches and **Train autocomplete** for suggestions. Use **Station by code** for an exact lookup, **Stations by name** for a name search, **Station autocomplete** for suggestions and **Station amenities** for facilities. All lookups except Train information and Station timetable use **Default** in the playground. The playground lists 24 endpoints, including 14 planned operations.
+The [Node.js app](RailData/) supports **Train information** for full schedules, **Train by number** for summaries, **Trains by name** for name searches, **Trains by category** for train types and **Train autocomplete** for suggestions. Use **Station by code** for an exact lookup, **Stations by name** for a name search, **Station autocomplete** for suggestions and **Station amenities** for facilities. All lookups except Train information and Station timetable use **Default** in the playground. The playground lists 24 endpoints, including 12 planned operations.
 
 ## Run the playground
 
@@ -37,9 +37,6 @@ These examples describe planned operations. They currently return HTTP 404.
 | Operation | Planned filter | Example |
 | --- | --- | --- |
 | Trains between stations | Optional intermediate station | `/api/v1/trains-between-stations?via=NDLS` |
-| Trains by category | Required category | `/api/v1/trains-by-category/rajdhani` |
-
-Planned categories include `rajdhani`, `shatabdi`, `jan-shatabdi`, `garib-rath`, `superfast`, `mail-express`, `special`, `heritage` and `premium`.
 
 ## Explore the API
 
@@ -74,18 +71,27 @@ The server syncs the current IST day's NTES timetable for every station in the d
 
 [Stations by name](http://127.0.0.1:3000/api-docs/stations-by-name) searches full or partial station names in the station directory. Try `GET /api/v1/stations-by-name/new%20delhi?count=5`. The search ignores case and ranks exact names before prefixes and other matches. The limit defaults to 10 and accepts 1–100. Each block of up to 10 returned stations counts as one usage unit. No matches return an empty `stations` array with zero usage.
 
-[Station by code](http://127.0.0.1:3000/api-docs/station-by-code) accepts an exact code such as `GET /api/v1/station-by-code/ndls`. It returns the uppercase query, a count of one and a single entry in `data.stations` with `stationCode` and `stationName`. Invalid codes return 400 and unknown codes return 404. Only successful lookups count toward usage.
+[Station location on map](http://127.0.0.1:3000/api-docs/station-location-on-map) accepts an exact code such as `GET /api/v1/station-location-on-map/ASN`. The station database indexes coordinates from saved train routes. The local coordinate import also uses [DataMeet Railways](https://github.com/datameet/railways) (CC0), [Wikidata](https://www.wikidata.org/wiki/Property:P5696) (CC0) and [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL). The `station_location_imports` table records sources and import times. These local databases are excluded from Git. Unknown codes return 404. Known stations with missing coordinates or a pending `station_location_review` entry return HTTP 404 with `STATION_LOCATION_UNAVAILABLE`. Remove the review entry after verifying the location. The API makes no external requests. Selecting Show map in the preview loads OpenStreetMap in your browser.
 
-[Station autocomplete](http://127.0.0.1:3000/api-docs/station-autocomplete) searches the station directory in `database/station-amenities.sqlite`. Try `GET /api/v1/station-autocomplete/NDLS` or `GET /api/v1/station-autocomplete/delhi?count=5`. Each match in `data.stations` contains `stationCode` and `stationName`. The limit defaults to 10 and accepts 1–100. Typing is free. Submitted requests count one unit per 10 results, rounded up. An empty directory returns no matches. Run `npm run sync:amenities` to populate it.
+[Station by code](http://127.0.0.1:3000/api-docs/station-by-code) accepts an exact code such as `GET /api/v1/station-by-code/ndls`. It returns the uppercase query, a count of one and a single entry in `data.stations` with `stationCode`, `stationName`, railway and division codes and names, state, district, city, category, station type, engineering section and verified `lat` and `lon`. Invalid codes return 400 and unknown codes return 404. Only successful lookups count toward usage.
 
-[Train autocomplete](http://127.0.0.1:3000/api-docs/train-autocomplete) searches the internal directory without making provider requests. Use `GET /api/v1/train-autocomplete/208?count=5` for a number prefix or `GET /api/v1/train-autocomplete/puri` for a partial name. Typing and adjusting the suggestion count do not add usage or log entries. Submitting a search counts one unit per block of up to 10 returned trains. Each suggestion contains `trainNo` and `trainName`. The default limit is 10, adjustable from 1 to 100. Run `npm run sync:trains` to populate an empty directory.
+The optional read-only `database/station-by-code.db` supplements station lookups and missing amenity categories. Its `station_by_code` table stores `station_code` and JSON `data`. Missing or invalid details return `null`. Coordinates come from the map index and remain hidden during review.
+
+[Station autocomplete](http://127.0.0.1:3000/api-docs/station-autocomplete) searches the station directory in `database/station-amenities.sqlite`. Try `GET /api/v1/station-autocomplete/NDLS` or `GET /api/v1/station-autocomplete/delhi?count=5`. Both station search endpoints return `stationCode`, `stationName`, `state`, `district` and `railway`. The limit defaults to 10 and accepts 1–100. Typing is free. Submitted requests count one unit per 10 results, rounded up. An empty directory returns no matches. Run `npm run sync:amenities` to populate it.
+
+[Train autocomplete](http://127.0.0.1:3000/api-docs/train-autocomplete) searches the internal directory without making provider requests. Use `GET /api/v1/train-autocomplete/208?count=5` for a number prefix or `GET /api/v1/train-autocomplete/puri` for a partial name. Typing and adjusting the suggestion count do not add usage or log entries. Submitting a search counts one unit per block of up to 10 returned trains. Each suggestion contains `trainNo` and `trainName`. The default limit is 10, adjustable from 1 to 100. [Trains by category](http://127.0.0.1:3000/api-docs/trains-by-category) reads the existing directory without contacting providers. Try `GET /api/v1/trains-by-category/jan-shatabdi?count=10`. Categories are case insensitive. The API groups equivalent type labels and returns distinct trains in number order. A supported category with no records returns an empty list. Unknown categories return HTTP 400. Count limits and usage match Trains by name.
+
+Run `npm run sync:trains` to populate an empty directory.
 
 ### Trains by name
+
+[Trains by category](http://127.0.0.1:3000/api-docs/trains-by-category) reads the existing directory without contacting providers. Try `GET /api/v1/trains-by-category/jan-shatabdi?count=10`. Categories are case insensitive. The API groups equivalent type labels and returns distinct trains in number order. A supported category with no records returns an empty list. Unknown categories return HTTP 400. Count limits and usage match Trains by name.
 
 Run `npm run sync:trains` to populate the internal directory on a new installation. [Trains by name](http://127.0.0.1:3000/api-docs/trains-by-name) matches case-insensitive substrings and checks up to ten distinct train numbers by default in ascending order. Use `?count=1` through `?count=100`. Only directory matches with saved schedule details count. Each started block of ten successes counts as 1× API usage. Zero successes cost zero. The `X-API-Usage` header reports the total. Encode spaces as `%20`.
 
 | GET path | Behaviour |
 | --- | --- |
+| `/api/v1/trains-by-category/rajdhani?count=10` | Filter by the latest recorded train type. |
 | `/api/v1/trains-by-name/bbs` | Search across the directory using available schedules. |
 
 Each result includes `trainNo`, `trainName`, `daysOfRun`, `trainType`, `sourceDeparture`, `travelMinutes` and `scheduleFetchedAt`. Missing details are null. An unmatched query returns an empty list. The playground offers only Default for this lookup.

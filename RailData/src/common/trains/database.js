@@ -40,6 +40,7 @@ function open(file = defaultFile) {
                 PRIMARY KEY (provider, train_no)
             ) STRICT;
             CREATE INDEX IF NOT EXISTS by_train ON train_information(train_no);
+            CREATE INDEX IF NOT EXISTS by_schedule_fetch ON train_information(fetched_at);
             CREATE TABLE IF NOT EXISTS train_comparisons (
                 train_no TEXT PRIMARY KEY,
                 metadata TEXT NOT NULL CHECK(json_valid(metadata))
@@ -153,10 +154,21 @@ function searchDirectory(params, file) {
     } finally { db.close(); }
 }
 
-function directoryRows(query, file, count, byNumber=false) {
+function directoryRows(query, file, count, byNumber=false, types) {
     const db = open(file);
     try {
-        const rows = byNumber
+        // Pick the newest known type per train before applying the category and result limit.
+        const rows = types ? db.prepare(`WITH ranked AS (
+            SELECT train_no, train_type, row_number() OVER (
+                PARTITION BY train_no ORDER BY schedule_fetched_at DESC, provider
+            ) AS position FROM train_directory WHERE train_type IS NOT NULL
+        ), matches AS (
+            SELECT train_no FROM ranked WHERE position=1
+            AND replace(replace(upper(trim(train_type)), '_', ' '), '-', ' ') IN (${types.map(()=>"?").join(",")})
+            ORDER BY train_no LIMIT ?
+        )
+        SELECT d.* FROM matches m JOIN train_directory d ON d.train_no=m.train_no
+        ORDER BY d.train_no,d.provider`).all(...types,count) : byNumber
             ? db.prepare("SELECT * FROM train_directory WHERE train_no=?").all(query)
             : db.prepare(`WITH matches AS (
                 SELECT DISTINCT train_no FROM train_directory
@@ -170,7 +182,7 @@ function directoryRows(query, file, count, byNumber=false) {
                 trainNo:row.train_no,aliases:new Map(),schedules:new Map()
             });
             const match = matches.get(row.train_no);
-            if (byNumber || row.train_name.includes(query)) match.aliases.set(row.provider,row.train_name);
+            if (types || byNumber || row.train_name.includes(query)) match.aliases.set(row.provider,row.train_name);
             if (row.schedule_fetched_at) match.schedules.set(row.provider,row);
         }
         return [...matches.values()];

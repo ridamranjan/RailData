@@ -33,13 +33,18 @@ async function request(code, options = {}) {
     let databaseFile = options.databaseFile ?? defaultFile;
     const folder = dirname(databaseFile);
     const snapshotFile = join(folder,"station-amenities.db");
+    function withCategory(result) {
+        if (result?.data && result.data.stationCategory == null)
+            result.data.stationCategory = require("../../../common/stations/profiles").details(code,databaseFile).category;
+        return result;
+    }
     const imported = snapshot.tryRead(code,snapshotFile);
-    if (imported) return imported;
+    if (imported) return withCategory(imported);
     if (databaseFile === snapshotFile) databaseFile = join(folder,"station-amenities.sqlite");
     // Preserve support for explicitly supplied standalone snapshots with other names.
     if (options.databaseFile && databaseFile !== defaultFile) {
         const direct = snapshot.tryRead(code,databaseFile);
-        if (direct) return direct;
+        if (direct) return withCategory(direct);
         if (direct === null) throw new ApiError("STATION_NOT_FOUND");
     }
     if (storedOnly && !existsSync(databaseFile)) throw new ApiError("STATION_NOT_FOUND");
@@ -94,7 +99,7 @@ async function request(code, options = {}) {
             if (row) primary = normalize({...primary,stationCategory:row.category}).data;
         }
         if (!primary) throw primaryError ?? new ApiError("STATION_NOT_FOUND");
-        return {success:true,data:primary};
+        return withCategory({success:true,data:primary});
     } finally { db.close(); }
 }
 

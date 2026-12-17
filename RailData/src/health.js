@@ -6,11 +6,13 @@ const stations=require("./api/v1/station-timetable/request").providers;
 
 const samples={
     "cancelled-trains":"",
+    "station-location-on-map":"/ASN",
     "station-by-code":"/ASN",
     "stations-by-name":"/surat?count=1",
     "station-autocomplete":"/ST?count=1",
     "station-amenities":"/request/RailDrishti/ASN",
     "train-by-number":"/22824",
+    "trains-by-category":"/rajdhani?count=1",
     "trains-by-name":"/bbs?count=1",
     "train-autocomplete":"/12345?count=1"
 };

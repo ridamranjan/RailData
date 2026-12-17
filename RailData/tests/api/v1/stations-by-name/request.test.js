@@ -33,7 +33,7 @@ test("station name search excludes code matches, checks usage and never calls pr
     db.close();
     assert.deepEqual(await search("dLi"),{query:"dLi",count:0,stations:[]});
     assert.deepEqual(await search("New%20%20delhi"),{
-        query:"New delhi",count:1,stations:[{stationCode:"NDLS",stationName:"NEW DELHI"}]
+        query:"New delhi",count:1,stations:[{stationCode:"NDLS",stationName:"NEW DELHI",state:null,district:null,railway:null}]
     });
     assert.deepEqual((await search("eLh")).stations.map(row=>row.stationCode),["DLI","NDLS","DLIA"]);
     assert.deepEqual((await search("delhi?count=2")).stations.map(s=>s.stationCode),["DLI","NDLS"]);

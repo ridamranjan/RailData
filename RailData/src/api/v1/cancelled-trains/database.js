@@ -22,6 +22,12 @@ function stationLookup() {
             }
         } finally { stations.close(); }
     }
+    const {profiles}=require("../../../common/stations/profiles");
+    for (const [code,profile] of profiles(path)) {
+        if (!profile.stationName) continue;
+        const k=key(profile.stationName);
+        if (k) codes.set(k,codes.has(k) && codes.get(k)!==code ? null : code);
+    }
     return text=>{
         const point = station(text);
         if (point) point.code ??= codes.get(key(point.name)) || null;

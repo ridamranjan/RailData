@@ -8,17 +8,20 @@ const { errorResponse } = require("./common/response");
 const { providers } = require("./api/v1/train-information/request");
 
 const base = "/api/v1/train-information";
+const {categories}=require("./api/v1/trains-by-category/request");
 const routes = [
     ["cancelled-trains","Cancelled trains","","View fully and partially cancelled trains, diverted trains and rescheduled trains in one report by train start date."],
     ["station-timetable","Station timetable","/request/:provider/:stationCode","View scheduled arrivals and departures in Indian Standard Time, including originating and terminating trains."],
     ["stations-by-name","Stations by name","/:query","Search full or partial station names without regard to case. Exact names appear first, followed by prefixes and other matches. Each block of up to 10 returned stations counts as one usage unit. Empty results are free."],
-    ["station-by-code","Station by code","/:stationCode","Find a station by its exact code. Each successful lookup counts as one API request."],
+    ["station-location-on-map","Station location on map","/:stationCode","Get a station’s name, latitude, longitude and OpenStreetMap link by station code. Missing or disputed coordinates return HTTP 404 (STATION_LOCATION_UNAVAILABLE). Each successful lookup counts as one request."],
+    ["station-by-code","Station by code","/:stationCode","Find a station by its exact code. Includes railway zone, division, location, category, station type and engineering section. Missing or invalid details and unverified coordinates are null. Each successful lookup counts as one API request."],
     ["station-autocomplete","Station autocomplete","/:query","Search by station code prefix or partial name. Exact matches appear first. Playground suggestions are free. Run request counts one unit for every 10 results, rounded up."],
     ["station-amenities","Station amenities","/request/:provider/:stationCode","Look up station facilities, passenger volumes, seating, accessibility and ticketing."],
     ["train-information", "Train information", "/request/:provider/:trainNo",
         "Get a train’s timetable, running days, travel classes and route. Choose Consensus to combine five sources or select an individual provider. Seqential tries IndianRailways, NTES, ConfirmTKT, eRail and RailYatri in order and returns the first successful schedule."],
     ["train-by-number", "Train by number", "/:trainNo",
         "Look up a train’s number, name, running days and type in the monthly train directory. Missing fields are null. For the complete schedule, use <a href='/api-docs/train-information'>Train information</a>."],
+    ["trains-by-category","Trains by category","/:category","Filter by the latest known train type. Results are ordered by train number. Categories without matches return an empty list."],
     ["trains-by-name","Trains by name","/:trainName",
         "Find distinct train numbers by full or partial name, ordered by number. Results use saved schedule details from the monthly train directory. No matches returns an empty trains array."],
     ["train-autocomplete","Train autocomplete","/:query","Find trains by number prefix or partial name. Exact matches appear first, then prefixes and other name matches. Each train number appears once. Playground suggestions are free. Run request counts one usage unit per block of up to 10 returned trains."]
@@ -87,19 +90,25 @@ const exampleData = {
     unavailable: errorResponse(new ApiError("NOT_FOUND")),
     "train-information": sample,
     "train-by-number": numberSample,
+    "trains-by-category": {success:true,data:{query:"rajdhani",count:1,trains:[
+        {...numberSample.data.trains[0],sourceDeparture:"17:00",travelMinutes:1440,scheduleFetchedAt:"2026-12-16T10:00:00.000Z"}
+    ]}},
     "trains-by-name": {success:true,data:{query:"bbs",count:nameTrains.length,trains:nameTrains}},
-    "stations-by-name": {success:true,data:{query:"howrah",count:1,stations:[{stationCode:"HWH",stationName:"HOWRAH JN"}]}},
+    "stations-by-name": {success:true,data:{query:"howrah",count:1,stations:[{stationCode:"HWH",stationName:"HOWRAH JN",state:"WEST BENGAL",district:"HOWRAH",railway:"ER"}]}},
     "station-timetable": {success:true,data:{summary:"1 Train scheduled at ST - SURAT on 16-Dec-2026",station:"ST",totalTrains:1,trains:[
         {trainNo:"22946",trainName:"SAURASHTRA MAIL",source:"OKHA",sourceName:"Okha",destination:"MMCT",destinationName:"Mumbai Central",
         trainType:"Superfast",classes:"1A,2A,3A,3E,SL,GEN",runningDays:null,arrival:"00:05",departure:"00:10",
         trainNameHindi:"सोराष्ट्र मेल",sourceNameHindi:"ओखा",destinationNameHindi:"मुम्बई सेन्ट्रल",platformNumber:null}
     ]}},
-    "station-by-code": {success:true,data:{query:"ASN",count:1,stations:[{stationCode:"ASN",stationName:"ASANSOL JN"}]}},
+    "station-location-on-map": {success:true,data:{stationCode:"ASN",stationName:"ASANSOL JN",
+        coordinates:{latitude:23.691101,longitude:86.974812},
+        mapUrl:"https://www.openstreetmap.org/?mlat=23.691101&mlon=86.974812#map=16/23.691101/86.974812"}},
+    "station-by-code": {success:true,data:{query:"ASN",count:1,stations:[{stationCode:"ASN",stationName:"ASANSOL JN",railway:"ER",railwayName:"Eastern Railway",division:"ASN",divisionName:"Asansol",state:"WEST BENGAL",district:null,city:null,stationType:"JUNCTION",category:"NSG2",engineeringSection:"Khana-Sitarampur",lat:23.691101,lon:86.974812}]}},
     codeErrors: [
         {title:"Invalid station code",path:"123",output:errorResponse(new ApiError("INVALID_STATION_CODE"))},
         {title:"Station not found",path:"ZZZZZ",output:errorResponse(new ApiError("STATION_NOT_FOUND"))}
     ],
-    "station-autocomplete": {success:true,data:{query:"NDLS",count:1,stations:[{stationCode:"NDLS",stationName:"NEW DELHI"}]}},
+    "station-autocomplete": {success:true,data:{query:"NDLS",count:1,stations:[{stationCode:"NDLS",stationName:"NEW DELHI",state:"DELHI",district:"CENTRAL",railway:"NR"}]}},
     "train-autocomplete": {success:true,data:{query:"20861",count:1,trains:[{trainNo:"20861",trainName:"PURI ADI SF"}]}},
     autocompleteErrors: [{title:"Invalid count",path:"20861?count=0",output:errorResponse(new ApiError("BAD_REQUEST"))}],
     "station-amenities": {success:true,data:require("./api/v1/station-amenities/normalize")({
@@ -112,6 +121,10 @@ const exampleData = {
     stationErrors: [{title:"Invalid station code",path:"request/RailDrishti/123",output:errorResponse(new ApiError("INVALID_STATION_CODE"))}],
     numberErrors: [
         {title:"Invalid train number",path:"00000",output:errorResponse(new ApiError("INVALID_TRAIN_NUMBER"))}
+    ],
+    categoryErrors: [
+        {title:"Unknown category",path:"unknown",output:errorResponse(new ApiError("BAD_REQUEST"))},
+        {title:"Invalid count",path:"rajdhani?count=0",output:errorResponse(new ApiError("BAD_REQUEST"))}
     ],
     nameErrors: [
         {title:"Blank train name",path:"%20",output:errorResponse(new ApiError("BAD_REQUEST"))},
@@ -127,7 +140,7 @@ const exampleData = {
 };
 function examples(path, available, slug) {
     const summary = slug !== "train-information" && available;
-    const url = "http://127.0.0.1:3000" + path.replace(":stationCode",slug === "station-timetable" ? "ST" : "ASN").replace(":query",(exampleData[slug]?.data?.query ?? "") + "?count=10").replace(":provider",slug === "station-amenities" ? "RailDrishti" : summary ? "NTES" : "Consensus").replace(":trainNo",summary ? "22824" : "12345").replace(":trainName","bbs?count=10");
+    const url = "http://127.0.0.1:3000" + path.replace(":stationCode",slug === "station-timetable" ? "ST" : "ASN").replace(":query",(exampleData[slug]?.data?.query ?? "") + "?count=10").replace(":provider",slug === "station-amenities" ? "RailDrishti" : summary ? "NTES" : "Consensus").replace(":trainNo",summary ? "22824" : "12345").replace(":category","rajdhani?count=10").replace(":trainName","bbs?count=10");
     const response = available ? exampleData[slug] : exampleData.unavailable;
     return `<h2>Code examples</h2>
     <div class="docTools"><button aria-pressed="true" data-lang="curl">cURL</button><button aria-pressed="false" data-lang="js">JavaScript</button><button aria-pressed="false" data-lang="py">Python</button><button data-copy="request">Copy</button></div>
@@ -147,7 +160,7 @@ except HTTPError as error:
     <h2>Expected response</h2>
     <div class="docTools"><b>${available ? "200 OK" : "404 Not Found"} · JSON</b><button data-copy="response">Copy</button></div>
     <pre id="response">${JSON.stringify(response,null,2)}</pre>
-    ${slug === "station-amenities" ? "<p>Illustrative values. Missing or invalid fields are null. Zero and false are reported explicitly.</p>" : slug === "station-timetable" ? "<p>Live Provider returns one source with missing values set to null. Sequential tries NTES, RailTribe, eTrain and ConfirmTKT until one succeeds. An explicit date restricts Sequential to dated boards. Consensus fills missing fields on matching NTES stops, using RailTribe as the base if NTES fails. Weekly boards never add trains to a dated result. RailTribe supports today and tomorrow. eTrain and ConfirmTKT are weekly and do not accept dates. Each provider attempted costs one usage unit.</p>" : slug === "station-by-code" ? "<p>Invalid codes return 400. Unknown codes return 404.</p>" : ["stations-by-name","station-autocomplete"].includes(slug) ? "<p>No matches return an empty stations array.</p>" : slug === "train-autocomplete" ? "<p>No matches return an empty trains array.</p>" : slug==="cancelled-trains" ? "<p>Example of a finished scan with one failed lookup.</p>" : summary ? "<p>Running days start on Monday. Unavailable values can be null.</p>" : available ? "<p>Stops appear in route order. Running days start on Monday. Unavailable values can be null. The first arrival and last departure use two dashes.</p>" : ""}
+    ${slug === "station-amenities" ? "<p>Illustrative values. The station profile can supply a missing category. Missing or invalid fields are null. Zero and false are reported explicitly.</p>" : slug === "station-timetable" ? "<p>Live Provider returns one source with missing values set to null. Sequential tries NTES, RailTribe, eTrain and ConfirmTKT until one succeeds. An explicit date restricts Sequential to dated boards. Consensus fills missing fields on matching NTES stops, using RailTribe as the base if NTES fails. Weekly boards never add trains to a dated result. RailTribe supports today and tomorrow. eTrain and ConfirmTKT are weekly and do not accept dates. Each provider attempted costs one usage unit.</p>" : ["station-by-code","station-location-on-map"].includes(slug) ? "<p>Invalid codes return 400. Unknown codes return 404.</p>" : ["stations-by-name","station-autocomplete"].includes(slug) ? "<p>Each match includes state, district and railway zone code. Missing or invalid details are null. No matches return an empty stations array.</p>" : slug === "trains-by-category" ? "<p>Illustrative result. Unknown schedule fields are null.</p>" : slug === "train-autocomplete" ? "<p>No matches return an empty trains array.</p>" : slug==="cancelled-trains" ? "<p>Example of a finished scan with one failed lookup.</p>" : summary ? "<p>Running days start on Monday. Unavailable values can be null.</p>" : available ? "<p>Stops appear in route order. Running days start on Monday. Unavailable values can be null. The first arrival and last departure use two dashes.</p>" : ""}
     <a href="/api-docs/status-codes">Status codes and errors →</a>`;
 }
 for (const [slug,title,suffix,description] of routes) {
@@ -171,10 +184,10 @@ for (const [slug,title,suffix,description] of routes) {
         ${examples(path,true,slug)}`, "GET");
         continue;
     }
-    if (slug === "station-by-code") {
+    if (slug === "station-by-code" || slug === "station-location-on-map") {
         add(slug,title,"Stations",`<p>${description} For partial matches use <a href="/api-docs/station-autocomplete">Station autocomplete</a>.</p>
         <div class="routeLine"><b>GET</b> <code>${path}</code></div>
-        <a class="docAction" href="/playground?endpoint=station-by-code&amp;mode=request&amp;stationCode=ASN">Try in Playground</a>
+        <a class="docAction" href="/playground?endpoint=${slug}&amp;mode=request&amp;stationCode=ASN">Try in Playground</a>
         <h2>Parameters</h2><table><tbody><tr><th>stationCode</th><td>Required path parameter. Use 1–5 letters or digits beginning with a letter. Case insensitive.</td></tr></tbody></table>
         ${examples(path,true,slug)}`, "GET");
         continue;
@@ -199,13 +212,14 @@ for (const [slug,title,suffix,description] of routes) {
         ${examples(path,true,slug)}`, "GET");
         continue;
     }
+    const byCategory = slug === "trains-by-category";
     const byName = slug === "trains-by-name";
     const individual = slug !== "train-information";
     const choices = ["Consensus", "Seqential", ...providers];
     add(slug,title,"Schedules",`<p>${description}</p>
     ${individual ? `<p>Endpoint type · Default</p>
     <div class="routeLine"><b>GET</b> <code>${path}</code></div>
-    <a class="docAction" href="/playground?endpoint=${slug}&amp;mode=request&amp;${byName ? "trainName=bbs" : "trainNo=22824"}">Try in Playground</a>` :
+    <a class="docAction" href="/playground?endpoint=${slug}&amp;mode=request&amp;${byCategory ? "category=rajdhani" : byName ? "trainName=bbs" : "trainNo=22824"}">Try in Playground</a>` :
     `<div class="providerPanel">
         <div class="providerHeading"><strong>Provider</strong><small>${choices.length} options</small></div>
         <div class="providerPills" role="group" aria-label="Provider">
@@ -217,10 +231,10 @@ for (const [slug,title,suffix,description] of routes) {
     <h2>Path parameters</h2>
     <table><thead><tr><th>Name</th><th>Type</th><th>Required</th><th>Accepted values</th></tr></thead><tbody>
     ${individual ? "" : `<tr><td>provider</td><td>string</td><td>Yes</td><td>${choices.join(", ")} (case insensitive)</td></tr>`}
-    ${byName ? "<tr><td>trainName</td><td>string</td><td>Yes</td><td>1–160 characters. Case insensitive. Encode spaces as %20.</td></tr>" :
+    ${byCategory ? `<tr><td>category</td><td>string</td><td>Yes</td><td>Case insensitive. Choose ${categories.join(", ")}.</td></tr>` : byName ? "<tr><td>trainName</td><td>string</td><td>Yes</td><td>1–160 characters. Case insensitive. Encode spaces as %20.</td></tr>" :
         "<tr><td>trainNo</td><td>string</td><td>Yes</td><td>Five digits except 00000. Keep leading zeros.</td></tr>"}
     </tbody></table>
-    ${byName ? "<h2>Query parameters</h2><p><code>count</code> limits results to 1–100 trains. The default is 10. Each block of up to 10 successful results costs 1× API usage. Zero results cost nothing. The X-API-Usage header reports the total.</p>" : ""}
+    ${byName || byCategory ? "<h2>Query parameters</h2><p><code>count</code> limits results to 1–100 trains. The default is 10. Each block of up to 10 successful results costs 1× API usage. Zero results cost nothing. The X-API-Usage header reports the total.</p>" : ""}
     ${examples(path,true,slug)}`, "GET");
 }
 add("status-codes","Status codes","Reference",`

@@ -14,6 +14,7 @@ const definitions = new Map([
     ["FORBIDDEN", [403, "Access is denied."]],
     ["NOT_FOUND", [404, "The requested resource was not found."]],
     ["TRAIN_NOT_FOUND", [404, "The train was not found."]],
+    ["STATION_LOCATION_UNAVAILABLE", [404, "Verified coordinates are unavailable for this station."]],
     ["STATION_NOT_FOUND", [404, "The station was not found."]],
     ["METHOD_NOT_ALLOWED", [405, "This HTTP method is not supported."]],
     ["CONFLICT", [409, "The request conflicts with the current resource state."]],

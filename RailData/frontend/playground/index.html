@@ -46,6 +46,7 @@
 <optgroup label="Train information &amp; search">
 <option value="train-information" data-alias="train schedule" selected>Train information</option>
 <option value="train-by-number">Train by number</option>
+<option value="trains-by-category" data-alias="CATEGORY_ALIASES">Trains by category</option>
 <option value="trains-by-name">Trains by name</option>
 <option value="train-autocomplete">Train autocomplete</option>
 <option value="train-history">Train history</option>
@@ -76,9 +77,7 @@
 <option value="cancelled-trains" data-alias="partially cancelled diverted trains rescheduled trains">Cancelled trains</option>
 <option value="fog-affected-trains">Fog affected trains</option>
 </optgroup>
-<optgroup label="Train categories">
-<option value="trains-by-category" data-example="/rajdhani" data-parameters="Required category path value. Choose rajdhani, shatabdi, jan-shatabdi, garib-rath, superfast, mail-express, special, heritage or premium.">Trains by category</option>
-</optgroup>
+
 </select></div>
 <fieldset id="endpointVersion"><legend>Endpoint version</legend>
 <div class="choices">
@@ -116,6 +115,7 @@
 <datalist id="stationSuggestions"></datalist>
 <label id="suggestField" hidden>Train name or number<input id="suggestQuery" list="trainSuggestions" value="208" maxlength="160" required autocomplete="off" placeholder="Try 208 or PURI" disabled></label>
 <datalist id="trainSuggestions"></datalist>
+<label id="categoryField" hidden>Train category<select id="trainCategory" required disabled><!-- categories --></select></label>
 <label id="nameField" hidden>Train name<input id="trainName" value="bbs" required maxlength="160" placeholder="Full or partial name" disabled></label>
 <label id="countField" hidden>Result count<input id="resultCount" type="number" min="1" max="100" step="1" required value="10" disabled></label>
 <div id="countUsage" hidden data-icon="layers"><span id="countMessage" aria-live="polite"></span></div>

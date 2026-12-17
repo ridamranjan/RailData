@@ -40,10 +40,10 @@ test("playground serves local assets and exposes registered providers only", asy
     assert.equal(health('nav a[aria-current=page]').attr("href"),"/health");
     assert.equal(health("main #syncRefresh").length,1);
     const {checks,planned}=JSON.parse(health("#catalog").text());
-    assert.equal(planned.length,14);
-    assert.equal(checks.length,21);
+    assert.equal(planned.length,12);
+    assert.equal(checks.length,23);
     assert.equal(new Set(checks.map(c=>c.path)).size,checks.length);
-    assert.equal(new Set(checks.map(c=>c.slug)).size,10);
+    assert.equal(new Set(checks.map(c=>c.slug)).size,12);
     assert.equal(checks.filter(c=>c.slug==="cancelled-trains").length,1);
     for (const c of checks) assert.ok(endpoints.includes(c.slug));
     for (const asset of ["/health/app.js","/health/style.css"]) assert.equal((await get(asset)).status,200);
@@ -64,13 +64,15 @@ test("playground serves local assets and exposes registered providers only", asy
     for (const name of endpoints) {
         assert.equal(available(name,"seqential"),["station-timetable","train-information"].includes(name));
         assert.equal(available(name,"combined"),["station-timetable","train-information"].includes(name));
-        assert.equal(available(name,"request"),["cancelled-trains","station-timetable","stations-by-name","station-by-code","station-autocomplete","station-amenities","train-autocomplete","train-information","train-by-number","trains-by-name"].includes(name));
+        assert.equal(available(name,"request"),["cancelled-trains","station-timetable","stations-by-name","station-by-code","station-location-on-map","station-autocomplete","station-amenities","train-autocomplete","train-information","train-by-number","trains-by-name","trains-by-category"].includes(name));
         assert.equal(available(name,"database"),false);
     }
     assert.equal($("#endpoint").val(), "train-information");
     assert.deepEqual($("#endpointVersion input[type=radio]").toArray().map(r=>$(r).val()),["v1"]);
     assert.equal($("#endpointVersion input:checked").val(),"v1");
     assert.equal(available("train-information","combined","v2"),false);
+    assert.equal($("#trainCategory").val(),"rajdhani");
+    assert.ok($("#trainCategory option[value=jan-shatabdi]").length);
     assert.equal($("#resultCount").val(),"10");
     assert.equal($("#countMessage, #seqentialMessage").length,2);
     assert.equal($("#endpointType input[type=radio]:checked").val(), "combined");
@@ -117,9 +119,8 @@ test("docs link every catalog entry and distinguish implemented operations", asy
     for (const option of playground("#endpoint option").toArray()) {
         assert.ok(paths.includes("/api-docs/" + playground(option).val()));
     }
-    assert.equal(home("article tbody a").length,10);
-    for (const [slug,suffix] of [["trains-by-category","/rajdhani"],
-        ["trains-between-stations","?via=NDLS"]]) {
+    assert.equal(home("article tbody a").length,12);
+    for (const [slug,suffix] of [["trains-between-stations","?via=NDLS"]]) {
         const page = load(await (await get("/api-docs/"+slug)).text());
         const example = "/api/v1/"+slug+suffix;
         assert.ok(page("#curl").text().includes(example));
@@ -166,10 +167,20 @@ test("docs link every catalog entry and distinguish implemented operations", asy
                 assert.equal(body.data.totalTrains,body.data.trains.length);
                 continue;
             }
+            if (slug === "station-location-on-map") {
+                assert.equal(preset.searchParams.get("stationCode"),"ASN");
+                assert.ok($("#curl").text().includes("/api/v1/station-location-on-map/ASN"));
+                assert.equal(body.data.coordinates.latitude,23.691101);
+                assert.equal(new URL(body.data.mapUrl).hostname,"www.openstreetmap.org");
+                continue;
+            }
             if (slug === "station-by-code") {
                 assert.equal(preset.searchParams.get("stationCode"),"ASN");
                 assert.ok($("#curl").text().includes("/api/v1/station-by-code/ASN"));
                 assert.equal(body.data.stations[0].stationName,"ASANSOL JN");
+                assert.equal(body.data.stations[0].railwayName,"Eastern Railway");
+                assert.equal(body.data.stations[0].district,null);
+                assert.equal(body.data.stations[0].category,"NSG2");
                 continue;
             }
             if (slug === "station-autocomplete") {
@@ -191,8 +202,8 @@ test("docs link every catalog entry and distinguish implemented operations", asy
             const mode = slug === "train-information" ? "combined" : "request";
             assert.equal(preset.searchParams.get("mode"),mode);
             assert.ok(available(preset.searchParams.get("endpoint"),mode));
-            const input = slug === "trains-by-name" ? "trainName" : "trainNo";
-            const query = slug === "trains-by-name" ? "bbs" : slug === "train-by-number" ? "22824" : "12345";
+            const input = slug === "trains-by-category" ? "category" : slug === "trains-by-name" ? "trainName" : "trainNo";
+            const query = slug === "trains-by-category" ? "rajdhani" : slug === "trains-by-name" ? "bbs" : slug === "train-by-number" ? "22824" : "12345";
             assert.equal(preset.searchParams.get(input),query);
             if (mode === "request") {
                 assert.equal(preset.searchParams.has("provider"),false);

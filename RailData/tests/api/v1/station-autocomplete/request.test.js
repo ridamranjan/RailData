@@ -44,7 +44,7 @@ test("autocomplete ranks directory matches, checks usage and never calls provide
     const after = await history();
     assert.equal(after.length,before.length+1);
     assert.equal(after[0].requestCount,1);
-    assert.deepEqual((await search("new%20delhi")).stations,[{stationCode:"NDLS",stationName:"NEW DELHI"}]);
+    assert.deepEqual((await search("new%20delhi")).stations,[{stationCode:"NDLS",stationName:"NEW DELHI",state:null,district:null,railway:null}]);
     assert.deepEqual((await search("dLi")).stations.map(s=>s.stationCode),["DLI","DLIA"]);
     assert.deepEqual((await search("delhi?count=2")).stations.map(s=>s.stationCode),["DLI","NDLS"]);
     assert.equal((await search("test")).count,10);
