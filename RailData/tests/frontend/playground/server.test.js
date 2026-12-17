@@ -40,12 +40,12 @@ test("playground serves local assets and exposes registered providers only", asy
     assert.equal(health('nav a[aria-current=page]').attr("href"),"/health");
     assert.equal(health("main #syncRefresh").length,1);
     const {checks,planned}=JSON.parse(health("#catalog").text());
-    assert.equal(planned.length,10);
-    assert.equal(checks.length,26);
+    assert.equal(planned.length,7);
+    assert.equal(checks.length,29);
     assert.ok(checks.some(c=>c.path==="/api/v1/train-information/database/Consensus/12345"));
     assert.equal($("#savedSchedule").length,1);
     assert.equal(new Set(checks.map(c=>c.path)).size,checks.length);
-    assert.equal(new Set(checks.map(c=>c.slug)).size,14);
+    assert.equal(new Set(checks.map(c=>c.slug)).size,17);
     assert.equal(checks.filter(c=>c.slug==="cancelled-trains").length,1);
     for (const c of checks) assert.ok(endpoints.includes(c.slug));
     for (const asset of ["/health/app.js","/health/style.css"]) assert.equal((await get(asset)).status,200);
@@ -66,7 +66,7 @@ test("playground serves local assets and exposes registered providers only", asy
     for (const name of endpoints) {
         assert.equal(available(name,"seqential"),["station-timetable","train-information"].includes(name));
         assert.equal(available(name,"combined"),["station-timetable","train-information"].includes(name));
-        assert.equal(available(name,"request"),["cancelled-trains","station-timetable","stations-by-name","station-by-code","station-location-on-map","station-autocomplete","station-amenities","train-autocomplete","train-information","train-by-number","trains-by-name","trains-by-category","trains-between-stations","station-routes"].includes(name));
+        assert.equal(available(name,"request"),["fog-affected-trains","cancelled-trains","station-timetable","stations-by-name","station-by-code","station-location-on-map","station-autocomplete","station-amenities","train-autocomplete","train-information","train-history","average-train-delay","train-by-number","trains-by-name","trains-by-category","trains-between-stations","station-routes"].includes(name));
         assert.equal(available(name,"database"),false);
     }
     assert.equal($("#endpoint").val(), "train-information");
@@ -121,7 +121,7 @@ test("docs link every catalog entry and distinguish implemented operations", asy
     for (const option of playground("#endpoint option").toArray()) {
         assert.ok(paths.includes("/api-docs/" + playground(option).val()));
     }
-    assert.equal(home("article tbody a").length,14);
+    assert.equal(home("article tbody a").length,17);
     for (const id of ["from","to","via","travelDate","swapStations"]) assert.equal(playground("#"+id).length,1);
     for (const path of paths) {
         const res = await get(path);
@@ -151,6 +151,13 @@ test("docs link every catalog entry and distinguish implemented operations", asy
                 for (const field of ["from","to","via"]) assert.equal(preset.searchParams.get(field),body.data[field]);
                 assert.ok($("#curl").text().includes("/trains-between-stations/HWH/GHY?via=NJP"));
                 assert.equal(body.data.trains[0].travelMinutes,1055);
+                continue;
+            }
+            if (slug === "fog-affected-trains") {
+                assert.equal(body.data.coverage,"partial");
+                assert.equal(body.data.count,body.data.trains.length);
+                assert.equal(preset.searchParams.get("mode"),"request");
+                assert.ok($("#curl").text().includes("/api/v1/fog-affected-trains"));
                 continue;
             }
             if (slug === "cancelled-trains") {
@@ -220,7 +227,7 @@ test("docs link every catalog entry and distinguish implemented operations", asy
                 assert.ok($("article").text().includes("Default"));
                 assert.ok(!$("article").text().includes("Seqential"));
             } else assert.ok($("#curl").text().includes("/request/Consensus/" + query));
-            assert.equal(body.data.trainInfo?.train_no ?? body.data.query,query);
+            assert.equal(body.data.trainInfo?.train_no ?? body.data.trainNo ?? body.data.query,query);
             assert.ok($("article table").text().includes(input));
             const providers = mode === "combined" ? ["Consensus","Seqential",...request.providers] : [];
             assert.deepEqual($("[data-provider]").toArray().map(b=>$(b).attr("data-provider")).sort(),providers.sort());

@@ -12,6 +12,7 @@ const {categories}=require("./api/v1/trains-by-category/request");
 const routes = [
     ["station-routes","Station routes","/:from/:to","Compare direct routes by their ordered scheduled stops. Trains sharing the same stops form one route. Different stopping patterns can use the same tracks. Results use saved Consensus schedules without calling providers."],
     ["trains-between-stations","Trains between stations","/:from/:to","Find direct trains in departure order using saved consensus schedules. Classes combine compatible sources and describe the train, not seat availability. Coverage depends on available routes. Results do not include live cancellations or seat availability."],
+    ["fog-affected-trains","Fog affected trains","","Find reported fog disruptions and cancellations matching published winter restrictions. Coverage is partial. Delays alone do not establish a cause."],
     ["cancelled-trains","Cancelled trains","","View fully and partially cancelled trains, diverted trains and rescheduled trains in one report by train start date."],
     ["station-timetable","Station timetable","/request/:provider/:stationCode","View scheduled arrivals and departures in Indian Standard Time, including originating and terminating trains."],
     ["stations-by-name","Stations by name","/:query","Search full or partial station names without regard to case. Exact names appear first, followed by prefixes and other matches. Each block of up to 10 returned stations counts as one usage unit. Empty results are free."],
@@ -21,6 +22,8 @@ const routes = [
     ["station-amenities","Station amenities","/request/:provider/:stationCode","Look up station facilities, passenger volumes, seating, accessibility and ticketing."],
     ["train-information", "Train information", "/request/:provider/:trainNo",
         "Get a train’s timetable, running days, travel classes and route. Choose Consensus to combine five sources or select an individual provider. Seqential tries IndianRailways, NTES, ConfirmTKT, eRail and RailYatri in order and returns the first successful schedule."],
+    ["average-train-delay","Average train delay","/:trainNo","Average signed delay in minutes across all saved completed journeys. Each recorded arrival or departure counts once. Destination uses only the final arrival of each journey. Negative means early. Zero counts as on time. Missing delays are excluded and an empty average is null. Stops are grouped by station code, starting in the latest route order. A train with no saved history returns 404. Use <a href='/api-docs/train-history'>Train history</a> to save a journey."],
+    ["train-history","Train history","/:trainNo","Check a completed RailYatri journey in station order. Times are local. Negative delays indicate early running. A missing observation is null."],
     ["train-by-number", "Train by number", "/:trainNo",
         "Look up a train’s number, name, running days and type in the monthly train directory. Missing fields are null. For the complete schedule, use <a href='/api-docs/train-information'>Train information</a>."],
     ["trains-by-category","Trains by category","/:category","Filter by the latest known train type. Results are ordered by train number. Categories without matches return an empty list."],
@@ -80,6 +83,11 @@ const nameTrains = [
 }));
 const exampleData = {
     cancellationErrors:[{title:"Invalid date",path:"?date=invalid",output:errorResponse(new ApiError("INVALID_DATE"))}],
+    "fog-affected-trains":{success:true,data:{journeyDate:"2026-12-17",count:1,trains:[{
+        trainNo:"11123",trainName:"GWL BJU EXPRESS",route:{source:{name:"GWALIOR JN",code:"GWL"},destination:{name:"BARAUNI JN",code:"BJU"}},
+        reportedAt:"16-12-2026 22:57:48 IST",disruptions:[{status:"fully_cancelled",message:"Train is Cancelled",cancelledSegment:"Full",evidence:"winter_schedule"}]
+    }],coverage:"partial",scheduleSource:require("./api/v1/fog-affected-trains/winter-2026.json").source},
+        scan:{journeyDate:"17-12-2026",scannedAt:"2026-12-16T17:27:48.000Z",checked:1,totalCandidates:1,failed:0,trainDataUpdatedAtIST:null,complete:true}},
     "cancelled-trains":{success:true,summary:{total:1,fullyCancelled:1,partiallyCancelled:0,diverted:0,rescheduled:0,
         journeyDates:["16-12-2026"]},
         data:{fullyCancelledTrains:[{trainNo:"00908",trainName:"SGTY -KKF PARCEL TRAIN",journeyDate:"16-12-2026",
@@ -91,6 +99,12 @@ const exampleData = {
             trainDataUpdatedAtIST:null,complete:false}},
     unavailable: errorResponse(new ApiError("NOT_FOUND")),
     "train-information": sample,
+    "average-train-delay": {success:true,data:{trainNo:"12345",trainName:"Saraighat Express",journeyCount:1,firstDate:"2026-12-15",lastDate:"2026-12-15",
+        arrival:{averageMinutes:25.76,observations:17},departure:{averageMinutes:27.59,observations:17},destination:{averageMinutes:-5,observations:1},
+        stations:[{stationCode:"BWN",stationName:"BARDDHAMAN JN",arrival:{averageMinutes:17,observations:1},departure:{averageMinutes:17,observations:1}}]}},
+    "train-history": {success:true,data:{trainNo:"12345",trainName:"Saraighat Express",journeyDate:"2026-12-15",totalStations:18,stations:[
+        {stationCode:"BWN",stationName:"BARDDHAMAN JN",scheduledArrival:"16:57",actualArrival:"17:14",arrivalDelay:17,scheduledDeparture:"16:59",actualDeparture:"17:16",departureDelay:17,platformNumber:"1"}
+    ]}},
     "train-by-number": numberSample,
     "trains-by-category": {success:true,data:{query:"rajdhani",count:1,trains:[
         {...numberSample.data.trains[0],sourceDeparture:"17:00",travelMinutes:1440,scheduleFetchedAt:"2026-12-16T10:00:00.000Z"}
@@ -131,6 +145,10 @@ const exampleData = {
         waterFacilityCount:116,parkingAvailable:true
     }).data},
     stationErrors: [{title:"Invalid station code",path:"request/RailDrishti/123",output:errorResponse(new ApiError("INVALID_STATION_CODE"))}],
+    delayErrors: [
+        {title:"No saved history",path:"99999",output:errorResponse(new ApiError("NOT_FOUND"))},
+        {title:"Invalid train number",path:"00000",output:errorResponse(new ApiError("INVALID_TRAIN_NUMBER"))}
+    ],
     numberErrors: [
         {title:"Invalid train number",path:"00000",output:errorResponse(new ApiError("INVALID_TRAIN_NUMBER"))}
     ],
@@ -152,7 +170,7 @@ const exampleData = {
 };
 function examples(path, available, slug) {
     const summary = slug !== "train-information" && available;
-    const url = "http://127.0.0.1:3000" + path.replace(":from/:to",slug==="station-routes"?"HWH/BHP?via=BWN":"HWH/GHY?via=NJP").replace(":stationCode",slug === "station-timetable" ? "ST" : "ASN").replace(":query",(exampleData[slug]?.data?.query ?? "") + "?count=10").replace(":provider",slug === "station-amenities" ? "RailDrishti" : summary ? "NTES" : "Consensus").replace(":trainNo",summary ? "22824" : "12345").replace(":category","rajdhani?count=10").replace(":trainName","bbs?count=10");
+    const url = "http://127.0.0.1:3000" + path.replace(":from/:to",slug==="station-routes"?"HWH/BHP?via=BWN":"HWH/GHY?via=NJP").replace(":stationCode",slug === "station-timetable" ? "ST" : "ASN").replace(":query",(exampleData[slug]?.data?.query ?? "") + "?count=10").replace(":provider",slug === "station-amenities" ? "RailDrishti" : summary ? "NTES" : "Consensus").replace(":trainNo",summary && !["train-history","average-train-delay"].includes(slug) ? "22824" : "12345").replace(":category","rajdhani?count=10").replace(":trainName","bbs?count=10");
     const response = available ? exampleData[slug] : exampleData.unavailable;
     return `<h2>Code examples</h2>
     <div class="docTools"><button aria-pressed="true" data-lang="curl">cURL</button><button aria-pressed="false" data-lang="js">JavaScript</button><button aria-pressed="false" data-lang="py">Python</button><button data-copy="request">Copy</button></div>
@@ -172,7 +190,7 @@ except HTTPError as error:
     <h2>Expected response</h2>
     <div class="docTools"><b>${available ? "200 OK" : "404 Not Found"} · JSON</b><button data-copy="response">Copy</button></div>
     <pre id="response">${JSON.stringify(response,null,2)}</pre>
-    ${slug === "station-amenities" ? "<p>Illustrative values. The station profile can supply a missing category. Missing or invalid fields are null. Zero and false are reported explicitly.</p>" : slug === "station-timetable" ? "<p>Live Provider returns one source with missing values set to null. Sequential tries NTES, RailTribe, eTrain and ConfirmTKT until one succeeds. An explicit date restricts Sequential to dated boards. Consensus fills missing fields on matching NTES stops, using RailTribe as the base if NTES fails. Weekly boards never add trains to a dated result. RailTribe supports today and tomorrow. eTrain and ConfirmTKT are weekly and do not accept dates. Each provider attempted costs one usage unit.</p>" : ["station-by-code","station-location-on-map"].includes(slug) ? "<p>Invalid codes return 400. Unknown codes return 404.</p>" : ["stations-by-name","station-autocomplete"].includes(slug) ? "<p>Each match includes state, district and railway zone code. Missing or invalid details are null. No matches return an empty stations array.</p>" : slug === "trains-by-category" ? "<p>Illustrative result. Unknown schedule fields are null.</p>" : slug === "train-autocomplete" ? "<p>No matches return an empty trains array.</p>" : slug==="cancelled-trains" ? "<p>Example of a finished scan with one failed lookup.</p>" : summary ? "<p>Running days start on Monday. Unavailable values can be null.</p>" : available ? "<p>Stops appear in route order. Running days start on Monday. Unavailable values can be null. The first arrival and last departure use two dashes.</p>" : ""}
+    ${slug === "station-amenities" ? "<p>Illustrative values. The station profile can supply a missing category. Missing or invalid fields are null. Zero and false are reported explicitly.</p>" : slug === "station-timetable" ? "<p>Live Provider returns one source with missing values set to null. Sequential tries NTES, RailTribe, eTrain and ConfirmTKT until one succeeds. An explicit date restricts Sequential to dated boards. Consensus fills missing fields on matching NTES stops, using RailTribe as the base if NTES fails. Weekly boards never add trains to a dated result. RailTribe supports today and tomorrow. eTrain and ConfirmTKT are weekly and do not accept dates. Each provider attempted costs one usage unit.</p>" : ["station-by-code","station-location-on-map"].includes(slug) ? "<p>Invalid codes return 400. Unknown codes return 404.</p>" : ["stations-by-name","station-autocomplete"].includes(slug) ? "<p>Each match includes state, district and railway zone code. Missing or invalid details are null. No matches return an empty stations array.</p>" : slug === "trains-by-category" ? "<p>Illustrative result. Unknown schedule fields are null.</p>" : slug === "train-autocomplete" ? "<p>No matches return an empty trains array.</p>" : slug==="fog-affected-trains" ? "<p>Illustrative single-train scan.</p>" : slug==="cancelled-trains" ? "<p>Example of a finished scan with one failed lookup.</p>" : ["train-history","average-train-delay"].includes(slug) ? "<p>One stop shown. Delays are in minutes.</p>" : summary ? "<p>Running days start on Monday. Unavailable values can be null.</p>" : available ? "<p>Stops appear in route order. Running days start on Monday. Unavailable values can be null. The first arrival and last departure use two dashes.</p>" : ""}
     <a href="/api-docs/status-codes">Status codes and errors →</a>`;
 }
 for (const [slug,title,suffix,description] of routes) {
@@ -187,6 +205,16 @@ for (const [slug,title,suffix,description] of routes) {
         <tr><th>via</th><td>Optional intermediate stop code. All station codes must be distinct.</td></tr>
         <tr><th>date</th><td>Optional boarding date in IST (YYYY-MM-DD). Omit for all weekly services. Unknown running days are excluded on dated searches.</td></tr>
         </tbody></table><p>${routesPage?"The count is the number of distinct routes. Stations include both endpoints. Routes with more trains appear first, then the fastest minimum time. The example shows one group. A missing index returns 503. Build it with npm run index:consensus.":"Days of run apply at boarding. Arrival day 1 means the same day."} Distance and duration cover only the selected segment. Each train appears once. One usage unit per nonempty result. No matches return an empty list. Invalid parameters return 400.</p>
+        ${examples(path,true,slug)}`,"GET");
+        continue;
+    }
+    if (slug==="fog-affected-trains") {
+        add(slug,title,"Service updates",`<p>${description}</p>
+        <div class="routeLine"><b>GET</b> <code>${path}</code></div>
+        <a class="docAction" href="/playground?endpoint=fog-affected-trains&amp;mode=request">Try in Playground</a>
+        <h2>Journey date</h2><p>Optional <code>?date=YYYY-MM-DD</code> defaults to today in India. Invalid dates return 400. Missing, expired or unpublished scans return 404.</p>
+        <h2>Evidence</h2><p><code>NTES</code> means the disruption explicitly cites fog. <code>winter_schedule</code> means a full cancellation matches a train, date and applicable weekday in the <a href="${exampleData[slug].data.scheduleSource}">2026–27 winter list</a>. It does not confirm fog conditions that day.</p>
+        <p>Each train counts once. Scan completion describes the underlying scan only. Zero matches cannot rule out other fog disruptions.</p>
         ${examples(path,true,slug)}`,"GET");
         continue;
     }
@@ -244,7 +272,7 @@ for (const [slug,title,suffix,description] of routes) {
     add(slug,title,"Schedules",`<p>${description}</p>
     ${individual ? `<p>Endpoint type · Default</p>
     <div class="routeLine"><b>GET</b> <code>${path}</code></div>
-    <a class="docAction" href="/playground?endpoint=${slug}&amp;mode=request&amp;${byCategory ? "category=rajdhani" : byName ? "trainName=bbs" : "trainNo=22824"}">Try in Playground</a>` :
+    <a class="docAction" href="/playground?endpoint=${slug}&amp;mode=request&amp;${byCategory ? "category=rajdhani" : byName ? "trainName=bbs" : ["train-history","average-train-delay"].includes(slug) ? "trainNo=12345" : "trainNo=22824"}">Try in Playground</a>` :
     `<div class="providerPanel">
         <div class="providerHeading"><strong>Provider</strong><small>${choices.length} options</small></div>
         <div class="providerPills" role="group" aria-label="Provider">
@@ -263,6 +291,7 @@ for (const [slug,title,suffix,description] of routes) {
     ${byCategory ? `<tr><td>category</td><td>string</td><td>Yes</td><td>Case insensitive. Choose ${categories.join(", ")}.</td></tr>` : byName ? "<tr><td>trainName</td><td>string</td><td>Yes</td><td>1–160 characters. Case insensitive. Encode spaces as %20.</td></tr>" :
         "<tr><td>trainNo</td><td>string</td><td>Yes</td><td>Five digits except 00000. Keep leading zeros.</td></tr>"}
     </tbody></table>
+    ${slug==="train-history" ? "<h2>Journey date</h2><p>Optional <code>?date=YYYY-MM-DD</code> uses the start date at the origin in IST. Defaults to two days ago. Today and the previous four days can be requested from RailYatri. Older journeys are available if previously saved. Future or invalid dates return 400. Missing or unfinished journeys return 404.</p>" : ""}
     ${byName || byCategory ? "<h2>Query parameters</h2><p><code>count</code> limits results to 1–100 trains. The default is 10. Each block of up to 10 successful results costs 1× API usage. Zero results cost nothing. The X-API-Usage header reports the total.</p>" : ""}
     ${examples(path,true,slug)}`, "GET");
 }

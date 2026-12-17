@@ -4,6 +4,7 @@ const {DatabaseSync}=require("node:sqlite");
 const {join}=require("node:path");
 const {existsSync}=require("node:fs");
 const {setTimeout:delay}=require("node:timers/promises");
+const {weeklyDirectory}=require("./common/provider/NTES/directory");
 const request=require("./api/v1/train-information/request");
 const {formatError,HttpError}=require("./common/error");
 const consensus=require("./common/trains/consensus");
@@ -28,27 +29,33 @@ function retryDelay(value,now) {
 
 // Each provider has its own queue. Slow or throttled providers cannot stall the others.
 async function sync(name,progress,day,{databaseFile=file,fetchSchedule=request.fetchSchedule,
-    now=Date.now,sleep=delay}={}) {
+    now=Date.now,sleep=delay,loadDirectory=weeklyDirectory}={}) {
     if (!hasDirectory(databaseFile)) throw new Error("Run sync:trains before syncing schedules.");
     if (!existsSync(consensus.filename(databaseFile))) consensus.rebuild(databaseFile);
-    const db=new DatabaseSync(databaseFile,{readOnly:true});
+    const db=new DatabaseSync(databaseFile);
     try {
         db.exec("PRAGMA busy_timeout=5000");
+        db.exec(`CREATE TABLE IF NOT EXISTS unavailable_schedules(
+            provider TEXT, train_no TEXT, sync_day TEXT NOT NULL, PRIMARY KEY(provider,train_no))`);
+        const missing=db.prepare("SELECT train_no FROM unavailable_schedules WHERE provider=? AND sync_day=?");
+        const markMissing=db.prepare("INSERT OR REPLACE INTO unavailable_schedules VALUES(?,?,?)");
         const numbers=db.prepare("SELECT DISTINCT train_no FROM train_directory ORDER BY train_no").all().map(r=>r.train_no);
         const since=new Date(day+"T00:00:00+05:30").toISOString();
         const saved=db.prepare("SELECT fetched_at FROM provider_schedules WHERE provider=? AND train_no=?");
         const status=providers[name].map(provider=>({provider,total:numbers.length,done:0,failed:0,
-            reused:0,workers:1,retries:0,perSecond:0,etaSeconds:null}));
+            reused:0,unavailable:0,pendingRetry:0,processed:0,workers:1,retries:0,perSecond:0,etaSeconds:null}));
         const started=now();
         function report() {
             const total=status.length*numbers.length;
             let done=0,failed=0;
             for (const p of status) {
-                done+=p.done;
+                p.successful=p.done-p.reused;
+                p.completed=p.done+p.unavailable+p.failed;
+                done+=p.done+p.unavailable;
                 failed+=p.failed;
-                const completed=p.done+p.failed-p.reused;
-                const remaining=p.total-p.done-p.failed;
-                const rate=completed*1000/Math.max(1,now()-started);
+                // A queued retry still needs one request. Reused records cost none.
+                const remaining=p.total-p.completed;
+                const rate=p.processed*1000/Math.max(1,now()-started);
                 p.perSecond=Number(rate.toFixed(3));
                 p.etaSeconds=remaining ? (rate ? Math.ceil(remaining/rate) : null) : 0;
             }
@@ -59,8 +66,34 @@ async function sync(name,progress,day,{databaseFile=file,fetchSchedule=request.f
                 const stamp=saved.get(p.provider,number)?.fetched_at;
                 return stamp>=since && Date.parse(stamp)<=now();
             };
-            const pending=numbers.filter(n=>!fresh(n));
-            p.done=p.reused=numbers.length-pending.length;
+            const unavailable=new Set(missing.all(p.provider,day).map(row=>row.train_no));
+            const sessions=p.provider==="NTES" ? Array.from({length:3},()=>new Map()) : [];
+            let directory;
+            if (p.provider==="NTES") {
+                p.directorySkipped=0;
+                p.directoryStatus="loading";
+                report();
+                try {
+                    directory=await loadDirectory();
+                    if (!directory?.size) throw new Error("Empty NTES directory");
+                    p.directoryStatus="ready";
+                    p.directorySize=directory.size;
+                } catch {
+                    directory=null;
+                    p.directoryStatus="fallback";
+                }
+            }
+            const pending=[];
+            for (const n of numbers) {
+                if (fresh(n)) p.reused++;
+                else if (unavailable.has(n)) p.unavailable++;
+                else if (directory && !directory.has(n)) {
+                    // A directory omission is not a permanent rejection. Recheck on every run.
+                    p.directorySkipped++;
+                    p.unavailable++;
+                } else pending.push(n);
+            }
+            p.done=p.reused;
             report();
             let streak=0;
             for (let pass=0;pass<2 && pending.length;pass++) {
@@ -71,19 +104,31 @@ async function sync(name,progress,day,{databaseFile=file,fetchSchedule=request.f
                     const batch=queue.slice(cursor,cursor+p.workers);
                     cursor+=batch.length;
                     let backoff=0;
-                    const attempts=await Promise.allSettled(batch.map(async number=>{
-                        if (fresh(number)) { p.done++; p.reused++; return; }
+                    const attempts=await Promise.allSettled(batch.map(async (number,slot)=>{
+                        if (fresh(number)) { p.done++; p.reused++; if (pass) p.pendingRetry--; return; }
                         if (pass) p.retries++;
                         try {
-                            await fetchSchedule(number,p.provider,{databaseFile,timeoutMs:20000});
+                            await fetchSchedule(number,p.provider,{databaseFile,timeoutMs:20000,session:sessions[slot]});
                             p.done++;
                         } catch (error) {
                             const code=error instanceof HttpError ? error.status : formatError(error).status;
                             if (!(error instanceof HttpError) && code===500) throw error;
-                            if (pass || [400,401,403,404].includes(code)) p.failed++;
-                            else pending.push(number);
-                            backoff=Math.max(backoff,code===429 ? 30000 : 1500,retryDelay(error.retryAfter,now()));
-                            if ([401,403].includes(code)) throw error;
+                            if (code===404 || error.code==="INVALID_TRAIN_NUMBER") {
+                                markMissing.run(p.provider,number,day);
+                                p.unavailable++;
+                                return;
+                            }
+                            const temporary=[408,425,429,500,502,503,504].includes(code);
+                            if (!temporary || pass) p.failed++;
+                            else {
+                                pending.push(number);
+                                p.pendingRetry++;
+                            }
+                            if ([401,403].includes(code) || error.name==="AbortError") throw error;
+                            if (temporary) backoff=Math.max(backoff,code===429 ? 30000 : 1500,retryDelay(error.retryAfter,now()));
+                        } finally {
+                            p.processed++;
+                            if (pass) p.pendingRetry--;
                         }
                     }));
                     const fatal=attempts.find(a=>a.status==="rejected");
@@ -109,7 +154,7 @@ async function sync(name,progress,day,{databaseFile=file,fetchSchedule=request.f
         }));
         const error=results.find(r=>r.status==="rejected");
         if (error) throw error.reason;
-        return {total:numbers.length*status.length,done:status.reduce((n,p)=>n+p.done,0),
+        return {total:numbers.length*status.length,done:status.reduce((n,p)=>n+p.done+p.unavailable,0),
             failed:status.reduce((n,p)=>n+p.failed,0)};
     } finally { db.close(); }
 }

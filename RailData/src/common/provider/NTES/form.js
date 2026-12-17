@@ -6,9 +6,9 @@ const { ApiError } = require("../../error");
 
 const base = "https://enquiry.indianrail.gov.in/mntes/";
 
-module.exports = async function formRequest(query, fields, { signal, timeoutMs = 15000 } = {}) {
-    // One isolated form session per lookup. Never persist cookies or form tokens.
-    const cookies = new Map();
+module.exports = async function formRequest(query, fields, { signal, timeoutMs = 15000, session } = {}) {
+    // Weekly workers own separate in-memory cookies. Every submission gets a fresh token.
+    const cookies = session ?? new Map();
     const deadline = AbortSignal.timeout(timeoutMs);
     const requestSignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
 
@@ -27,7 +27,7 @@ module.exports = async function formRequest(query, fields, { signal, timeoutMs =
         return response.text();
     }
 
-    await send("");
+    if (!cookies.size) await send("");
     const tokenText = await send("GetCSRFToken?t=" + Date.now());
     let token;
     try {

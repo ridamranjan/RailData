@@ -3,18 +3,11 @@ const {DatabaseSync} = require("node:sqlite");
 const {join,dirname} = require("node:path");
 const {mkdirSync} = require("node:fs");
 const {setTimeout:wait} = require("node:timers/promises");
-const fetchData = require("./common/fetch");
+const {directory} = require("./common/provider/NTES/directory");
 const {lookup} = require("./common/provider/NTES/exceptions");
 
 function windowDates(now=Date.now()) {
     return [0,1,2].map(i=>new Date(now+330*60000+i*86400000).toISOString().slice(0,10));
-}
-
-async function directory() {
-    const js = await fetchData("https://enquiry.indianrail.gov.in/mntes/javascripts/train_data.js",{responseType:"text"});
-    const entries = JSON.parse(js.slice(js.indexOf("["),js.lastIndexOf("]")+1));
-    if (!entries.length || entries.some(e=>!/^\d{5}-/.test(e))) throw new Error("Unexpected NTES directory");
-    return new Map(entries.map(e=>[e.slice(0,5),e.slice(6).trim()]));
 }
 
 async function sync(db,trains,{dates=windowDates(),check=lookup,sleep=wait}={}) {

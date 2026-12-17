@@ -105,9 +105,9 @@ async function lookup(trainNumber, key, { signal, timeoutMs, databaseFile }, ent
 }
 
 // Called by the sync only after checking the full saved route, independent of the response cache.
-async function fetchSchedule(trainNumber,key,{signal,timeoutMs,databaseFile}) {
+async function fetchSchedule(trainNumber,key,{signal,timeoutMs,databaseFile,session}) {
     validateLookup(trainNumber,key);
-    const schedule = await providers.get(key)(trainNumber, { signal, timeoutMs });
+    const schedule = await providers.get(key)(trainNumber, { signal, timeoutMs, session });
     const result = normalize(schedule, trainNumber);
     signal?.throwIfAborted();
     database.save(key, result, databaseFile, schedule);

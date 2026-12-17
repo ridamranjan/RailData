@@ -13,7 +13,12 @@ module.exports = function parseSchedule(html, trainNumber) {
         .map(row => Array.from(row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi),
             match => cellText(match[1])));
     const start = rows.findIndex(row => row.some(cell => cell.startsWith(trainNumber + " ")));
-    if (start < 0) throw new ApiError("SERVICE_UNAVAILABLE");
+    if (start < 0) {
+        const content = html.replace(/<!--[\s\S]*?-->/g," ").replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi," ");
+        if (/<h4\b[^>]*>\s*Invalid input\s*!+\s*<\/h4>/i.test(content))
+            throw new ApiError("TRAIN_NOT_FOUND");
+        throw new ApiError("SERVICE_UNAVAILABLE");
+    }
     const title = rows[start].find(cell => cell.startsWith(trainNumber + " "));
     const header = rows.findIndex((row, i) => i > start && row[1] === "Station" && row[2] === "Day");
     if (header < 0) throw new ApiError("SERVICE_UNAVAILABLE");

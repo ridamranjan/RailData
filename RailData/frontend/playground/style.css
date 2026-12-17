@@ -419,3 +419,9 @@ nav{gap:10px;font-size:12px}nav .brand{font-size:16px;gap:4px}nav img{width:28px
 .routeGroup nav{display:flex;flex-wrap:wrap;height:auto;width:auto;gap:7px;padding:14px 18px;border-top:1px solid #e8eff9}
 .routeGroup nav a{padding:5px 10px;border-radius:7px;background:#edf2ff;color:#2853bb;font-variant-numeric:tabular-nums}
 .routeGroup nav a:hover{color:white;background:#2853bb}
+.ticket .late {color:#d97706} .ticket .early {color:#059669}
+.delayStop {display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:12px;align-items:center;padding:14px 0;border-bottom:1px solid #94a3b833}
+.delayStop small,.delayStats small {display:block;margin-bottom:4px}
+:is(.delayStop,.delayStats) .late {color:#d97706}
+:is(.delayStop,.delayStats) .early {color:#059669}
+@media(max-width:760px){.delayStop {grid-template-columns:1fr 1fr}.delayStop b {grid-column:1/-1}}

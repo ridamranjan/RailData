@@ -5,8 +5,11 @@ const trains=require("./api/v1/train-information/request").providers;
 const stations=require("./api/v1/station-timetable/request").providers;
 
 const samples={
+    "average-train-delay":"/12345",
+    "train-history":"/12345",
     "station-routes":"/HWH/BHP?via=BWN",
     "trains-between-stations":"/HWH/GHY?via=NJP",
+    "fog-affected-trains":"",
     "cancelled-trains":"",
     "station-location-on-map":"/ASN",
     "station-by-code":"/ASN",

@@ -66,7 +66,7 @@ test("weekly provider queues resume per train, back off, retry and retain previo
     dbFile.close();
     const calls=[],waits=[];
     let last;
-    const options={databaseFile,sleep:async ms=>waits.push(ms),fetchSchedule:async (n,p)=>{
+    const options={databaseFile,loadDirectory:async()=>new Set(),sleep:async ms=>waits.push(ms),fetchSchedule:async (n,p)=>{
         calls.push(p);
         if (p==="RailYatri" || calls.filter(v=>v===p).length===1)
             throw new HttpError(new Response("",{status:429,headers:{"Retry-After":"40"}}));
@@ -120,4 +120,138 @@ test("schedule deadlines, cross-process progress and interrupted run recovery",a
     assert.equal(reader.snapshot().jobs[0].due,true);
     await runner.autoSchedule("schedules");
     assert.equal(reader.snapshot().jobs[0].last,"2027-01-31");
+});
+
+test("unavailable schedules keep workers, count toward speed and resume on the same day",async t=>{
+    const {databaseFile}=setup(t);
+    for (let i=0;i<12;i++) save(databaseFile,"RailYatri",["SL"],String(10000+i));
+    const {ApiError}=require("../../src/common/error");
+    const calls=[],sessions=new Set(),snapshots=[];
+    let clock=Date.now();
+    const options={databaseFile,loadDirectory:async()=>new Set(),now:()=>clock,sleep:async ms=>{clock+=ms;},fetchSchedule:async(n,p,{session})=>{
+        if (p!=="NTES") return;
+        sessions.add(session);
+        calls.push(n);
+        throw new ApiError("TRAIN_NOT_FOUND");
+    }};
+    await sync("schedules",(_d,_t,_f,providers)=>snapshots.push(providers[0]),today(),options);
+    const last=snapshots.at(-1);
+    assert.equal(last.unavailable,12);
+    assert.equal(last.failed,0);
+    assert.equal(last.retries,0);
+    assert.equal(last.processed,12);
+    assert.equal(last.successful,0);
+    assert.equal(sessions.size,2);
+    assert.ok(snapshots.some(p=>p.unavailable===10 && p.workers===2 && p.perSecond>0 && p.etaSeconds>0));
+    await sync("schedules",()=>{},today(),options);
+    assert.equal(calls.length,12);
+    await sync("schedules",()=>{},"2099-01-01",options);
+    assert.equal(calls.length,24);
+});
+
+test("only transient failures queue for retry, and ETA includes queued work",async t=>{
+    const {databaseFile}=setup(t);
+    for (const n of ["12345","12346","12347"]) save(databaseFile,"NTES",["SL"],n);
+    const calls=[],snapshots=[];
+    let clock=Date.now();
+    await sync("erail",(_d,_t,_f,providers)=>snapshots.push(providers[0]),today(),{
+        databaseFile,now:()=>clock,sleep:async()=>{},fetchSchedule:async n=>{
+            clock+=1000;
+            calls.push(n);
+            if (n==="12345") throw new HttpError(new Response(null,{status:400}));
+            if (n==="12346") throw new DOMException("timeout","TimeoutError");
+            if (n==="12347" && calls.length===3) throw new HttpError(new Response(null,{status:503}));
+        }
+    });
+    assert.deepEqual(calls,["12345","12346","12347","12346","12347"]);
+    assert.ok(snapshots.some(p=>p.processed===3 && p.pendingRetry===2 && p.etaSeconds===2 && p.perSecond===1));
+    const last=snapshots.at(-1);
+    assert.equal(last.pendingRetry,0);
+    assert.equal(last.failed,2);
+    assert.equal(last.successful,1);
+    assert.equal(last.completed,3);
+    assert.equal(last.etaSeconds,0);
+});
+
+test("NTES reuses only worker cookies and renews form tokens",async t=>{
+    const lookup=require("../../src/common/provider/NTES/request");
+    let starts=0,tokens=0;
+    t.mock.method(global,"fetch",async(url,opts)=>{
+        if (url.endsWith("/")) {
+            starts++;
+            return new Response("",{headers:{"set-cookie":"session=test; Path=/"}});
+        }
+        assert.equal(opts.headers.cookie,"session=test");
+        if (url.includes("GetCSRFToken")) return Response.json(["test",String(++tokens)]);
+        assert.equal(opts.body.get("test"),String(tokens));
+        return new Response(tokens<3 ? "<h4>Invalid input !!!</h4>" : "<h4>Unexpected page</h4>");
+    });
+    const session=new Map();
+    for (const code of ["TRAIN_NOT_FOUND","TRAIN_NOT_FOUND","SERVICE_UNAVAILABLE"])
+        await assert.rejects(lookup("06018",{session}),{code});
+    assert.equal(starts,1);
+    assert.equal(tokens,3);
+    assert.equal(session.size,0);
+});
+
+test("weekly NTES filter preserves fresh schedules, leading zeros, prior checkpoints and other providers",async t=>{
+    const {databaseFile}=setup(t);
+    for (const n of ["01001","01002","01003","01004"]) save(databaseFile,"RailYatri",["SL"],n);
+    save(databaseFile,"NTES",["2A"],"01001");
+    save(databaseFile,"NTES",["CC"],"01003");
+    const store=new DatabaseSync(databaseFile);
+    store.exec("UPDATE provider_schedules SET fetched_at='2000-01-01' WHERE provider='NTES' AND train_no='01003'");
+    store.close();
+    const calls=[];
+    let loads=0,last;
+    const options={databaseFile,sleep:async()=>{},loadDirectory:async()=>{
+        loads++;
+        return new Set(loads===1?["01002","01004"]:["01002","01003","01004"]);
+    },fetchSchedule:async(n,p)=>{
+        calls.push(p+n);
+        if (p==="NTES") {
+            assert.ok(loads>0);
+            if (n==="01004") throw new HttpError(new Response(null,{status:404}));
+        }
+        save(databaseFile,p,["SL"],n);
+    }};
+    const progress=(_d,_t,_f,providers)=>last=providers[0];
+    await sync("schedules",progress,today(),options);
+    assert.equal(loads,1);
+    assert.equal(last.directorySkipped,1);
+    assert.equal(last.unavailable,2);
+    assert.equal(last.reused,1);
+    assert.equal(last.successful,1);
+    assert.equal(last.completed,4);
+    assert.equal(last.processed,2);
+    assert.deepEqual(calls.filter(c=>c.startsWith("NTES")),["NTES01002","NTES01004"]);
+    assert.ok(calls.includes("ConfirmTKT01003"));
+    assert.ok(index.read("01003",databaseFile).data.trainInfo.classes.includes("CC"));
+    calls.length=0;
+    await sync("schedules",progress,today(),options);
+    assert.equal(loads,2);
+    assert.deepEqual(calls,["NTES01003"]);
+    assert.equal(last.directorySkipped,0);
+    assert.equal(last.unavailable,1);
+    await sync("erail",()=>{},today(),options);
+    assert.equal(loads,2);
+});
+
+test("invalid or incomplete national lists fall back to individual NTES lookups",async t=>{
+    const {parse}=require("../../src/common/provider/NTES/directory");
+    assert.equal(parse('var arrTrainList = ["00123- Example"];').get("00123"),"Example");
+    assert.throws(()=>parse('var arrTrainList = ["00123- Example"'));
+    assert.throws(()=>parse('var arrTrainList = ["bad entry"];'));
+    assert.throws(()=>parse('var arrTrainList = ["00123- Example"]; alert(1)'));
+    const {databaseFile}=setup(t);
+    save(databaseFile,"ConfirmTKT",["SL"]);
+    t.mock.method(global,"fetch",async()=>new Response('var arrTrainList = ["00123- Example"];'));
+    const calls=[];
+    let last;
+    await sync("schedules",(_d,_t,_f,providers)=>last=providers[0],today(),{
+        databaseFile,sleep:async()=>{},fetchSchedule:async(n,p)=>calls.push(p+n)
+    });
+    assert.ok(calls.includes("NTES12345"));
+    assert.equal(last.directoryStatus,"fallback");
+    assert.equal(last.directorySkipped,0);
 });

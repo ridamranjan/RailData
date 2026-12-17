@@ -5,6 +5,7 @@ const { ApiError } = require("./common/error");
 const { errorResponse } = require("./common/response");
 const schedules = require("./api/v1/train-information/request");
 const byNumber = require("./api/v1/train-by-number/request");
+const fogReport = require("./api/v1/fog-affected-trains/request");
 const cancellations = require("./api/v1/cancelled-trains/request");
 const stationAmenities = require("./api/v1/station-amenities/request");
 const timetable = require("./api/v1/station-timetable/request");
@@ -12,6 +13,8 @@ const stationLocation = require("./api/v1/station-location-on-map/request");
 const stationByCode = require("./api/v1/station-by-code/request");
 const stationRoutes = require("./api/v1/station-routes/request");
 const betweenStations = require("./api/v1/trains-between-stations/request");
+const averageDelay = require("./api/v1/average-train-delay/request");
+const trainHistory = require("./api/v1/train-history/request");
 const byCategory = require("./api/v1/trains-by-category/request");
 const directorySearches = new Map([
     ["station-autocomplete", require("./api/v1/station-autocomplete/request")],
@@ -82,14 +85,15 @@ function createTrainServer({ databaseFile, refreshManager } = {}) {
                 res.setHeader("Cache-Control","no-store");
                 return res.end(JSON.stringify(refresh.snapshot()));
             }
-            const match = path.match(/^\/api\/v1\/(train-information|train-by-number|trains-by-name|trains-by-category|train-autocomplete|station-autocomplete|stations-by-name|station-by-code|station-location-on-map|station-timetable|station-amenities)\/(?:(request|database)\/([^/]+)\/)?([^/]+)\/?$/);
+            const match = path.match(/^\/api\/v1\/(train-information|train-history|average-train-delay|train-by-number|trains-by-name|trains-by-category|train-autocomplete|station-autocomplete|stations-by-name|station-by-code|station-location-on-map|station-timetable|station-amenities)\/(?:(request|database)\/([^/]+)\/)?([^/]+)\/?$/);
             const [, endpoint, mode, requestedProvider, value] = match ?? [];
+            const historical = endpoint==="train-history" || endpoint==="average-train-delay";
             const suggest = directorySearches.has(endpoint);
             const isLocation = endpoint === "station-location-on-map";
             const exactStation = isLocation || endpoint === "station-by-code" || endpoint === "station-timetable";
             const isBoard = endpoint === "station-timetable";
             const boardProvider = isBoard ? requestedProvider ?? new URLSearchParams(req.url.slice(path.length)).get("provider") ?? "NTES" : null;
-            if ((suggest || exactStation) && mode && !(isBoard && mode === "request")) throw new ApiError("NOT_FOUND");
+            if ((suggest || exactStation || historical) && mode && !(isBoard && mode === "request")) throw new ApiError("NOT_FOUND");
             const provider = requestedProvider?.toLowerCase() === "fallback" ? "Seqential" : requestedProvider;
             const request = endpoint === "station-amenities" ? stationAmenities : endpoint === "trains-by-name" ? byName : endpoint === "train-by-number" ? byNumber : schedules;
             const preview = path.match(/^\/playground\/suggestions\/(train-autocomplete|station-autocomplete)\/([^/]+)$/);
@@ -97,7 +101,7 @@ function createTrainServer({ databaseFile, refreshManager } = {}) {
             const nameComparison = path.match(/^\/playground\/comparison\/trains-by-name\/([^/]+)$/);
             const comparison = path.match(/^\/playground\/comparison\/(\d{5})$/);
             const providerLog = [];
-            let usage = exactStation || suggest || request === byName ? 0 : null;
+            let usage = historical || exactStation || suggest || request === byName ? 0 : null;
             if (match) {
                 const start = performance.now();
                 const safePath = "/api/v1/" + endpoint + "/" + (isBoard ? "request/" +
@@ -106,9 +110,11 @@ function createTrainServer({ databaseFile, refreshManager } = {}) {
                     (exactStation || request === stationAmenities ? (/^[a-zA-Z][a-zA-Z0-9]{0,4}$/.test(value) ? value.toUpperCase() : "invalid") : suggest ? ":query" : request === byName ? ":name" : /^\d{5}$/.test(value) ? value : "invalid");
                 res.once("finish", () => logs.record(safePath, res.statusCode, performance.now()-start, providerLog, usage));
             }
-            const cancelled = path==="/api/v1/cancelled-trains" || path==="/api/v1/cancelled-trains/";
+            const reportPath = path.replace(/\/$/,"");
+            const dailyReport = reportPath==="/api/v1/fog-affected-trains" ? fogReport :
+                reportPath==="/api/v1/cancelled-trains" ? cancellations : null;
             const between=path.match(/^\/api\/v1\/(trains-between-stations|station-routes)\/([^/]+)\/([^/]+)\/?$/);
-            if (!between && !cancelled && !match && !preview && !comparison && !nameComparison && !assets.has(path) && path !== "/logs/data") throw new ApiError("NOT_FOUND");
+            if (!between && !dailyReport && !match && !preview && !comparison && !nameComparison && !assets.has(path) && path !== "/logs/data") throw new ApiError("NOT_FOUND");
             if (req.method !== "GET") {
                 res.setHeader("Allow", "GET");
                 throw new ApiError("METHOD_NOT_ALLOWED");
@@ -130,7 +136,18 @@ function createTrainServer({ databaseFile, refreshManager } = {}) {
                 res.setHeader("X-API-Usage",String(usage));
                 return res.end(JSON.stringify(result));
             }
-            if (cancelled) {
+            if (historical) {
+                res.setHeader("X-API-Usage","0");
+                const params = new URLSearchParams(req.url.slice(path.length));
+                if (params.size && (endpoint!=="train-history" || params.size!==1 || !params.has("date")))
+                    throw new ApiError("BAD_REQUEST");
+                const result = endpoint==="average-train-delay" ? averageDelay(value,{databaseFile})
+                    : await trainHistory(value,{date:params.get("date") ?? undefined,databaseFile,signal:controller.signal});
+                usage=1;
+                res.setHeader("X-API-Usage","1");
+                return res.end(JSON.stringify(result));
+            }
+            if (dailyReport) {
                 const start=performance.now();
                 usage=0;
                 res.once("finish",()=>logs.record(path,res.statusCode,performance.now()-start,[],usage));
@@ -138,7 +155,8 @@ function createTrainServer({ databaseFile, refreshManager } = {}) {
                 res.setHeader("X-API-Usage","0");
                 const params=new URLSearchParams(req.url.slice(path.length));
                 if (params.getAll("date").length>1) throw new ApiError("BAD_REQUEST");
-                const result=cancellations({databaseFile,date:params.get("date")??undefined});
+                if (dailyReport===fogReport && [...params.keys()].some(key=>key!=="date")) throw new ApiError("BAD_REQUEST");
+                const result=dailyReport({databaseFile,date:params.get("date")??undefined});
                 usage=1;
                 res.setHeader("X-API-Usage","1");
                 return res.end(JSON.stringify(result));

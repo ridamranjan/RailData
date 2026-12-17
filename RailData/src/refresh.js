@@ -96,6 +96,12 @@ function manager(dir=folder,tasks=jobs,clock=today,now=Date.now) {
             const {done,total,failed}=counts;
             job.progress={done,total,failed,pending:total-done-failed,percent:Math.floor(done*10000/total)/100};
         }
+        if (job.providers && job.progress && job.providers.every(p=>p.processed!=null)) {
+            const sum=key=>job.providers.reduce((n,p)=>n+p[key],0);
+            for (const key of ["successful","reused","unavailable","pendingRetry","processed","completed"])
+                job.progress[key]=sum(key);
+            job.progress.percent=Math.floor(job.progress.completed*10000/job.progress.total)/100;
+        }
         if (job.providers && job.progress && row.state==="running") {
             const active=job.providers.filter(p=>p.workers);
             Object.assign(job.progress,{

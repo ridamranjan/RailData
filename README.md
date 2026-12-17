@@ -2,7 +2,19 @@
 
 RailData provides Indian train schedules from five providers. Consensus combines their results into one timetable. The playground’s Comparison tab shows which sources supplied each field in the stored combination.
 
-The [Node.js app](RailData/) supports **Train information** for full schedules, **Train by number** for summaries, **Trains by name** for name searches, **Trains by category** for train types and **Train autocomplete** for suggestions. Use **Station by code** for an exact lookup, **Stations by name** for a name search, **Station autocomplete** for suggestions and **Station amenities** for facilities. All lookups except Train information and Station timetable use **Default** in the playground. The playground lists 24 endpoints, including 12 planned operations.
+The [Node.js app](RailData/) supports **Train information** for full schedules, **Train by number** for summaries, **Trains by name** for name searches, **Trains by category** for train types and **Train autocomplete** for suggestions. Use **Station by code** for an exact lookup, **Stations by name** for a name search, **Station autocomplete** for suggestions and **Station amenities** for facilities. All lookups except Train information and Station timetable use **Default** in the playground. The playground lists 24 endpoints, including 7 planned operations.
+
+## Train history
+
+[Train history](http://127.0.0.1:3000/api-docs/train-history) returns scheduled and reported arrival and departure times, signed delays in minutes and platform numbers for a completed journey. Use `GET /api/v1/train-history/12345?date=2026-12-15` with the origin date in IST. Omit the date for two days ago. RailYatri supplies recent journeys (today through four days ago). RailData stores completed results on demand in `RailData/database/train-history.sqlite`. Older dates require a previously saved journey. No forecasts are included. Missing observations are null. A missing or unfinished journey returns 404.
+
+## Average train delay
+
+[Average train delay](http://127.0.0.1:3000/api-docs/average-train-delay) accepts `GET /api/v1/average-train-delay/12345`. It reads all completed journeys saved for the train without contacting providers. Arrival and departure averages weight each recorded stop equally. Destination delay uses one final arrival per journey. Each average includes its observation count. Values are signed minutes rounded to two decimals, with early arrivals negative and missing readings excluded. No observations gives a null average. A train with no saved journeys returns 404.
+
+## Fog affected trains
+
+`GET /api/v1/fog-affected-trains?date=2026-12-17` reads the published NTES exception scan for the journey start date (default today in IST). It groups explicitly fog-related disruptions by train and separately labels full cancellations matching the [2026–27 winter schedule](https://www.businesstoday.in/india/story/indian-railways-cancels-20-trains-reduces-26-services-for-winter-fog-2026-27-570257-2026-11-30). The dated list covers 46 train numbers and must be updated for later seasons. A schedule match does not establish observed weather. Coverage is partial even when the scan is complete. Missing reports return 404.
 
 ## Run the playground
 
@@ -52,7 +64,7 @@ Run commands from `RailData/` after populating the train directory. Start with `
 | `npm run sync:schedules` | Every seven days | NTES, RailYatri, ConfirmTKT |
 | `npm run sync:erail` | Calendar month | eRail |
 
-Schedule jobs start automatically at the first IST midnight after registration or when next due. Health can start a due job immediately. Each provider starts with one worker, grows to three after successful batches and slows on failures. Transient failures get one retry, respecting Retry-After. Interrupted runs resume on restart using successful provider timestamps from that run's IST day onward. Health shows progress, failures, rate and estimated finish for each provider. These jobs can make thousands of requests. IndianRailways remains on demand.
+Schedule jobs start automatically at the first IST midnight after registration or when next due. Health can start a due job immediately. Each provider starts with one worker and grows to three after batches without transient errors. Confirmed unavailable trains keep the current concurrency and are skipped for the rest of the run, including after restart. Temporary network and provider errors get one retry, respecting Retry-After. Each weekly run and resume checks the [official NTES train list](https://enquiry.indianrail.gov.in/mntes/javascripts/train_data.js) before requesting NTES schedules. Fresh results and confirmed unavailable checkpoints take precedence. Health includes directory skips in the unavailable count. Skips leave saved data and other providers untouched. If the list cannot be read or contains fewer than 10,000 distinct numbers, the sync checks individual schedules instead. NTES workers reuse separate in-memory sessions with fresh form tokens. Interrupted runs reuse schedules saved since the run’s IST start date. Health separates fresh successes, reused schedules, unavailable trains, pending retries and failures. Speed counts all completed lookup attempts, including retries. ETA accounts for queued retries and excludes reused schedules from throughput. These jobs can make thousands of requests. IndianRailways remains on demand.
 
 `GET /api/v1/train-information/database/Consensus/12345` reads the saved result without provider calls. Select **Use saved Consensus** in the playground. Live Consensus continues to check five providers. The saved index chooses the most common station sequence and distance, breaking ties in NTES, RailYatri, ConfirmTKT, eRail, IndianRailways order. It combines class codes from schedules with matching endpoints. Data can remain older when providers fail. Classes describe a train and do not guarantee availability on a journey.
 

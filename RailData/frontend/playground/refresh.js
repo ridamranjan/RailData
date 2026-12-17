@@ -39,9 +39,11 @@
                     const state=job.retryAt ? "Retry pending" : busy && p ? p.percent.toFixed(2)+"%" :
                         job.due ? "Due" : job.state==="recorded" ? "Done" : job.state;
                     field("strong",state).dataset.state=job.state;
-                    const details=[p ? p.done.toLocaleString("en-IN")+" / "+p.total.toLocaleString("en-IN")+" complete" :
+                    const details=[p ? (p.completed ?? p.done).toLocaleString("en-IN")+" / "+p.total.toLocaleString("en-IN")+" complete" :
                         busy ? "Preparing" : job.last ? "Last run "+date.format(midnight(job.last)) : "No runs yet"];
-                    if (p?.failed) details.push(p.failed+" failed");
+                    if (p?.processed!=null) details.push(p.successful+" successful",p.reused+" reused",
+                        p.unavailable+" unavailable",p.pendingRetry+" pending retry",p.failed+" failed");
+                    else if (p?.failed) details.push(p.failed+" failed");
                     if (p?.pausedUntil>Date.now()) details.push("Paused");
                     else if (busy && p?.perSecond && p.etaSeconds!=null) details.push(p.perSecond+(job.name==="trains"?" trains/s":"/s"),"ETA "+time.format(Date.now()+p.etaSeconds*1000));
                     else if (busy && job.name==="trains") details.push("Estimating finish time…");
@@ -59,15 +61,20 @@
                             label.textContent=provider.provider;
                             const meter=document.createElement("progress");
                             meter.max=provider.total || 1;
-                            meter.value=provider.done || 0;
-                            meter.setAttribute("aria-label",provider.provider+" schedules saved");
+                            meter.value=provider.completed ?? provider.done ?? 0;
+                            meter.setAttribute("aria-label",provider.provider+" schedules processed");
                             const detail=document.createElement("span");
                             const parts=provider.total ? [
-                                (100*provider.done/provider.total).toFixed(1)+"% · "+provider.done+" / "+provider.total,
-                                provider.reused+" reused",provider.failed+" failed",provider.retries+" retries"
+                                (100*meter.value/provider.total).toFixed(1)+"% · "+meter.value+" / "+provider.total,
+                                (provider.successful ?? provider.done-provider.reused)+" successful",
+                                provider.reused+" reused",(provider.unavailable ?? 0)+" unavailable",
+                                (provider.pendingRetry ?? 0)+" pending retry",provider.failed+" failed",provider.retries+" retries"
                             ] : ["Awaiting first run"];
+                            if (provider.directoryStatus==="loading") parts.push("Checking NTES directory…");
+                            if (provider.directoryStatus==="fallback") parts.push("Directory unavailable · checking individually");
+                            if (provider.directoryStatus==="ready") parts.push(provider.directorySkipped+" of the unavailable trains skipped by directory");
                             if (busy && provider.workers) {
-                                parts.push(provider.workers+" active workers",provider.perSecond+"/s");
+                                parts.push(provider.workers+" active workers",provider.perSecond+" requests/s");
                                 if (provider.pausedUntil>Date.now()) parts.push("Paused until "+time.format(provider.pausedUntil));
                                 else if (provider.etaSeconds) parts.push("ETA "+time.format(Date.now()+provider.etaSeconds*1000));
                             }
