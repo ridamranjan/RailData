@@ -5,6 +5,7 @@ const trains=require("./api/v1/train-information/request").providers;
 const stations=require("./api/v1/station-timetable/request").providers;
 
 const samples={
+    "station-routes":"/HWH/BHP?via=BWN",
     "trains-between-stations":"/HWH/GHY?via=NJP",
     "cancelled-trains":"",
     "station-location-on-map":"/ASN",

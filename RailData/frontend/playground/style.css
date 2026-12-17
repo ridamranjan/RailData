@@ -406,3 +406,16 @@ nav{gap:10px;font-size:12px}nav .brand{font-size:16px;gap:4px}nav img{width:28px
 #routeFields small { line-height:1.5; }
 #savedScheduleField:not([hidden]) {display:flex;align-items:center;gap:8px;margin:12px 0 0;font-weight:600;cursor:pointer}
 #savedSchedule {width:16px;height:16px;accent-color:#305ce1}
+.routeGroup{margin-top:14px;border:1px solid #dae3f1;border-radius:14px;background:white;overflow:hidden}
+.routeGroup summary{cursor:pointer;background:#f3f7ff;padding:14px 18px;color:#223c83;font-weight:650}
+.routeGroup summary small{display:block;font-weight:500;color:#516587;margin:5px 0 0 17px}
+.routeGroup ol{list-style:none;padding:0 20px;margin:16px 0}
+.routeGroup li{display:flex;position:relative;align-items:center;gap:10px;padding:7px 0;font-size:13px}
+.routeGroup li:before{content:"";border:2px solid #4168da;width:8px;height:8px;background:white;border-radius:50%;flex-shrink:0;z-index:1}
+.routeGroup li:not(:last-child):after{content:"";width:2px;height:100%;top:50%;left:5px;position:absolute;background:#b6caff}
+.routeGroup li:is(:first-child,:last-child):before{background:#4168da}
+.routeGroup li b{min-width:52px;color:#183577}
+.routeGroup em{font-style:normal;color:#007559;background:#ddf9ef;border-radius:6px;padding:2px 7px}
+.routeGroup nav{display:flex;flex-wrap:wrap;height:auto;width:auto;gap:7px;padding:14px 18px;border-top:1px solid #e8eff9}
+.routeGroup nav a{padding:5px 10px;border-radius:7px;background:#edf2ff;color:#2853bb;font-variant-numeric:tabular-nums}
+.routeGroup nav a:hover{color:white;background:#2853bb}

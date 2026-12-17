@@ -10,6 +10,7 @@ const { providers } = require("./api/v1/train-information/request");
 const base = "/api/v1/train-information";
 const {categories}=require("./api/v1/trains-by-category/request");
 const routes = [
+    ["station-routes","Station routes","/:from/:to","Compare direct routes by their ordered scheduled stops. Trains sharing the same stops form one route. Different stopping patterns can use the same tracks. Results use saved Consensus schedules without calling providers."],
     ["trains-between-stations","Trains between stations","/:from/:to","Find direct trains in departure order using saved consensus schedules. Classes combine compatible sources and describe the train, not seat availability. Coverage depends on available routes. Results do not include live cancellations or seat availability."],
     ["cancelled-trains","Cancelled trains","","View fully and partially cancelled trains, diverted trains and rescheduled trains in one report by train start date."],
     ["station-timetable","Station timetable","/request/:provider/:stationCode","View scheduled arrivals and departures in Indian Standard Time, including originating and terminating trains."],
@@ -95,6 +96,12 @@ const exampleData = {
         {...numberSample.data.trains[0],sourceDeparture:"17:00",travelMinutes:1440,scheduleFetchedAt:"2026-12-16T10:00:00.000Z"}
     ]}},
     "trains-by-name": {success:true,data:{query:"bbs",count:nameTrains.length,trains:nameTrains}},
+    "station-routes":{success:true,data:{from:"HWH",to:"BHP",via:"BWN",date:null,count:1,totalTrains:4,routes:[{
+        stations:[{stationCode:"HWH",stationName:"HOWRAH JN"},{stationCode:"BDC",stationName:"BANDEL JN"},
+            {stationCode:"BWN",stationName:"BARDDHAMAN JN"},{stationCode:"BHP",stationName:"BOLPUR SHANTINIKETAN"}],
+        intermediateStops:2,minDistanceKm:159,maxDistanceKm:159,minTravelMinutes:138,maxTravelMinutes:178,
+        trainCount:4,trainNumbers:["03029","13027","13053","13427"]
+    }]}},
     "trains-between-stations":{success:true,data:{from:"HWH",to:"GHY",via:"NJP",date:null,count:1,trains:[
         {trainNo:"12345",trainName:"SARAIGHAT EXP",trainType:"SUPERFAST",departure:"16:05",arrival:"09:40",arrivalDay:2,travelMinutes:1055,distanceKm:1020,daysOfRun:"DAILY",classes:["1A","2A","3A","SL"]}
     ]}},
@@ -145,7 +152,7 @@ const exampleData = {
 };
 function examples(path, available, slug) {
     const summary = slug !== "train-information" && available;
-    const url = "http://127.0.0.1:3000" + path.replace(":from/:to","HWH/GHY?via=NJP").replace(":stationCode",slug === "station-timetable" ? "ST" : "ASN").replace(":query",(exampleData[slug]?.data?.query ?? "") + "?count=10").replace(":provider",slug === "station-amenities" ? "RailDrishti" : summary ? "NTES" : "Consensus").replace(":trainNo",summary ? "22824" : "12345").replace(":category","rajdhani?count=10").replace(":trainName","bbs?count=10");
+    const url = "http://127.0.0.1:3000" + path.replace(":from/:to",slug==="station-routes"?"HWH/BHP?via=BWN":"HWH/GHY?via=NJP").replace(":stationCode",slug === "station-timetable" ? "ST" : "ASN").replace(":query",(exampleData[slug]?.data?.query ?? "") + "?count=10").replace(":provider",slug === "station-amenities" ? "RailDrishti" : summary ? "NTES" : "Consensus").replace(":trainNo",summary ? "22824" : "12345").replace(":category","rajdhani?count=10").replace(":trainName","bbs?count=10");
     const response = available ? exampleData[slug] : exampleData.unavailable;
     return `<h2>Code examples</h2>
     <div class="docTools"><button aria-pressed="true" data-lang="curl">cURL</button><button aria-pressed="false" data-lang="js">JavaScript</button><button aria-pressed="false" data-lang="py">Python</button><button data-copy="request">Copy</button></div>
@@ -170,15 +177,16 @@ except HTTPError as error:
 }
 for (const [slug,title,suffix,description] of routes) {
     const path = "/api/v1/" + slug + suffix;
-    if (slug==="trains-between-stations") {
-        add(slug,title,"Trains",`<p>${description}</p>
+    if (slug==="trains-between-stations" || slug==="station-routes") {
+        const routesPage=slug==="station-routes";
+        add(slug,title,routesPage?"Stations":"Trains",`<p>${description}</p>
         <div class="routeLine"><b>GET</b> <code>${path}</code></div>
-        <a class="docAction" href="/playground?endpoint=trains-between-stations&amp;mode=request&amp;from=HWH&amp;to=GHY&amp;via=NJP">Try in Playground</a>
+        <a class="docAction" href="/playground?endpoint=${slug}&amp;mode=request&amp;from=HWH&amp;to=${routesPage?"BHP&amp;via=BWN":"GHY&amp;via=NJP"}">Try in Playground</a>
         <h2>Parameters</h2><table><tbody>
         <tr><th>from / to</th><td>Required boarding and destination station codes, in travel order.</td></tr>
         <tr><th>via</th><td>Optional intermediate stop code. All station codes must be distinct.</td></tr>
         <tr><th>date</th><td>Optional boarding date in IST (YYYY-MM-DD). Omit for all weekly services. Unknown running days are excluded on dated searches.</td></tr>
-        </tbody></table><p>Days of run apply at boarding. Arrival day 1 means the same day. Distance and duration cover only the selected segment. Each train appears once. One usage unit per nonempty result. No matches return an empty list. Invalid parameters return 400.</p>
+        </tbody></table><p>${routesPage?"The count is the number of distinct routes. Stations include both endpoints. Routes with more trains appear first, then the fastest minimum time. The example shows one group. A missing index returns 503. Build it with npm run index:consensus.":"Days of run apply at boarding. Arrival day 1 means the same day."} Distance and duration cover only the selected segment. Each train appears once. One usage unit per nonempty result. No matches return an empty list. Invalid parameters return 400.</p>
         ${examples(path,true,slug)}`,"GET");
         continue;
     }

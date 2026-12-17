@@ -99,7 +99,7 @@ function compareRows(records, route, byNumber = false) {
 function available(endpoint, mode, version = "v1") {
     return version === "v1" && (["cancelled-trains","stations-by-name","train-autocomplete","station-autocomplete","station-amenities","station-by-code","station-location-on-map","station-timetable"].includes(endpoint) && mode === "request"
         || ["train-information","station-timetable"].includes(endpoint) && ["combined","seqential","request"].includes(mode)
-        || ["train-by-number","trains-by-name","trains-by-category","trains-between-stations"].includes(endpoint) && mode === "request");
+        || ["train-by-number","trains-by-name","trains-by-category","trains-between-stations","station-routes"].includes(endpoint) && mode === "request");
 }
 
 function matchesEndpoint(id, query, aliases = "") {
@@ -175,8 +175,8 @@ const canRun = () => (!cancelled() || !!$("savedDate").value) && available($("en
 const search = $("endpointSearch");
 const list = $("endpointList");
 const select = $("endpoint");
-const trainLookup = slug => ["train-by-number","trains-by-name","trains-by-category","trains-between-stations"].includes(slug);
-const between=()=>select.value==="trains-between-stations";
+const trainLookup = slug => ["train-by-number","trains-by-name","trains-by-category","trains-between-stations","station-routes"].includes(slug);
+const between=()=>["trains-between-stations","station-routes"].includes(select.value);
 const useSaved=()=>select.value==="train-information" && mode.value==="combined" && $("savedSchedule").checked;
 const routeInputs=["from","to","via","travelDate"];
 const byCategory = () => select.value === "trains-by-category";
@@ -324,7 +324,7 @@ function endpoint() {
         const params=new URLSearchParams();
         if ($("via").value) params.set("via",$("via").value.toUpperCase());
         if ($("travelDate").value) params.set("date",$("travelDate").value);
-        return "/api/v1/trains-between-stations/"+["from","to"].map(id=>encodeURIComponent($(id).value.toUpperCase())).join("/")+(params.size?"?"+params:"");
+        return "/api/v1/"+select.value+"/"+["from","to"].map(id=>encodeURIComponent($(id).value.toUpperCase())).join("/")+(params.size?"?"+params:"");
     }
     if (cancelled()) return "/api/v1/cancelled-trains?date="+$("savedDate").value;
     if (select.value === "station-timetable") {
@@ -679,6 +679,37 @@ function render() {
         }
         return;
     }
+    if (data.data.routes) {
+        const {from,to,via,date,count,totalTrains,routes}=data.data;
+        box.append(el("h3",[from,via,to].filter(Boolean).join(" → ")),
+            el("p",[date || "All weekdays",count+(count===1?" route":" routes"),totalTrains+(totalTrains===1?" train":" trains")].join(" · ")));
+        if (!count) box.append(el("p","No matching stops in saved schedules. Try a different date or remove the via station."));
+        const range=(min,max)=>min===max ? String(min) : min+"–"+max;
+        routes.forEach((route,i)=>{
+            const card=el("details","","routeGroup");
+            card.open=i===0;
+            const title=el("summary","Route "+(i+1)+" · "+route.trainCount+(route.trainCount===1?" train":" trains"));
+            title.append(el("small",[route.intermediateStops+(route.intermediateStops===1?" intermediate stop":" intermediate stops"),
+                range(route.minDistanceKm,route.maxDistanceKm)+" km",range(route.minTravelMinutes,route.maxTravelMinutes)+" min"].join(" · ")));
+            const stops=el("ol","");
+            for (const stop of route.stations) {
+                const item=el("li","");
+                item.append(el("b",stop.stationCode),el("span",stop.stationName || "—"));
+                if (stop.stationCode===via) item.append(el("em","Via"));
+                stops.append(item);
+            }
+            const links=el("nav","");
+            links.setAttribute("aria-label","Trains on route "+(i+1));
+            for (const number of route.trainNumbers) {
+                const link=el("a",number);
+                link.href="/playground?endpoint=train-information&mode=combined&saved=1&trainNo="+encodeURIComponent(number);
+                links.append(link);
+            }
+            card.append(title,stops,links);
+            box.append(card);
+        });
+        return;
+    }
     if (data.data.from && data.data.to && data.data.trains) {
         const {from,to,via,date,count,trains}=data.data;
         box.append(el("h3",[from,via,to].filter(Boolean).join(" → ")),
@@ -876,7 +907,7 @@ function drawCode() {
     const combined = available(slug,"combined");
     const base = "/api/v1/" + slug;
     const timetable = slug === "station-timetable";
-    const number = slug==="trains-between-stations" ? "HWH/GHY?via=NJP" : timetable ? "ST" : slug === "trains-by-category" ? "rajdhani?count=10" : slug === "trains-by-name" ? "bbs?count=10" : slug === "train-by-number" ? "22824" : "12345";
+    const number = slug==="station-routes" ? "HWH/BHP?via=BWN" : slug==="trains-between-stations" ? "HWH/GHY?via=NJP" : timetable ? "ST" : slug === "trains-by-category" ? "rajdhani?count=10" : slug === "trains-by-name" ? "bbs?count=10" : slug === "train-by-number" ? "22824" : "12345";
     const option = exampleEndpoints.find(o=>o.value === slug);
     $("codeTitle").replaceChildren(option.textContent,badge(enabled));
     for (const b of exampleList.querySelectorAll("button")) {
@@ -913,7 +944,7 @@ function drawCode() {
                 else cards.unshift({kind:mode.value === "combined" ? "combined" : "live",title:"Current request",path,output:data,actual:true});
             }
         }
-        const errors = slug==="trains-between-stations" ? samples.betweenErrors : slug==="trains-by-category" ? samples.categoryErrors : slug==="cancelled-trains" ? samples.cancellationErrors : exactStation ? samples.codeErrors : slug === "train-by-number" ? samples.numberErrors : slug === "station-amenities" ? samples.stationErrors : auto ? samples.autocompleteErrors : slug === "trains-by-name" ? samples.nameErrors : samples.errors;
+        const errors = ["station-routes","trains-between-stations"].includes(slug) ? samples.betweenErrors : slug==="trains-by-category" ? samples.categoryErrors : slug==="cancelled-trains" ? samples.cancellationErrors : exactStation ? samples.codeErrors : slug === "train-by-number" ? samples.numberErrors : slug === "station-amenities" ? samples.stationErrors : auto ? samples.autocompleteErrors : slug === "trains-by-name" ? samples.nameErrors : samples.errors;
         for (const error of errors) cards.push({...error,kind:"errors",path:base+(slug==="cancelled-trains"?"":"/")+(auto ? encodeURIComponent(samples[slug].data.query)+"?count=0" : error.path).replace("/12345","/"+number)});
     } else {
         cards.push({title:"Endpoint unavailable",path:base+(option.dataset.example || ""),output:samples.unavailable});

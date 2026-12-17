@@ -10,6 +10,7 @@ const stationAmenities = require("./api/v1/station-amenities/request");
 const timetable = require("./api/v1/station-timetable/request");
 const stationLocation = require("./api/v1/station-location-on-map/request");
 const stationByCode = require("./api/v1/station-by-code/request");
+const stationRoutes = require("./api/v1/station-routes/request");
 const betweenStations = require("./api/v1/trains-between-stations/request");
 const byCategory = require("./api/v1/trains-by-category/request");
 const directorySearches = new Map([
@@ -106,7 +107,7 @@ function createTrainServer({ databaseFile, refreshManager } = {}) {
                 res.once("finish", () => logs.record(safePath, res.statusCode, performance.now()-start, providerLog, usage));
             }
             const cancelled = path==="/api/v1/cancelled-trains" || path==="/api/v1/cancelled-trains/";
-            const between=path.match(/^\/api\/v1\/trains-between-stations\/([^/]+)\/([^/]+)\/?$/);
+            const between=path.match(/^\/api\/v1\/(trains-between-stations|station-routes)\/([^/]+)\/([^/]+)\/?$/);
             if (!between && !cancelled && !match && !preview && !comparison && !nameComparison && !assets.has(path) && path !== "/logs/data") throw new ApiError("NOT_FOUND");
             if (req.method !== "GET") {
                 res.setHeader("Allow", "GET");
@@ -115,14 +116,16 @@ function createTrainServer({ databaseFile, refreshManager } = {}) {
             if (between) {
                 const start=performance.now();
                 usage=0;
-                const label=between.slice(1).map(code=>/^[a-z][a-z0-9]{0,4}$/i.test(code)?code.toUpperCase():"invalid").join("/");
-                res.once("finish",()=>logs.record("/api/v1/trains-between-stations/"+label,res.statusCode,performance.now()-start,[],usage));
+                const [,slug,from,to]=between;
+                const label=between.slice(2).map(code=>/^[a-z][a-z0-9]{0,4}$/i.test(code)?code.toUpperCase():"invalid").join("/");
+                res.once("finish",()=>logs.record("/api/v1/"+slug+"/"+label,res.statusCode,performance.now()-start,[],usage));
                 res.setHeader("X-API-Usage","0");
                 const params=new URLSearchParams(req.url.slice(path.length));
                 for (const key of params.keys()) {
                     if (!["via","date"].includes(key) || params.getAll(key).length!==1) throw new ApiError("BAD_REQUEST");
                 }
-                const result=betweenStations(between[1],between[2],{databaseFile,via:params.get("via")??undefined,date:params.get("date")??undefined});
+                const lookup=slug==="station-routes"?stationRoutes:betweenStations;
+                const result=lookup(from,to,{databaseFile,via:params.get("via")??undefined,date:params.get("date")??undefined});
                 usage=result.data.count ? 1 : 0;
                 res.setHeader("X-API-Usage",String(usage));
                 return res.end(JSON.stringify(result));

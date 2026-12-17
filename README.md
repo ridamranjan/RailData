@@ -36,6 +36,12 @@ The playground also shows HTTP status, response time, JSON, a timetable preview 
 
 Routes use the saved Consensus index in `database/train-consensus.sqlite` and fall back to the latest saved route for trains still awaiting indexing. Populating the train directory alone does not supply routes. Search makes no provider calls and does not check cancellations. A nonempty response costs one usage unit. No matches return an empty array and cost zero.
 
+## Station routes
+
+[Compare stopping patterns](http://127.0.0.1:3000/api-docs/station-routes) with `GET /api/v1/station-routes/HWH/BHP?via=BWN`. The optional `via` must be a scheduled stop between the endpoints. Add `&date=2026-12-17` to filter by boarding date in India. The API groups direct trains by the ordered stops on that segment, including repeat visits. Each train contributes its first matching segment. These are stopping patterns, not track geometry or connecting journeys.
+
+The response reports `count` distinct routes and `totalTrains` unique trains. Each route includes the station sequence, train numbers and ranges for distance and travel time. Results sort by descending train count and then shortest duration. A nonempty result costs one usage unit. No matches return an empty list. Invalid filters return 400. A missing Consensus database returns 503. Populate it using the schedule commands below.
+
 ## Schedule refresh and history
 
 Run commands from `RailData/` after populating the train directory. Start with `npm run index:consensus` to build or repair the index from existing schedules without network requests.
