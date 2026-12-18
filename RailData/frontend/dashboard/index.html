@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>Dashboard · RailData</title>
+        <link rel="icon" href="/logo.svg" />
+        <link rel="stylesheet" href="/playground/style.css" />
+    </head>
+    <body>
+        <!-- navigation -->
+        <main class="portal dashboard">
+            <section class="banner">
+                <span class="eyebrow">Developer tools</span>
+                <h1>Dashboard</h1>
+                <p>A snapshot of requests recorded by this server over the last 24 hours.</p>
+            </section>
+            <div class="tiles">
+                <section>
+                    <h2>Requests</h2>
+                    <output id="metric0">—</output>
+                </section>
+                <section>
+                    <h2>Success rate</h2>
+                    <output id="metric1">—</output>
+                </section>
+                <section>
+                    <h2>Mean duration</h2>
+                    <output id="metric2">—</output>
+                </section>
+            </div>
+            <div class="actions">
+                <button class="cta" id="refreshStats">Refresh data ↻</button>
+                <p role="status" id="updated"></p>
+            </div>
+            <div class="tiles"><!-- tools --></div>
+        </main>
+    </body>
+</html>

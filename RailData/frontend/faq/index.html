@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>Frequently asked questions · RailData</title>
+        <link rel="icon" href="/logo.svg" />
+        <link rel="stylesheet" href="/playground/style.css" />
+    </head>
+    <body>
+        <!-- navigation -->
+        <main class="portal faq">
+            <section class="banner">
+                <span class="eyebrow">RailData / Resources</span>
+                <h1>Frequently asked questions</h1>
+                <p>Answers about local data, requests and results.</p>
+            </section>
+            <article class="reading">
+                <details open>
+                    <summary>Where should I start?</summary>
+                    <p>
+                        Use <a href="/quickstart">Quickstart</a> to see a local response, then load an
+                        endpoint in the playground.
+                    </p>
+                </details>
+                <details>
+                    <summary>Why do schedules disagree?</summary>
+                    <p>
+                        Provider updates can arrive at different times. Compare stored results in
+                        <a href="/playground#comparison">Comparison</a> and confirm travel details with the
+                        operator.
+                    </p>
+                </details>
+                <details>
+                    <summary>Does every request use live data?</summary>
+                    <p>
+                        No. Check the selected mode. Database lookups read stored data while live requests can
+                        use provider quota.
+                    </p>
+                </details>
+                <details>
+                    <summary>Can I book a ticket here?</summary>
+                    <p>No. Use an authorized booking service to purchase tickets or change a reservation.</p>
+                </details>
+                <details>
+                    <summary>How do I diagnose an error?</summary>
+                    <p>
+                        Look up the HTTP result in <a href="/api-docs/status-codes">Status codes</a> and
+                        review the request path in Logs.
+                    </p>
+                </details>
+            </article>
+        </main>
+    </body>
+</html>

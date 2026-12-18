@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>Quickstart · RailData</title>
+        <link rel="icon" href="/logo.svg" />
+        <link rel="stylesheet" href="/playground/style.css" />
+    </head>
+    <body>
+        <!-- navigation -->
+        <main class="portal quickstart">
+            <section class="banner">
+                <span class="eyebrow">RailData / Resources</span>
+                <h1>Quickstart</h1>
+                <p>Inspect a berth in a sleeper coach using the local layout API.</p>
+            </section>
+            <article class="reading">
+                <form id="trial">
+                    <label
+                        >Seat number (1–72)<input
+                            type="number"
+                            required
+                            min="1"
+                            max="72"
+                            value="7"
+                            id="berth" /></label
+                    ><button class="cta">Run local request →</button>
+                </form>
+                <pre id="snippet">GET /api/v1/coach-layout/SL-72?seat=7</pre>
+                <p role="status" id="trialStatus">Choose a seat to see the selected berth.</p>
+                <a href="/api-docs/coach-layout">Explore other coach layouts →</a>
+            </article>
+        </main>
+    </body>
+</html>

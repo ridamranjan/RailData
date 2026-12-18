@@ -79,7 +79,7 @@ module.exports = function createRouter({
         const { req, res, path, params, signal, send, track, bill } = context;
         if (pnrRoute.test(path)) {
             if (
-                !/^\/api\/v1\/pnr-status\/request\/(?:IndianRailways|redBus|ConfirmTKT|eRail|MMT|PaytmTickets|Sequential|Consensus)$/.test(
+                !/^\/api\/v1\/pnr-status\/request\/(?:IndianRailways|redBus|ConfirmTKT|eRail|PaytmTickets|Sequential|Consensus)$/.test(
                     path,
                 )
             ) {

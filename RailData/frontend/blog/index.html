@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>Developer blog · RailData</title>
+        <link rel="icon" href="/logo.svg" />
+        <link rel="stylesheet" href="/playground/style.css" />
+    </head>
+    <body>
+        <!-- navigation -->
+        <main class="portal blog">
+            <section class="banner">
+                <span class="eyebrow">RailData / Insights</span>
+                <h1>Developer blog</h1>
+                <p>Practical notes from the RailData workspace.</p>
+            </section>
+            <article class="reading">
+                <details open>
+                    <summary>How to trace a schedule mismatch</summary>
+                    <p>
+                        Open <a href="/playground#comparison">Comparison</a> and enter a five-digit train
+                        number. Switch to Route &amp; stops and enable Differences only. Check the station
+                        code and day number first. A stop after midnight can appear a day later even when two
+                        sources agree on the time.
+                    </p>
+                </details>
+                <details>
+                    <summary>Building a station picker</summary>
+                    <p>
+                        Use <a href="/api-docs/station-autocomplete">station autocomplete</a> while a
+                        passenger types. Wait for a short pause before querying and discard older responses.
+                        Show both name and code in the list. Save the selected code so similarly named
+                        stations stay distinct.
+                    </p>
+                </details>
+                <details>
+                    <summary>Test your client offline</summary>
+                    <p>
+                        With the local server running, try seats 1 and 72 in
+                        <a href="/quickstart">Quickstart</a>. Compare the berth fields, then test a number
+                        outside the range in your client. This exercises validation without relying on a live
+                        timetable.
+                    </p>
+                </details>
+            </article>
+        </main>
+    </body>
+</html>

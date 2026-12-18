@@ -63,10 +63,10 @@ test("playground serves local assets and exposes registered providers only", asy
     assert.equal(health("main #syncRefresh").length,1);
     const {checks,planned}=JSON.parse(health("#catalog").text());
     assert.equal(planned.length,0);
-    assert.equal(checks.length,55);
+    assert.equal(checks.length,54);
     const pnrChecks=checks.filter(c=>c.slug==="pnr-status");
     assert.deepEqual(pnrChecks.map(c=>c.type).sort(),
-        ["ConfirmTKT","Consensus","IndianRailways","MMT","PaytmTickets","Sequential","eRail","redBus"]);
+        ["ConfirmTKT","Consensus","IndianRailways","PaytmTickets","Sequential","eRail","redBus"]);
     for (const check of pnrChecks) {
         assert.equal(check.path,"/api/v1/pnr-status/request/"+check.type);
         assert.equal(check.method,"POST");
@@ -172,14 +172,14 @@ test("docs link every catalog entry and distinguish implemented operations", asy
             assert.equal(path,"/api-docs/pnr-status");
             const providers=playground("#pnrProviders input");
             assert.deepEqual(providers.map((_,el)=>playground(el).val()).get(),
-                ["IndianRailways","MMT","ConfirmTKT","PaytmTickets","redBus","eRail"]);
+                ["IndianRailways","ConfirmTKT","PaytmTickets","redBus","eRail"]);
             assert.equal(providers.filter("[disabled]").length,0);
             assert.equal(playground("#pnrLoad, #pnrAnswer").length,0);
             assert.equal(playground("#pnrNumber").attr("type"),"password");
             assert.equal(playground("#pnrNumber").attr("name"),undefined);
             assert.match($("#curl").text(),/pnr-status\/request\/IndianRailways/);
             assert.equal($('[data-provider="Consensus"]').length,1);
-            assert.equal(JSON.parse($("#consensusResponse").text()).data.providers.length,6);
+            assert.equal(JSON.parse($("#consensusResponse").text()).data.providers.length,5);
             assert.equal(body.data.pnr,"9999999999");
             assert.equal(body.data.passengers[0].current.status,"CNF");
             assert.equal(action.attr("href"),"/playground?endpoint=pnr-status&mode=request");

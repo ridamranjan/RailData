@@ -5,7 +5,7 @@ const {readFileSync}=require("node:fs");
 const {join}=require("node:path");
 const {runInNewContext}=require("node:vm");
 
-function fixture() {
+function fixture(extraChecks=[],gate) {
     const script=readFileSync(join(__dirname,"../../frontend/health/app.js"),"utf8");
     const storage=new Map();
     const requests=[];
@@ -21,7 +21,7 @@ function fixture() {
             return {children:[],parentElement:{},dataset:{},setAttribute(){},append(child){this.children.push(child);}};
         }
         const document={getElementById:id=>nodes[id]??=element(),createElement:element};
-        document.getElementById("catalog").textContent=JSON.stringify({planned:[],checks:[
+        document.getElementById("catalog").textContent=JSON.stringify({planned:[],checks:[...extraChecks,
             {slug:"train-history",path:"/api/v1/train-history/12345?date=2026-12-15",daysAgo:3}
         ]});
         let tick;
@@ -32,6 +32,7 @@ function fixture() {
             fetch:async path=>{
                 if (path==="/health/recent") return Response.json(logs);
                 requests.push(path);
+                if (gate) await gate;
                 return Response.json({success,data:{}},{status:success?200:503});
             }
         });
@@ -101,4 +102,21 @@ test("Health persists the manual cooldown, caps it and resets it on hourly check
     assert.match(page.nodes.refreshSchedule.textContent,/Manual runs · 0/);
     await page.nodes.runChecks.onclick();
     assert.equal(page.nodes.runChecks.textContent,"Run all in 1:00");
+});
+
+test("Run all dispatches every check before any response arrives",async()=>{
+    const {promise,resolve}=Promise.withResolvers();
+    const {checks}=require("../../src/monitoring/health")();
+    const extra=checks.filter(check=>check.slug!=="train-history");
+    const {openPage,requests}=fixture(extra,promise);
+    const {nodes}=openPage();
+    const run=nodes.runChecks.onclick();
+    try {
+        assert.equal(requests.length,checks.length);
+        assert.equal(nodes.runChecks.textContent,"Stop checks");
+    } finally {
+        resolve();
+        await run;
+    }
+    assert.ok(nodes.totals.textContent.includes(checks.length+" passed"));
 });

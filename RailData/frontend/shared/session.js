@@ -16,7 +16,7 @@ window.railSession = (() => {
     else if (typeof lastDoc === "string" && docs.test(lastDoc) && !lastDoc.includes("\\")) {
         document.querySelector('.navActions a[href="/api-docs"]').href = lastDoc;
     }
-    const playground = ["/","/playground","/playground/"].includes(location.pathname);
+    const playground = ["/playground","/playground/"].includes(location.pathname);
     const key = playground ? "playground" : location.pathname;
     const saved = history.state?.railData ?? read(key) ?? {};
     if (!playground && read("playground")?.comparison) {

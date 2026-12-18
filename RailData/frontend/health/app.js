@@ -137,10 +137,7 @@
         updateSchedule();
         for (const c of checks) c.button.disabled=true;
         try {
-            for (const check of list) {
-                if (controller.signal.aborted) break;
-                await probe(check,controller.signal);
-            }
+            await Promise.all(list.map(check=>probe(check,controller.signal)));
         } finally {
             controller=null;
             updateSchedule();

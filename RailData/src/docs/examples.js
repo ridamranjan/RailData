@@ -50,11 +50,6 @@ const exampleData = {
         doj:"18-12-2026",from:"HWH",to:"GHY",boardingPoint:"HWH",travelClass:"3A",quota:"GN",chartPrepared:true,
         expectedPlatform:21,departureTime:"16:05",arrivalTime:"09:40",
         passengerStatus:[{passenger:1,bookingStatus:"RAC/7",currentStatus:"CNF",prediction:null}]}},
-    mmtPnr:{success:true,data:{provider:"MMT",pnr:"9999999999",train:{number:"12345",name:"SARAIGHAT EXP"},
-        trip:{boarding:{code:"HWH",name:"HOWRAH JN"},destination:{code:"GHY",name:"GUWAHATI"},
-            departure:"18 Dec 2026",arrival:"19 Dec 2026",travelClass:"3A",quota:"GN"},
-        chartPrepared:true,fares:{bookingFare:1000,ticketFare:1000},
-        passengers:[{number:1,booked:"RAC/7",current:"CNF",berth:"SU",confirmationProbability:null}]}},
     eRailPnr:{success:true,data:{provider:"eRail",pnrNumber:"9999999999",trainNumber:"12345",trainName:"SARAIGHAT EXP",
         travelDate:"2026-12-18",journeyClass:"3A",fromCode:"HWH",toCode:"GHY",boardingCode:"HWH",chartStatus:"CHART PREPARED",
         passengerStatuses:[{number:1,booked:"RAC/7",current:"CNF/B1/24/SU"}]}},
@@ -220,7 +215,7 @@ result = requests.post("http://127.0.0.1:3000/api/v1/pnr-status/request/PROVIDER
     ].map(([title,path,code])=>({title,path,output:errorResponse(new ApiError(code))}))
 };
 exampleData.consensusPnr=require("../api/v1/pnr-status/consensus")([
-    exampleData.confirmTktPnr.data,exampleData.mmtPnr.data,
+    exampleData.confirmTktPnr.data,
     exampleData.paytmPnr.data,exampleData.eRailPnr.data,exampleData.indianRailwaysPnr.data,exampleData.redBusPnr.data
 ],exampleData.indianRailwaysPnr.data.pnr);
 

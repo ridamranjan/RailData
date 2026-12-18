@@ -4,12 +4,11 @@ const {ApiError}=require("../../../common/error");
 const indianRailways=require("../../../common/provider/IndianRailways/pnr");
 const eRail=require("../../../common/provider/eRail/pnr");
 const confirmTkt=require("../../../common/provider/ConfirmTKT/pnr");
-const mmt=require("../../../common/provider/MMT/pnr");
 const paytm=require("../../../common/provider/PaytmTickets/pnr");
 const redBus=require("../../../common/provider/redBus/pnr");
 const consensus=require("./consensus");
 // Median successful lookup times in ms: 1252, 1254, 2303, 2890, 3956, 3978.
-const sequentialOrder=["ConfirmTKT","MMT","PaytmTickets","eRail","IndianRailways","redBus"];
+const sequentialOrder=["ConfirmTKT","PaytmTickets","eRail","IndianRailways","redBus"];
 const fail=code=>{throw new ApiError(code)};
 const text=x=>typeof x==="string" && x.trim()?x.trim():null;
 const positive=x=>Number.isInteger(+x) && +x>0 && +x<1000?+x:null;
@@ -123,7 +122,6 @@ module.exports=function createPnr({answerChallenge,openSocket}={}) {
     const providers=new Map([
         ["redBus",async (pnr,signal)=>redBusResponse(await redBus(pnr,{signal}),pnr)],
         ["ConfirmTKT",async (pnr,signal)=>confirmTkt(pnr,{signal})],
-        ["MMT",async (pnr,signal)=>mmt(pnr,{signal})],
         ["PaytmTickets",async (pnr,signal)=>paytm(pnr,{signal})],
         ["eRail",async (pnr,signal)=>eRailResponse(await eRail(pnr,{signal,openSocket}),pnr)]
     ]);

@@ -2,7 +2,7 @@
 (()=>{
     const button=document.getElementById("syncRefresh");
     const info=document.getElementById("syncInfo");
-    if (!button && !["/","/playground","/playground/"].includes(location.pathname)) return;
+    if (!button && !["/playground","/playground/"].includes(location.pathname)) return;
     const names={liveStation:"Live station · 5 min",liveMap:"Live train map · 5 min",exceptions:"Exceptions",timetable:"Timetable",trains:"Train directory",schedules:"Schedules · weekly",erail:"eRail · monthly",amenities:"Amenities"};
     const dateOptions={timeZone:"Asia/Kolkata",day:"numeric",month:"short"};
     const date=new Intl.DateTimeFormat("en-IN",dateOptions);

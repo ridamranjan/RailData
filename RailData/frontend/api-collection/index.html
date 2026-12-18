@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>API collection · RailData</title>
+        <link rel="icon" href="/logo.svg" />
+        <link rel="stylesheet" href="/playground/style.css" />
+    </head>
+    <body>
+        <!-- navigation -->
+        <main class="portal api-collection">
+            <section class="banner">
+                <span class="eyebrow">Developer tools</span>
+                <h1>API collection</h1>
+                <p>Search the catalog, inspect a route or load it in the playground.</p>
+            </section>
+            <div class="filterRow">
+                <input
+                    type="search"
+                    id="searchCatalog"
+                    aria-label="Search APIs"
+                    placeholder="Search by endpoint or method…"
+                /><select id="group" aria-label="Category">
+                    <option value="">All categories</option>
+                </select>
+            </div>
+            <p id="found" role="status"></p>
+            <div class="tiles" id="catalogGrid"><!-- endpoints --></div>
+        </main>
+    </body>
+</html>

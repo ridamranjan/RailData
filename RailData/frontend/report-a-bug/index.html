@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>Report a bug · RailData</title>
+        <link rel="icon" href="/logo.svg" />
+        <link rel="stylesheet" href="/playground/style.css" />
+    </head>
+    <body>
+        <!-- navigation -->
+        <main class="portal report-a-bug">
+            <section class="banner">
+                <span class="eyebrow">RailData / Resources</span>
+                <h1>Report a bug</h1>
+                <p>
+                    Prepare a public issue. Remove passenger details, credentials and private URLs before
+                    copying.
+                </p>
+            </section>
+            <article class="reading">
+                <form id="report">
+                    <label>Short title<input required maxlength="120" /></label
+                    ><label>Steps to reproduce<textarea rows="3" required></textarea></label
+                    ><label>Expected result<textarea rows="3" required></textarea></label
+                    ><label>Actual result<textarea rows="3" required></textarea></label
+                    ><button class="cta">Prepare report →</button>
+                </form>
+                <div hidden id="draft">
+                    <textarea aria-label="Report preview" rows="10" readonly></textarea>
+                    <div class="actions">
+                        <button id="copyReport" class="outline">Copy report</button
+                        ><a
+                            href="https://github.com/ridamranjan/RailCheck/issues/new"
+                            target="_blank"
+                            rel="noopener"
+                            >Open GitHub issue ↗</a
+                        >
+                    </div>
+                </div>
+            </article>
+        </main>
+    </body>
+</html>

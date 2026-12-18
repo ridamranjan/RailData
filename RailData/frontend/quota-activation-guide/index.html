@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>Quota activation guide · RailData</title>
+        <link rel="icon" href="/logo.svg" />
+        <link rel="stylesheet" href="/playground/style.css" />
+    </head>
+    <body>
+        <!-- navigation -->
+        <main class="portal quota-activation-guide">
+            <section class="banner">
+                <span class="eyebrow">RailData / Resources</span>
+                <h1>Quota activation guide</h1>
+                <p>Access limits are managed by each upstream provider.</p>
+            </section>
+            <article class="reading">
+                <section>
+                    <h2>01 Check the source</h2>
+                    <p>
+                        Find the endpoint in the <a href="/api-collection">collection</a>. Check the provider
+                        and mode in its documentation. Local layout requests need no activation.
+                    </p>
+                </section>
+                <section>
+                    <h2>02 Confirm access</h2>
+                    <p>
+                        If a provider requires a plan, activate it directly with that provider and verify its
+                        request limits. This console cannot change a subscription.
+                    </p>
+                </section>
+                <section>
+                    <h2>03 Verify usage</h2>
+                    <p>
+                        Run one permitted lookup and inspect <a href="/logs">Logs</a>. If you receive HTTP
+                        429, respect the provider’s retry interval and pause automatic retries.
+                    </p>
+                </section>
+            </article>
+        </main>
+    </body>
+</html>

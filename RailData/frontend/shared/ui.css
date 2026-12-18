@@ -1,0 +1,651 @@
+/* Shared workspace */
+:root {
+    --ink: #0c1c3c;
+    --muted: #516381;
+    --border: #dbe4f2;
+    --blue: #2156ef;
+    --lift: 0 6px 24px #13336b09;
+}
+body {
+    background: #f5f8fe;
+    font:
+        15px/1.55 "Segoe UI",
+        Arial,
+        sans-serif;
+}
+.masthead {
+    position: relative;
+    z-index: 1010;
+    background: #fff;
+}
+.masthead nav {
+    height: 75px;
+    display: flex;
+    justify-content: space-between;
+    flex-flow: row nowrap;
+    font-size: 14px;
+}
+.masthead .brand {
+    font-size: 24px;
+    letter-spacing: -1px;
+    gap: 10px;
+}
+#navigation {
+    align-items: center;
+    gap: 3px;
+}
+#navigation a,
+#directory summary,
+#navToggle {
+    cursor: pointer;
+    padding: 10px 12px;
+    color: #40506e;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    border-radius: 9px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+#navigation a:hover,
+#navigation a[aria-current],
+#directory summary:hover,
+#directory:has([aria-current]) summary {
+    background: #eaf0ff;
+    color: var(--blue);
+}
+#navigation > a[href="/dashboard"] {
+    background: var(--ink);
+    color: white;
+    margin-inline: 8px;
+}
+#navigation > a[href="/dashboard"]:hover,
+#navigation > a[href="/dashboard"][aria-current] {
+    background: var(--blue);
+}
+#directory {
+    position: relative;
+    margin: 0;
+}
+#directory > div {
+    position: absolute;
+    top: 115%;
+    right: 0;
+    background: white;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 12px;
+    box-shadow: 0 18px 48px #0b20452b;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+}
+#navToggle {
+    display: none;
+}
+footer {
+    width: min(1220px, 92%);
+    margin: 56px auto 0;
+    border-top: 1px solid var(--border);
+    padding: 28px 0 44px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px 23px;
+    font-size: 13px;
+}
+footer a {
+    color: var(--muted);
+    text-decoration: none;
+}
+footer a:first-child {
+    font-weight: 700;
+    color: var(--ink);
+}
+footer a:hover,
+.portal a:hover {
+    color: var(--blue);
+    text-decoration: underline;
+}
+.portal a {
+    color: var(--blue);
+    text-decoration: none;
+    font-weight: 600;
+}
+.banner,
+.hero {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border-radius: 24px;
+    margin: 28px 0 32px;
+    padding: 40px 4%;
+    background: #eaf3ff;
+    box-shadow: var(--lift);
+}
+.banner:before,
+.hero:before {
+    content: "";
+    position: absolute;
+    inset: 0 0 0 38%;
+    background:
+        linear-gradient(90deg, #eaf3ff 0%, transparent 33%),
+        url(/express.svg) right center/cover no-repeat;
+    z-index: -1;
+    transition: transform 0.7s;
+}
+.home .banner {
+    padding-block: clamp(38px, 4vw, 64px);
+}
+.home .banner:before {
+    inset-inline-start: 36%;
+    background-position:
+        center,
+        right bottom;
+}
+.banner h1,
+.hero h1,
+.pages > h1,
+.health h1 {
+    font-size: clamp(32px, 3.6vw, 50px);
+    font-weight: 750;
+    letter-spacing: -0.055em;
+    line-height: 1.07;
+    margin: 12px 0 16px;
+}
+.home h1 {
+    font-size: clamp(48px, 5.2vw, 76px);
+}
+.banner em {
+    color: var(--blue);
+    font-style: normal;
+}
+.banner p,
+.hero p {
+    font-size: 17px;
+    max-width: 44%;
+    color: #40557a;
+}
+.eyebrow,
+.hero:after,
+.tiles small {
+    font: 700 12px var(--mono);
+    letter-spacing: 1.5px;
+    color: #164cc6;
+    text-transform: uppercase;
+}
+.eyebrow:before {
+    content: "";
+    display: inline-block;
+    width: 24px;
+    height: 3px;
+    background: #2863ff;
+    margin: 0 9px 3px 0;
+}
+.actions,
+.filterRow,
+.sectionTitle {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin: 24px 0;
+}
+.banner .actions,
+.tiles .actions {
+    margin-bottom: 0;
+}
+.cta,
+.outline,
+.portal .cta,
+.portal .outline,
+.primary,
+#runChecks {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    background: var(--blue);
+    color: white;
+    border-radius: 11px;
+    padding: 13px 21px;
+    font-size: 15px;
+    font-weight: 600;
+    box-shadow: 0 5px 14px #2357fa26;
+    transition:
+        transform 0.2s,
+        background 0.2s;
+}
+.portal .outline {
+    color: var(--ink);
+    background: white;
+    box-shadow: inset 0 0 0 1px #cedcf1;
+}
+.portal .cta:hover,
+.portal .outline:hover,
+.primary:hover,
+#runChecks:hover {
+    transform: translateY(-2px);
+    background: #11285a;
+    color: white;
+    text-decoration: none;
+}
+.sectionTitle {
+    justify-content: space-between;
+    margin: 36px 0 18px;
+}
+.portal h2 {
+    border: 0;
+    padding: 0;
+    font-size: 21px;
+    color: var(--ink);
+    letter-spacing: -0.7px;
+}
+.sectionTitle h2 {
+    font-size: 28px;
+    letter-spacing: -1px;
+}
+.tiles {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+    margin-top: 16px;
+}
+.tiles > *,
+.panel,
+.reading,
+.reference article,
+.reference aside {
+    border: 1px solid var(--border);
+    background: white;
+    border-radius: 18px;
+    box-shadow: var(--lift);
+}
+.tiles > * {
+    padding: 25px;
+    overflow-wrap: anywhere;
+}
+.tiles h2 {
+    margin: 12px 0 6px;
+}
+.tiles p {
+    font-weight: 400;
+}
+.tiles code {
+    font-size: 13px;
+}
+.tiles output {
+    font-size: 36px;
+    font-weight: 700;
+    color: var(--blue);
+}
+.feature {
+    transition:
+        transform 0.22s,
+        box-shadow 0.22s;
+    position: relative;
+}
+.feature:after {
+    content: "↗";
+    position: absolute;
+    right: 24px;
+    top: 20px;
+    font-size: 22px;
+    color: #6c7e9d;
+}
+.tiles .feature:hover {
+    text-decoration: none;
+    transform: translateY(-4px);
+    box-shadow: 0 12px 24px #193d8815;
+    border-color: #aec7ff;
+}
+.feature svg {
+    width: 48px;
+    height: 48px;
+    padding: 11px;
+    background: #eaf1ff;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    fill: none;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    border-radius: 14px;
+}
+.feature:nth-child(3n + 2) svg {
+    background: #dcf8f3;
+    color: #008978;
+}
+.feature:nth-child(3n) svg {
+    background: #fff0de;
+    color: #d46614;
+}
+.reading {
+    max-width: 860px;
+    margin: auto;
+    padding: clamp(22px, 4vw, 48px);
+}
+.reading p {
+    font-size: 16px;
+    line-height: 1.8;
+    margin-top: 10px;
+}
+.reading section + section,
+.reading details + details {
+    margin-top: 22px;
+    padding-top: 22px;
+    border-top: 1px solid var(--border);
+}
+.reading summary {
+    font-weight: 650;
+    font-size: 19px;
+    cursor: pointer;
+}
+.reading details[open] summary {
+    color: var(--blue);
+}
+.reading form {
+    display: grid;
+    gap: 18px;
+    justify-items: start;
+}
+.reading label,
+.reading textarea {
+    width: 100%;
+}
+.reading textarea {
+    display: block;
+    padding: 14px;
+    margin-top: 10px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    font: inherit;
+    resize: vertical;
+}
+.reading pre {
+    background: var(--ink);
+    padding: 20px;
+    border-radius: 12px;
+    overflow: auto;
+    color: #d6ecff;
+    margin: 18px 0;
+}
+.filterRow input {
+    flex: 1;
+    min-width: 200px;
+}
+.filterRow select {
+    width: auto;
+}
+input,
+select {
+    border-radius: 10px;
+    border-color: #cfdbee;
+}
+input:focus,
+select:focus,
+textarea:focus {
+    outline: 2px solid #3066fd;
+    outline-offset: 1px;
+}
+.hero {
+    padding-block: 28px;
+    margin-bottom: 14px;
+}
+.hero:before,
+.portal:not(.home) .banner:before {
+    background-size:
+        100% 100%,
+        cover;
+    background-position:
+        center,
+        center 69%;
+    left: 45%;
+}
+.hero p {
+    max-width: 47%;
+}
+.hero h1 {
+    font-size: 40px;
+}
+.modes {
+    margin-bottom: 22px;
+}
+.modes button {
+    font-size: 15px;
+}
+.panel > h2,
+.logPanel h2 {
+    font-size: 19px;
+}
+.panel > h2 {
+    padding: 20px 22px;
+}
+.panel > h2 svg {
+    background: #edf3ff;
+    border-radius: 9px;
+    padding: 6px;
+    width: 32px;
+    height: 32px;
+}
+.response.empty #output {
+    min-height: 300px;
+    display: grid;
+    place-content: center;
+    text-align: center;
+    background: radial-gradient(#d8e4fa 0.9px, transparent 1px) 0 0/18px 18px;
+}
+.response.empty #output:before {
+    content: "{ }";
+    display: block;
+    margin: 0 auto 18px;
+    background: #e9f1ff;
+    border-radius: 20px;
+    color: var(--blue);
+    font: 700 26px var(--mono);
+    padding: 18px;
+}
+.reference aside {
+    padding: 16px;
+    align-self: start;
+}
+.reference #links a[aria-current] {
+    background: #e9f1ff;
+    color: #174edc;
+}
+.reference article pre {
+    border-radius: 12px;
+}
+.logPanel,
+.health .logPanel {
+    border-top: 3px solid #5680ff;
+}
+.pages .logPanel {
+    margin-top: 24px;
+}
+.pages th {
+    background: #f1f6ff;
+    color: #425779;
+}
+@media (max-width: 1200px) {
+    #navToggle {
+        display: block;
+        background: #edf3ff;
+    }
+    .masthead nav {
+        min-height: 64px;
+        height: 64px;
+    }
+    #navigation {
+        display: none;
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        background: white;
+        padding: 14px 4%;
+        box-shadow: 0 12px 16px #18295517;
+        max-height: 75vh;
+        overflow: auto;
+    }
+    #navigation.shown {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+    }
+    #directory {
+        grid-column: 1/-1;
+    }
+    #directory > div {
+        position: static;
+        box-shadow: none;
+        border: 0;
+        padding: 0;
+        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    }
+    #navigation a {
+        margin: 0 !important;
+        font-size: 13px;
+    }
+    .tiles {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .banner:before {
+        background-position:
+            center,
+            32% bottom !important;
+    }
+}
+@media (max-width: 760px) {
+    .banner,
+    .hero {
+        margin-top: 16px;
+        padding: 24px 22px;
+        border-radius: 17px;
+    }
+    .banner p,
+    .hero p {
+        max-width: 100%;
+        font-size: 15px;
+    }
+    .banner:before,
+    .hero:before {
+        display: none;
+    }
+    .home .banner {
+        padding: 26px 20px 49vw;
+    }
+    .home .banner:before {
+        display: block;
+        inset: auto 0 0;
+        height: 46vw;
+        background:
+            linear-gradient(#eaf3ff, transparent 24%),
+            url(/express.svg) center bottom/cover;
+    }
+    .home h1 {
+        font-size: clamp(36px, 9vw, 52px);
+    }
+    .hero h1 {
+        font-size: 32px;
+        margin-top: 0;
+    }
+    .portal .actions {
+        gap: 9px;
+    }
+    .portal .actions a {
+        font-size: 13px;
+        padding: 12px;
+    }
+    .tiles {
+        grid-template-columns: 1fr;
+    }
+    .tiles > * {
+        padding: 20px;
+    }
+    .sectionTitle h2 {
+        font-size: 23px;
+    }
+    .sectionTitle a {
+        font-size: 13px;
+    }
+    .filterRow select {
+        width: 100%;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *:before,
+    *:after {
+        transition: none !important;
+        animation: none !important;
+    }
+}
+
+#findTool {
+    margin-left: auto;
+    background: #f5f8ff;
+    border: 1px solid var(--border);
+    padding: 8px;
+}
+#findTool kbd {
+    position: static;
+    color: var(--muted);
+    border: none;
+    padding: 0;
+}
+#finder {
+    box-shadow: 0 24px 80px #091a4633;
+}
+#finder::backdrop {
+    background: #0b204680;
+    backdrop-filter: blur(5px);
+}
+#finder > div {
+    display: flex;
+    padding: 14px;
+    gap: 10px;
+    align-items: center;
+}
+#finder input {
+    margin: 0;
+}
+#finder button {
+    font-size: 22px;
+}
+#finder section {
+    max-height: 55vh;
+    overflow: auto;
+    padding: 0 14px 14px;
+}
+#finder a {
+    display: flex;
+    justify-content: space-between;
+    padding: 12px;
+    border-radius: 9px;
+    text-decoration: none;
+    color: var(--ink);
+}
+#finder a:hover,
+#finder a:focus,
+#finder a:not([hidden]):first-child {
+    background: #eef4ff;
+    color: var(--blue);
+}
+#finder small {
+    color: var(--muted);
+}
+@media (min-width: 761px) and (max-width: 1000px) {
+    .home .banner:before {
+        background-position:
+            center,
+            15% bottom !important;
+    }
+    .home .actions {
+        max-width: 45%;
+    }
+    .home h1 {
+        font-size: 4.95vw;
+    }
+}
+@media (max-width: 360px) {
+    .home .banner .actions a {
+        font-size: 12px;
+        padding: 10px;
+    }
+}

@@ -150,11 +150,11 @@ for (const {slug,title,suffix,description} of routes) {
         <div class="routeLine"><b>POST</b> <code id="docRoute">${path}</code></div>
         <a id="tryProvider" class="docAction" href="/playground?endpoint=pnr-status&amp;mode=request">Try in Playground</a>
         <h2>Live Provider</h2>
-        <p>Indian Railways uses the same server-side CAPTCHA helper as train information. Indian Railways returns grouped train, journey, chart, booking and passenger details. redBus has its own response format at <code>/api/v1/pnr-status/request/redBus</code>. Use <code>/api/v1/pnr-status/request/eRail</code> for eRail’s live status and booking codes. MakeMyTrip, ConfirmTKT and Paytm Tickets also have provider-specific responses.</p>
+        <p>Indian Railways uses the same server-side CAPTCHA helper as train information. Indian Railways returns grouped train, journey, chart, booking and passenger details. redBus has its own response format at <code>/api/v1/pnr-status/request/redBus</code>. Use <code>/api/v1/pnr-status/request/eRail</code> for eRail’s live status and booking codes. ConfirmTKT and Paytm Tickets also have provider-specific responses.</p>
         <p>All providers accept a ten-digit PNR string as the <code>pnr</code> field in a JSON body.</p>
         <h2>Sequential</h2><p>POST the same JSON to <code>/api/v1/pnr-status/request/Sequential</code>. RailData tries one provider at a time and returns the first successful result in its provider format. Each attempt costs one usage unit.</p>
-        <p>Providers with successful lookups since startup run fastest first, based on their latest successful response time. Providers without timings follow the benchmark order by median response time (ConfirmTKT, MakeMyTrip, Paytm Tickets, eRail, Indian Railways, redBus).</p>
-        <h2>Consensus</h2><p>POST the same JSON to <code>/api/v1/pnr-status/request/Consensus</code>. All six providers run in parallel for six usage units. The response lists contributing providers. One matching result is enough.</p>
+        <p>Providers with successful lookups since startup run fastest first, based on their latest successful response time. Providers without timings follow the benchmark order by median response time (ConfirmTKT, Paytm Tickets, eRail, Indian Railways, redBus).</p>
+        <h2>Consensus</h2><p>POST the same JSON to <code>/api/v1/pnr-status/request/Consensus</code>. All five providers run in parallel for five usage units. The response lists contributing providers. One matching result is enough.</p>
         <p>RailData groups bookings by train and passenger count, then matches the journey date when available. A tie between bookings or dates returns 409. For each passenger in order, the most frequent reported status wins. Conflicting statuses set <code>disputed</code> to true. Ties and missing fields return null.</p>
         <p>Sequential and Consensus use successful bookings even when other providers fail. If no booking succeeds and a provider explicitly reports a missing booking, the response is 404 with <code>X-PNR-Result: not-found</code>. If every provider fails, the first provider error is returned.</p>
         <p>RailData does not log or cache PNR lookups or save results. Health checks use only <code>1234567890</code> for every provider, Sequential and Consensus.</p>
@@ -166,7 +166,6 @@ for (const {slug,title,suffix,description} of routes) {
         <h2>Indian Railways response</h2><pre id="response">${JSON.stringify(exampleData.indianRailwaysPnr,null,2)}</pre>
         <h2>Paytm Tickets response</h2><pre>${JSON.stringify(exampleData.paytmPnr,null,2)}</pre>
         <h2>ConfirmTKT response</h2><pre>${JSON.stringify(exampleData.confirmTktPnr,null,2)}</pre>
-        <h2>MakeMyTrip response</h2><pre>${JSON.stringify(exampleData.mmtPnr,null,2)}</pre>
         <h2>eRail response</h2><pre>${JSON.stringify(exampleData.eRailPnr,null,2)}</pre>
         <h2>redBus response</h2><pre>${JSON.stringify(exampleData.redBusPnr,null,2)}</pre>`,"POST");
         continue;

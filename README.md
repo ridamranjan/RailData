@@ -14,6 +14,8 @@ npm ci --ignore-scripts
 npm start
 ```
 
+Open the [home page](http://127.0.0.1:3000/) to browse the [API collection](http://127.0.0.1:3000/api-collection), run a local [Quickstart](http://127.0.0.1:3000/quickstart) lookup or review the [dashboard](http://127.0.0.1:3000/dashboard). Press Ctrl+K or Cmd+K to search pages and API references.
+
 Open the [Playground](http://127.0.0.1:3000/playground). The server listens on `127.0.0.1:3000` by default. Startup enables background updates that may contact external providers. See [setup](docs/SETUP.md) for port options, Windows launcher behavior and troubleshooting.
 
 ### Try a local request

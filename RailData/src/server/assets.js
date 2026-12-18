@@ -7,6 +7,7 @@ const byCategory = require("../api/v1/trains-by-category/request");
 const docs = require("../docs");
 const { modes } = require("./registry");
 
+const portal = require("./portal");
 const assets = new Map([
     ["/time.js", ["../src/common/time.js", "text/javascript"]],
     ["/playground/leaflet.js", ["../node_modules/leaflet/dist/leaflet.js", "text/javascript"]],
@@ -22,7 +23,10 @@ const assets = new Map([
     ["/docs/app.js", ["docs/app.js", "text/javascript"]],
     ["/docs/style.css", ["docs/style.css", "text/css"]],
     ["/logo.svg", ["shared/logo.svg", "image/svg+xml"]],
-    ["/", ["playground/index.html", "text/html"]],
+    ["/", ["home/index.html", "text/html"]],
+    ["/ui.css", ["shared/ui.css", "text/css"]],
+    ["/ui.js", ["shared/ui.js", "text/javascript"]],
+    ["/express.svg", ["shared/express.svg", "image/svg+xml"]],
     ["/playground", ["playground/index.html", "text/html"]],
     ["/playground/", ["playground/index.html", "text/html"]],
     ["/playground/comparison.js", ["playground/comparison.js", "text/javascript"]],
@@ -31,6 +35,9 @@ const assets = new Map([
     ["/playground/style.css", ["playground/style.css", "text/css"]],
     ["/playground/train.svg", ["playground/train.svg", "image/svg+xml"]],
 ]);
+for (const slug of Object.keys(portal.pages)) {
+    for (const suffix of ["", "/"]) assets.set("/" + slug + suffix, [slug + "/index.html", "text/html"]);
+}
 for (const slug of docs.pages.keys()) {
     for (const root of ["/docs", "/api-docs"]) {
         const path = slug ? root + "/" + slug : root;
@@ -68,15 +75,10 @@ async function serve(path, res) {
     let content = await readFile(join(folder, name));
     if (type === "text/html") {
         const header = await readFile(join(folder, "shared/header.html"), "utf8");
-        const active = ["/logs", "/health"].includes(path)
-            ? path
-            : name === "docs/index.html"
-              ? "/api-docs"
-              : "/playground";
-        const nav = header.replace(
-            '<a href="' + active + '"',
-            '<a aria-current="page" href="' + active + '"',
-        );
+        const active = slug !== undefined ? "/api-docs" : path === "/" ? "/home" : path.replace(/\/$/, "");
+        const nav = header
+            .replace("<!-- directory -->", portal.directory)
+            .replace('<a href="' + active + '"', '<a aria-current="page" href="' + active + '"');
         content = content.toString().replace("<!-- navigation -->", nav);
         if (path === "/health") {
             const catalog = JSON.stringify(require("../monitoring/health")()).replaceAll("<", "\\u003c");
@@ -84,6 +86,7 @@ async function serve(path, res) {
         }
         if (slug !== undefined) content = docs.render(content, slug);
         if (name === "playground/index.html") content = renderPlayground(content);
+        content = portal.render(content);
     }
     res.setHeader("Content-Type", type + "; charset=utf-8");
     res.setHeader(
