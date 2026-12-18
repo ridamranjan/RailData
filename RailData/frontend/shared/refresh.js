@@ -7,7 +7,7 @@
     const dateOptions={timeZone:"Asia/Kolkata",day:"numeric",month:"short"};
     const date=new Intl.DateTimeFormat("en-IN",dateOptions);
     const time=new Intl.DateTimeFormat("en-IN",{...dateOptions,hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
-    const midnight=day=>Date.parse(day+"T00:00:00+05:30");
+    const midnight = RailTime.istInstant;
     let timer, sequence=0, spin;
     async function update(start=false) {
         clearTimeout(timer);

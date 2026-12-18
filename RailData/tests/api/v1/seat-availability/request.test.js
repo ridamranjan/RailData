@@ -1,7 +1,7 @@
 "use strict";
 const test=require("node:test");
 const assert=require("node:assert/strict");
-const createServer=require("../../../../src/server");
+const startTestServer = require("../../../../test-support/server");
 const request=require("../../../../src/api/v1/seat-availability/request");
 const {parse}=require("../../../../src/common/provider/IndianRailways/availability");
 const {today}=require("../../../../src/refresh");
@@ -36,11 +36,7 @@ function provider(t,challenge=false) {
 }
 
 test("HTTP seat enquiry validates before fetching, caches successes and bills successful responses only",async t=>{
-    const server=createServer({databaseFile:":memory:"});
-    await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
-    t.after(()=>new Promise(resolve=>server.close(resolve)));
-    const client=globalThis.fetch;
-    const base="http://127.0.0.1:"+server.address().port;
+    const { origin: base, client } = await startTestServer(t);
     const get=path=>client(base+"/api/v1/seat-availability/"+path);
     const {mock,submitted}=provider(t);
     for (const path of ["00000/HWH/GHY?class=SL","01234/HWH/HWH?class=SL","01234/HWH/GHY",

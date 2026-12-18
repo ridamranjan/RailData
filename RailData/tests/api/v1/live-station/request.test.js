@@ -1,7 +1,7 @@
 "use strict";
 const test=require("node:test");
 const assert=require("node:assert/strict");
-const createServer=require("../../../../src/server");
+const startTestServer = require("../../../../test-support/server");
 const {parse}=require("../../../../src/common/provider/NTES/live-station");
 
 const board=`<table><tr><th>1 Train departing from/arriving at ST- SURAT in next 8 Hrs. going to BRC</th></tr>
@@ -17,11 +17,8 @@ test("NTES rejects partial, mismatched and malformed boards",()=>{
 
 test("NTES live station validates filters, sends both station codes and accepts explicit empty boards",async t=>{
     t.mock.method(Date,"now",()=>Date.parse("2026-12-17T23:30:00+05:30"));
-    const server=createServer({databaseFile:":memory:"});
-    await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
-    t.after(()=>new Promise(resolve=>server.close(resolve)));
-    const client=globalThis.fetch;
-    const get=path=>client("http://127.0.0.1:"+server.address().port+"/api/v1/live-station/"+path);
+    const { origin, client } = await startTestServer(t);
+    const get=path=>client(origin+"/api/v1/live-station/"+path);
     const calls=[];
     const mock=t.mock.method(globalThis,"fetch",async(url,init)=>{
         const path=new URL(url);

@@ -58,6 +58,27 @@ test("refresh claims jobs once across clients, persists dates and lists only sav
     assert.deepEqual(calls.slice(5),["exceptions","trains","amenities"]);
 });
 
+test("closing a manager lets an active job persist its final status", async t => {
+    const dir = mkdtempSync(join(require("node:os").tmpdir(), "rail-close-"));
+    t.after(() => {
+        unlinkSync(join(dir, "sync-history.sqlite"));
+        rmdirSync(dir);
+    });
+    const tasks = { trains: async progress => progress(1, 1) };
+    const store = manager(dir, tasks);
+    const work = store.run("trains");
+    store.close();
+    await work;
+    const reopened = manager(dir, tasks);
+    try {
+        const [job] = reopened.snapshot().jobs;
+        assert.equal(job.state, "done");
+        assert.equal(job.progress.done, 1);
+    } finally {
+        reopened.close();
+    }
+});
+
 test("exception recovery waits, respects ownership and stops after two retries",async t=>{
     const dir=mkdtempSync(join(require("node:os").tmpdir(),"rail-retry-"));
     const file=join(dir,"ntes-exceptions.sqlite");

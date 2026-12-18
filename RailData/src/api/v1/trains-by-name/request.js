@@ -1,16 +1,13 @@
 "use strict";
 
-const { ApiError } = require("../../../common/error");
+const { searchInput } = require("../../../common/validation/search");
 const db = require("../../../common/trains/database");
-const { providers, providerKey, project } = require("../train-by-number/request");
+const { providers, providerKey, project } = require("../../../common/trains/projection");
 
-function search(name, { provider, databaseFile, count = 10 } = {}) {
-    if (typeof name !== "string" || /[\x00-\x1f\x7f]/.test(name)) throw new ApiError("BAD_REQUEST");
-    if (!/^(?:[1-9]\d?|100)$/.test(String(count))) throw new ApiError("BAD_REQUEST");
-    const query = name.trim().replace(/\s+/g," ");
-    if (!query || query.length > 160) throw new ApiError("BAD_REQUEST");
+function search(name, { provider, databaseFile, count } = {}) {
+    const { query, limit } = searchInput(name, count);
     const key = providerKey(provider);
-    return {query,key,matches:db.directoryRows(query.toUpperCase(),databaseFile,Number(count))};
+    return {query,key,matches:db.directoryRows(query.toUpperCase(),databaseFile,limit)};
 }
 
 function lookup(name,options) {

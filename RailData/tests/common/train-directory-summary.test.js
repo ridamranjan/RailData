@@ -9,7 +9,7 @@ const {join}=require("node:path");
 const db=require("../../src/common/trains/database");
 const number=require("../../src/api/v1/train-by-number/request");
 const name=require("../../src/api/v1/trains-by-name/request");
-const {sync}=require("../../src/sync-trains");
+const {sync}=require("../../src/sync/trains");
 
 function setup(t) {
     const dir=mkdtempSync(join(tmpdir(),"rail-summary-"));
@@ -70,9 +70,9 @@ test("monthly refresh skips valid routes and keeps older details on failure",asy
 
 test("retry visits only unresolved routes and subsequent runs make no schedule calls",async t=>{
     const databaseFile=setup(t);
-    const {enrich}=require("../../src/sync-trains");
+    const {enrich}=require("../../src/sync/trains");
     const request=require("../../src/api/v1/train-information/request");
-    const normalize=require("../../src/api/v1/train-information/normalize");
+    const normalize=require("../../src/common/trains/normalize");
     const {ApiError}=require("../../src/common/error");
     db.importDirectory(["01234 - EXPRESS","01235 - MAIL"],databaseFile);
     const attempts=[];

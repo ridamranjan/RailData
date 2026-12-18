@@ -33,6 +33,7 @@ const fields = [
 function textField(key,value) {
     if (typeof value !== "string") return null;
     const text = value.trim();
+    // eslint-disable-next-line no-control-regex -- Discard fields containing C0 controls or DEL.
     if (!text || /[\x00-\x1f\x7f]/.test(text)) return null;
     if (key === "stationCategory") {
         return /^(?:NSG[1-6]|[HS]G[1-3]|A1|[A-F])(?:\s*\((?:NSG[1-6]|[HS]G[1-3]|A1|[A-F])\))?$/i.test(text) ? text : null;

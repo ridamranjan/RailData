@@ -2,7 +2,7 @@
 const {DatabaseSync}=require("node:sqlite");
 const {existsSync}=require("node:fs");
 const {join,dirname}=require("node:path");
-const {byCode}=require("../../../common/stations/database");
+const {stationReader}=require("../../../common/stations/database");
 const {profiles}=require("../../../common/stations/profiles");
 const provider=require("../../../common/provider/RailJournal/map");
 
@@ -10,11 +10,16 @@ function normalize(raw,file=join(__dirname,"../../../../database/train-informati
     const directory=profiles(file);
     const stationFile=join(dirname(file),"station-amenities.sqlite");
     const stations=new Map();
+    let reader;
     function station(code,lat,lon) {
         if (!code || !/^[A-Z0-9]{1,6}$/.test(code)) return null;
         if (!stations.has(code)) {
             const profile=directory.get(code);
-            const extra=profile?.lat==null && file!==":memory:" ? byCode(code,stationFile)[0] : null;
+            let extra;
+            if (profile?.lat == null && file !== ":memory:") {
+                reader ??= stationReader(stationFile);
+                extra = reader.get(code, profile);
+            }
             stations.set(code,{code,name:profile?.stationName || extra?.stationName || code,
                 lat:profile?.lat ?? extra?.lat ?? null,lon:profile?.lon ?? extra?.lon ?? null});
         }
@@ -38,7 +43,11 @@ function normalize(raw,file=join(__dirname,"../../../../database/train-informati
     } catch (error) {
         if (error.code!=="ERR_SQLITE_ERROR") throw error;
     } finally {db?.close();}
-    return provider.parse(raw,station,no=>trains.get(no));
+    try {
+        return provider.parse(raw,station,no=>trains.get(no));
+    } finally {
+        reader?.close();
+    }
 }
 
 function create(file,lookup=provider.lookup,now=Date.now) {

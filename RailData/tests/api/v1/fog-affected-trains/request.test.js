@@ -5,7 +5,7 @@ const {DatabaseSync}=require("node:sqlite");
 const {mkdtempSync,rmSync}=require("node:fs");
 const {join}=require("node:path");
 const {tmpdir}=require("node:os");
-const {sync}=require("../../../../src/sync-exceptions");
+const {sync}=require("../../../../src/sync/exceptions");
 const createServer=require("../../../../src/server");
 
 test("fog reports require published data and distinguish winter restrictions from explicit causes",async t=>{

@@ -1,10 +1,11 @@
 "use strict";
+const { istDate } = require("../../time");
 
 const {load} = require("cheerio");
 const fetchData = require("../../fetch");
 
 module.exports = async function board(station,signal,date) {
-    const today = new Date(Date.now()+330*60000).toISOString().slice(0,10);
+    const today = istDate();
     const day = !date || date === today ? "today" : date > today ? "tomorrow" : null;
     if (!day) throw new (require("../../error").ApiError)("INVALID_DATE");
     const html = await fetchData("https://railtribe.in/live/station/"+station.toLowerCase()+"?day="+day,

@@ -1,16 +1,12 @@
 "use strict";
 const test=require("node:test");
 const assert=require("node:assert/strict");
-const createServer=require("../../../../src/server");
+const startTestServer = require("../../../../test-support/server");
 const {normalize}=require("../../../../src/api/v1/pnr-status/request");
 const synthetic="9".repeat(10);
 
 async function fixture(t) {
-    const server=createServer({databaseFile:":memory:"});
-    await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
-    t.after(()=>server.close());
-    const client=global.fetch;
-    const base="http://127.0.0.1:"+server.address().port;
+    const { origin: base, client } = await startTestServer(t);
     const route=base+"/api/v1/pnr-status";
     const mock=t.mock.method(global,"fetch",async()=>{throw new Error("Unexpected provider call");});
     const post=(payload,suffix)=>client(route+suffix,{method:"POST",

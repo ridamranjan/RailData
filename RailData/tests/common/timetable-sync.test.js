@@ -6,7 +6,7 @@ const {mkdtempSync,rmSync}=require("node:fs");
 const {join}=require("node:path");
 const {tmpdir}=require("node:os");
 const {manager,today}=require("../../src/refresh");
-const {sync}=require("../../src/sync-timetable");
+const {sync}=require("../../src/sync/timetable");
 const {ApiError}=require("../../src/common/error");
 
 function temporary(t) {

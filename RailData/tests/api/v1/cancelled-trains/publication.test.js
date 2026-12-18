@@ -2,7 +2,7 @@
 const {test}=require("node:test");
 const assert=require("node:assert/strict");
 const {DatabaseSync}=require("node:sqlite");
-const {sync}=require("../../../../src/sync-exceptions");
+const {sync}=require("../../../../src/sync/exceptions");
 const {prune}=require("../../../../src/api/v1/cancelled-trains/publication");
 
 test("new dates wait for the last retry and the 30-day boundary retains overlapping reports",async t=>{

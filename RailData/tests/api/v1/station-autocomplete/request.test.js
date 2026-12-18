@@ -2,23 +2,11 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { mkdtempSync, rmSync } = require("node:fs");
-const { join } = require("node:path");
-const { tmpdir } = require("node:os");
-const createServer = require("../../../../src/server");
+const startTestServer = require("../../../../test-support/server");
 const { DatabaseSync } = require("node:sqlite");
 
 test("autocomplete ranks directory matches, checks usage and never calls providers", async t=>{
-    const folder = mkdtempSync(join(tmpdir(),"rail-autocomplete-"));
-    const databaseFile = join(folder,"test.sqlite");
-    const server = createServer({databaseFile});
-    t.after(()=>{
-        server.close();
-        rmSync(folder,{recursive:true,force:true});
-    });
-    await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
-    const origin = "http://127.0.0.1:"+server.address().port;
-    const client = globalThis.fetch;
+    const { databaseFile, origin, client } = await startTestServer(t, { temporaryDatabase: true });
     const mock = t.mock.method(globalThis,"fetch",()=>assert.fail("Unexpected external request"));
     const get = path=>client(origin+"/api/v1/station-autocomplete/"+path);
     const search = async path=>(await (await get(path)).json()).data;

@@ -98,7 +98,7 @@
         try {
             let path=check.path;
             if (check.daysAgo) {
-                const date=new Date(Date.now()+19800000-check.daysAgo*86400000).toISOString().slice(0,10);
+                const date=RailTime.istDate(Date.now(), -check.daysAgo);
                 path=path.split("?")[0]+"?date="+date;
                 check.button.title=path;
             }
@@ -194,7 +194,7 @@
     tick();
     setInterval(tick,1000);
     // Use observed responses until a check runs.
-    fetch("/logs/data",{cache:"no-store"}).then(r=>r.json()).then(logs=>{
+    fetch("/health/recent",{cache:"no-store"}).then(r=>r.json()).then(logs=>{
         for (const check of checks) {
             if (check.slug==="pnr-status" || check.row.dataset.state!=="idle") continue;
             const path=check.path.split("?")[0];

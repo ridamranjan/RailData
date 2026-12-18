@@ -2,7 +2,7 @@
 
 const { ApiError, HttpError, formatError } = require("../../../common/error");
 const database = require("../../../common/trains/database");
-const normalize = require("./normalize");
+const normalize = require("../../../common/trains/normalize");
 const combine = require("../../../common/trains/combine");
 const publicResponse = require("./public");
 

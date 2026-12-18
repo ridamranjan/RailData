@@ -1,4 +1,5 @@
 "use strict";
+const { istDate } = require("../../../common/time");
 const {DatabaseSync} = require("node:sqlite");
 const {existsSync} = require("node:fs");
 const {file} = require("./database");
@@ -7,7 +8,7 @@ const {ApiError} = require("../../../common/error");
 const groups = new Map([["fully_cancelled","fullyCancelled"],["partially_cancelled","partiallyCancelled"],
     ["diverted","diverted"],["rescheduled","rescheduled"]]);
 
-module.exports = function report({date=new Date(Date.now()+330*60000).toISOString().slice(0,10),databaseFile=file}={}) {
+module.exports = function report({date=istDate(),databaseFile=file}={}) {
     const time = Date.parse(date);
     if (!/^\d{4}-\d\d-\d\d$/.test(date) || !Number.isFinite(time) || new Date(time).toISOString().slice(0,10)!==date)
         throw new ApiError("INVALID_DATE");

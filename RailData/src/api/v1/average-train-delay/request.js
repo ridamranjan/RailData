@@ -1,6 +1,6 @@
 "use strict";
 
-const {journeys} = require("../train-history/database");
+const { journeys } = require("../../../common/trains/history");
 const {ApiError} = require("../../../common/error");
 
 function mean() {

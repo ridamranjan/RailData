@@ -1,4 +1,5 @@
 "use strict";
+const { istDate } = require("../../../common/time");
 const {ApiError}=require("../../../common/error");
 const indianRailways=require("../../../common/provider/IndianRailways/pnr");
 const eRail=require("../../../common/provider/eRail/pnr");
@@ -29,7 +30,7 @@ function normalize(raw,pnr,provider) {
     const date=new Date(raw.dateOfJourney??NaN);
     const validDate=Number.isFinite(date.getTime()) && date.getFullYear()>=1900 && date.getFullYear()<=9999;
     const data={provider,trainNo:String(raw.trainNumber),trainName:text(raw.trainName),
-        journeyDate:validDate?new Date(date.getTime()+19800000).toISOString().slice(0,10):null,
+        journeyDate:validDate?istDate(date.getTime()):null,
         from:text(raw.sourceStation),boardingStation:text(raw.boardingPoint),to:text(raw.destinationStation),
         reservationUpto:text(raw.reservationUpto),class:text(raw.journeyClass),chartStatus:text(raw.chartStatus),
         trainCancelStatus:text(raw.trainCancelStatus),passengerCount:passengers.length,passengers};

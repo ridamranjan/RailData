@@ -1,106 +1,12 @@
+/* global RailComparison, RailPreviews */
 "use strict";
 
-async function loadSchedules(number, providers, get = fetch) {
-    if (!/^\d{5}$/.test(number)) throw new Error("Invalid train number");
-    const empty = status => [...providers,"Combined"].map(provider=>({provider,status}));
-    try {
-        const path = "/playground/comparison/" + number;
-        const response = await get(path, { cache: "no-store", redirect: "error", mode: "same-origin" });
-        if (response.status === 404) return empty("No record");
-        const {data,comparison} = await response.json();
-        if (!response.ok || data?.trainInfo?.train_no !== number || !comparison?.selected) {
-            return empty("Read failed");
-        }
-        const records = providers.map(provider => ({
-            provider, data: comparison.records[provider], status: "No record"
-        }));
-        return [...records, { provider:"Combined", data, selected:comparison.selected }];
-    } catch {
-        return empty("Read failed");
-    }
-}
-
-function compareRows(records, route, byNumber = false) {
-    const rows = [];
-    const selected = records.at(-1)?.selected;
-    function add(group, label, values, source) {
-        const keys = (selected ? values.slice(0,-1) : values).map(value => {
-            if (Array.isArray(value)) return value.length ? JSON.stringify([...value].sort()) : null;
-            if (value == null || String(value).trim() === "") return null;
-            return String(value).trim().replace(/\s+/g, " ").toUpperCase();
-        });
-        const distinct = new Set(keys.filter(key => key !== null));
-        const missing = keys.map((key,i) => key === null && Boolean(records[i].data));
-        const conflict = distinct.size > 1;
-        const gap = distinct.size > 0 && missing.some(Boolean);
-        rows.push({group, label, values, missing, conflict, gap, source});
-    }
-    const read = getter => records.map(r => r.data && getter(r.data));
-    if (byNumber === "name") {
-        const numbers = new Set(records.flatMap(record=>[...record.data?.keys() ?? []]));
-        for (const number of [...numbers].sort()) {
-            for (const [key,label] of Object.entries({trainName:"Train name",daysOfRun:"Days of run",trainType:"Train type",
-                sourceDeparture:"Departure",travelMinutes:"Travel time (min)",scheduleFetchedAt:"Schedule fetched"})) {
-                add(number,label,read(trains=>trains.get(number)?.[key]));
-            }
-        }
-        return rows;
-    }
-    if (byNumber) {
-        for (const [field,label] of Object.entries({train_no:"Train number",train_name:"Train name",running_days:"Days of run",type:"Train type"})) {
-            add("", label, read(({trainInfo}) => field === "running_days"
-                ? ["MON","TUE","WED","THU","FRI","SAT","SUN"].filter((_,i)=>trainInfo.running_days?.[i]==="1").join(", ") || null
-                : trainInfo[field]), selected?.trainInfo[field]);
-        }
-        return rows;
-    }
-    if (!route) {
-        const labels = {
-            train_no:"Train number",train_name:"Train name",type:"Train type",type_code:"Type code",
-            from_stn_name:"Origin",from_stn_code:"Origin code",to_stn_name:"Destination",
-            to_stn_code:"Destination code",from_time:"Departure",to_time:"Arrival",
-            travel_time:"Travel time",total_distance:"Distance (km)",destination_day:"Arrival day",
-            running_days:"Running days",classes:"Travel classes",pantry_type:"Pantry",train_name_hindi:"Hindi name"
-        };
-        for (const [field,label] of Object.entries(labels)) add("",label,read(d=>d.trainInfo[field]),selected?.trainInfo[field]);
-        add("", "Stops", read(d=>d.route.length),selected?.trainInfo.stops);
-        return rows;
-    }
-    // Match stations by code and visit, even when a provider omits a stop.
-    const visits = new Set();
-    const indexes = records.map(({data})=>{
-        const counts = new Map();
-        const stops = new Map();
-        data?.route.forEach((stop,index)=>{
-            const count = (counts.get(stop.stnCode) ?? 0) + 1;
-            counts.set(stop.stnCode,count);
-            const key = stop.stnCode + (count > 1 ? " · visit " + count : "");
-            visits.add(key);
-            stops.set(key,{...stop,position:index+1});
-        });
-        return stops;
-    });
-    const labels = {position:"Stop number",stnName:"Station",day:"Day",arrival:"Arrival",
-        departure:"Departure",haltMinutes:"Halt (min)",distance:"Distance (km)",platform:"Platform",
-        stationNameHindi:"Hindi name",division:"Division",daysOfArrival:"Arrival days",
-        directionChangeCount:"Direction changes",latitude:"Latitude",longitude:"Longitude"};
-    for (const key of visits) {
-        const position = indexes.at(-1).get(key)?.position;
-        for (const [field,label] of Object.entries(labels)) {
-            add(key,label,indexes.map(index=>{
-                const stop = index.get(key);
-                return stop?.[field] ?? stop?.coordinates?.[field];
-            }),selected?.route[position-1]?.[field]);
-        }
-    }
-    return rows;
-}
+const endpointModes = typeof module === "undefined"
+    ? JSON.parse(document.getElementById("endpointModes").textContent)
+    : module.require("../../src/server/registry").modes;
 
 function available(endpoint, mode, version = "v1") {
-    return version === "v1" && (endpoint==="live-train-map" && mode==="request" || endpoint==="pnr-status" && ["combined","seqential"].includes(mode) || endpoint==="coach-layout" && mode==="layout" || endpoint==="live-train-status" && ["request","seqential"].includes(mode)
-        || ["pnr-status","reservation-chart","seat-availability","train-fare","fog-affected-trains","cancelled-trains","stations-by-name","train-autocomplete","station-autocomplete","station-amenities","live-station","station-by-code","station-location-on-map","station-timetable"].includes(endpoint) && mode === "request"
-        || ["train-information","station-timetable"].includes(endpoint) && ["combined","seqential","request"].includes(mode)
-        || ["coach-layout","average-train-delay","train-history","train-by-number","trains-by-name","trains-by-category","trains-between-stations","station-routes"].includes(endpoint) && mode === "request");
+    return version === "v1" && Object.hasOwn(endpointModes, endpoint) && endpointModes[endpoint].includes(mode);
 }
 
 function matchesEndpoint(id, query, aliases = "") {
@@ -108,156 +14,16 @@ function matchesEndpoint(id, query, aliases = "") {
     return query.trim().toLowerCase().split(/[\s-]+/).every(term => terms.includes(term));
 }
 
-function renderLiveRoute(box,{route,currentStation},el) {
-    const marked=route.findIndex(s=>s.position==="current" && (!currentStation || s.stationCode===currentStation.stationCode));
-    const current=marked>=0 ? marked : route.findIndex(s=>currentStation && s.stationCode===currentStation.stationCode);
-    const list=el("div","","liveRoute");
-    const collapsible=[];
-    let group;
-    for (const [index,s] of route.entries()) {
-        const active=index===current;
-        const position=active?"current":s.position==="passed"?"passed":"upcoming";
-        if (s.isHalt) group=null;
-        else if (!group) {
-            let end=index+1;
-            while (end<route.length && !route[end].isHalt) end++;
-            const count=end-index;
-            const label=count+" intermediate station"+(count===1?"":"s");
-            const containsCurrent=current>=index && current<end;
-            // Keep the active segment open even when all other groups collapse.
-            group=el(containsCurrent?"section":"details","","liveGroup");
-            group.append(el(containsCurrent?"div":"summary",label,"liveGroupLabel"));
-            if (!containsCurrent) collapsible.push(group);
-            list.append(group);
-        }
-        const row=el("div","","liveStop "+position+(!s.isHalt && !active?" passing":""));
-        if (active) row.setAttribute("aria-current","location");
-        row.append(el("b",[s.stationCode,s.stationName].filter(Boolean).join(" · ")),
-            el("small",[active?"Last reported":null,s.isHalt?"Halt":"Pass-through",
-                s.distanceKm!=null?s.distanceKm+" km":null,s.platformNumber?"PF "+s.platformNumber:null].filter(Boolean).join(" · ")));
-        for (const event of ["Arrival","Departure"]) {
-            if (s.timing) {
-                const t=s.timing[event.toLowerCase()];
-                if ((!s.isHalt && event==="Departure") || ["SRC","DSTN"].includes(t.scheduled)) continue;
-                row.append(el("div",(s.isHalt?event:"Estimated passage")+" "+(t.scheduled || "—")+
-                    (t.actual?(position==="upcoming"?" · Estimated ":" · Reported ")+t.actual:"")+
-                    (t.delay?" · "+t.delay:"")));
-                continue;
-            }
-            const planned=s["scheduled"+event],actual=s["actual"+event],estimate=s["estimated"+event];
-            const delay=s[event.toLowerCase()+"Delay"];
-            if (!planned && !actual && !estimate) continue;
-            row.append(el("div",event+" "+(planned || "—")+(actual?" · Actual "+actual:estimate?" · Estimated "+estimate:"")+
-                (delay==null?"":delay===0?" · On time":" · "+Math.abs(delay)+" min "+(delay>0?"late":"early"))));
-        }
-        (group || list).append(row);
-    }
-    if (collapsible.length) {
-        const toggle=el("button","Show all stations");
-        toggle.type="button";
-        const expanded=()=>collapsible.every(g=>g.open);
-        const update=()=>{toggle.textContent=expanded()?"Collapse intermediate groups":"Show all stations";};
-        for (const g of collapsible) g.ontoggle=update;
-        toggle.onclick=()=>{
-            const open=!expanded();
-            for (const g of collapsible) g.open=open;
-            update();
-        };
-        box.append(toggle);
-    }
-    box.append(list);
-}
-
-function berthState(b) {
-    const parts=b.segments;
-    if (b.enabled===false || !parts?.length) return "unknown";
-    if (parts.some(p=>p.occupied===true) && parts.some(p=>p.occupied===false)) return "partial";
-    let station=b.from;
-    for (const p of parts) {
-        if (!station || station!==p.from || !p.to || typeof p.occupied!=="boolean") return "unknown";
-        station=p.to;
-    }
-    if (station!==b.to) return "unknown";
-    return parts[0].occupied?"full":"vacant";
-}
-
-function renderOccupancy(box,coaches,el) {
-    const labels={vacant:"V · Vacant",partial:"P · Partially occupied",full:"F · Fully occupied",unknown:"? · Unknown / disabled"};
-    const header=el("div","","occupancyHead");
-    const choose=el("select","");
-    choose.setAttribute("aria-label","Select coach");
-    coaches.forEach((c,i)=>{
-        const option=el("option",c.coach+" · "+c.class+" · "+c.berths.length+" berths");
-        option.value=String(i);
-        choose.append(option);
-    });
-    header.append(el("h3","Current occupancy"),choose);
-    const legend=el("div","","occupancyKey");
-    const map=el("div","","coachMap occupancyMap");
-    const info=el("div","","stationReport");
-    info.setAttribute("aria-live","polite");
-    box.append(header,legend,info,map);
-    function draw() {
-        const coach=coaches[Number(choose.value)];
-        map.replaceChildren();
-        legend.replaceChildren();
-        info.replaceChildren(el("small","Select a berth to see station pairs and quotas."));
-        const counts={vacant:0,partial:0,full:0,unknown:0};
-        const bays=new Map();
-        const berths=[...coach.berths].sort((a,b)=>a.berthNumber-b.berthNumber);
-        const width=coach.class==="2A"?6:8;
-        const cabins=berths.every(b=>b.cabin) && new Set(berths.map(b=>b.cabin)).size>1;
-        for (const [i,b] of berths.entries()) {
-            const key=cabins?b.cabin:String(Math.floor(i/width)+1);
-            if (!bays.has(key)) bays.set(key,[]);
-            bays.get(key).push(b);
-        }
-        let selected;
-        for (const [bay,items] of bays) {
-            for (let start=0;start<items.length;start+=8) {
-                const group=items.slice(start,start+8);
-                const row=el("div","","coachRow");
-                const side=group.findIndex(b=>["R","P","SL","SU"].includes(b.berthCode));
-                const gap=side>0?side:Math.ceil(group.length/2);
-                const columns=group.map(()=>"minmax(0,1fr)");
-                columns.splice(gap,0,"1.2fr");
-                row.style.gridTemplateColumns=columns.join(" ");
-                group.forEach((b,i)=>{
-                    if (i===gap) row.append(el("small",bay));
-                    const state=berthState(b);
-                    counts[state]++;
-                    const button=el("button",String(b.berthNumber??"–"),"coachSeat "+state);
-                    button.type="button";
-                    button.title="Berth "+b.berthNumber+" · "+(b.berthCode||"—")+" · "+labels[state];
-                    button.setAttribute("aria-label",button.title);
-                    button.setAttribute("aria-pressed","false");
-                    button.append(el("small",(b.berthCode||"–")+" · "+labels[state][0]));
-                    button.onclick=()=>{
-                        selected?.setAttribute("aria-pressed","false");
-                        selected=button;
-                        button.setAttribute("aria-pressed","true");
-                        info.replaceChildren(el("b",coach.coach+" · "+button.title));
-                        if (!b.segments?.length) info.append(el("small","No segments reported."));
-                        for (const part of b.segments??[]) info.append(el("small",
-                            (part.from||"—")+" → "+(part.to||"—")+" · "+
-                            (part.occupied==null?"Unknown":part.occupied?"Occupied":"Vacant")+(part.quota?" · "+part.quota:"")));
-                    };
-                    row.append(button);
-                });
-                map.append(row);
-            }
-        }
-        for (const state of Object.keys(labels)) legend.append(el("span",labels[state]+"  "+counts[state],state));
-    }
-    choose.value="0";
-    choose.onchange=draw;
-    draw();
-}
-
-if (typeof module !== "undefined") module.exports = { berthState, renderOccupancy, renderLiveRoute, loadSchedules, compareRows, available, matchesEndpoint };
+if (typeof module !== "undefined") module.exports = {
+    ...module.require("./comparison"),
+    ...module.require("./previews"),
+    available, matchesEndpoint,
+};
 else initialize();
 
 function initialize() {
+const { loadSchedules, compareRows } = RailComparison;
+const { renderOccupancy, renderLiveRoute, disruptionPreview } = RailPreviews;
 const $ = id => document.getElementById(id);
 const icons = {
     layers: "M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5",
@@ -610,7 +376,7 @@ function refresh() {
             : tatkal ? "General or Tatkal · Calendar starts on the selected date."
             : "Full route only · General quota · Dates shown from the selected day.";
     }
-    $("travelDate").min=fare ? new Date(Date.now()+19800000).toISOString().slice(0,10) : "";
+    $("travelDate").min=fare ? RailTime.istDate() : "";
     const national=select.value==="live-train-map";
     $("nationalHint").hidden=!national;
     $("layoutMode").hidden=!coach();
@@ -632,17 +398,17 @@ function refresh() {
     const timetable = select.value === "station-timetable";
     $("liveDateField").hidden=national || !liveSelected() || (mode.value==="request" && liveSource.value==="WhereIsMyTrain");
     $("liveDate").disabled=$("liveDateField").hidden || !!controller;
-    const indiaNow=Date.now()+19800000;
-    $("liveDate").max=new Date(indiaNow).toISOString().slice(0,10);
-    $("liveDate").min=new Date(indiaNow-4*86400000).toISOString().slice(0,10);
+    const now = Date.now();
+    $("liveDate").max=RailTime.istDate(now);
+    $("liveDate").min=RailTime.istDate(now, -4);
     $("boardField").hidden = !timetable || mode.value !== "request";
     $("endpointType").querySelector('[value="combined"] + span').lastChild.textContent = timetable || pnrSelected() ? "Consensus" : "Combined";
     $("endpointType").querySelector('[value="seqential"] + span').lastChild.textContent = pnrSelected() || timetable || liveSelected() ? "Sequential" : "Seqential";
-    const yesterday = $("journeyDate").value && $("journeyDate").value < new Date(Date.now()+330*60000).toISOString().slice(0,10);
+    const yesterday = $("journeyDate").value && $("journeyDate").value < RailTime.istDate(now);
     $("combinedUsage").lastChild.textContent = pnrSelected() ? "Consensus · 6× API usage" : timetable ? "Consensus · "+(yesterday ? 3 : 4)+"× API usage" : "Consensus · 5x API Usage";
     $("historyField").hidden = !isHistory();
     $("historyDate").disabled = !isHistory() || !!controller;
-    $("historyDate").max = new Date(Date.now()+330*60000).toISOString().slice(0,10);
+    $("historyDate").max = RailTime.istDate(now);
     $("savedDateField").hidden = !reportSelected();
     $("savedDate").disabled = !reportSelected() || !!controller || !$("savedDate").value;
     $("dateField").hidden = !timetable || weekly();
@@ -777,99 +543,17 @@ function jsonView() {
         const row = el("span","","line");
         row.dataset.n = index+1;
         let end = 0;
-        for (const match of line.matchAll(tokens)) {
+        for (let match; (match = tokens.exec(line));) {
             const text = match[0];
-            row.append(line.slice(end, match.index));
+            if (match.index > end) row.append(line.slice(end, match.index));
             end = match.index + text.length;
             row.append(el("span",text,line[end] === ":" ? "key" : text.startsWith('"') ? "string" : "literal"));
         }
-        row.append(line.slice(end));
+        if (end < line.length) row.append(line.slice(end));
         fragment.append(row);
     });
     output.replaceChildren(fragment);
 }
-function disruptionPreview(box,{scan,summary,data:groups}) {
-    box.classList.add("disruptions");
-    const types = [
-        ["fullyCancelled","Fully cancelled","full"],
-        ["partiallyCancelled","Partially cancelled","partial"],
-        ["diverted","Diverted","diverted"],
-        ["rescheduled","Rescheduled","delayed"]
-    ];
-    const heading = el("div","","impactHead");
-    const date = new Date(scan.journeyDate.split("-").reverse().join("-"));
-    heading.append(el("h3",summary.total.toLocaleString("en-IN")+" affected trains"),
-        el("time",date.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",year:"numeric",timeZone:"UTC"})));
-    const coverage = el("div","","coverage");
-    const progress = el("progress","");
-    progress.max = scan.totalCandidates || 1;
-    progress.value = scan.checked;
-    progress.setAttribute("aria-label","Scan progress");
-    coverage.append(el("span",scan.checked.toLocaleString("en-IN")+" of "+scan.totalCandidates.toLocaleString("en-IN")+" checked"),
-        progress,el("span",scan.complete?"Complete":scan.failed?scan.failed+" failed":"Partial scan",scan.complete?"ok":"warn"));
-    const filters = el("div","","impactFilters");
-    const tools = el("div","","impactTools");
-    const search = el("input","");
-    search.type="search";
-    search.placeholder="Search train number, name or station";
-    search.setAttribute("aria-label",search.placeholder);
-    const reset = el("button","All updates");
-    reset.type="button";
-    const count = el("div","","impactCount");
-    count.setAttribute("role","status");
-    const list = el("div","","impactList");
-    let active = "";
-    const station = point=>[point?.name,point?.code && "("+point.code+")"].filter(Boolean).join(" ");
-    const route = (from,to)=>[station(from),station(to)].filter(Boolean).join(" → ");
-    const entries = types.flatMap(([key,label,color])=>{
-        const button = el("button","",color);
-        button.type="button";
-        button.dataset.group=key;
-        button.append(el("b",String(summary[key])),el("span",label));
-        button.onclick=()=>{ active=active===key?"":key; draw(); };
-        filters.append(button);
-        return groups[key+"Trains"].map(row=>{
-            const path = route(row.route?.source,row.route?.destination);
-            const segment = row.diversion || row.cancelledSegment;
-            const affected = route(segment?.from,segment?.to);
-            const times = [row.originalStart,row.revisedDeparture].filter(Boolean).join(" → ");
-            const detail = affected ? (row.diversion?"Diverted between ":"Cancelled between ")+affected :
-                times ? times+(row.rescheduleMins!=null?" · "+row.rescheduleMins+" min late":"") : "";
-            const text=[row.trainNo,row.trainName,path,detail,row.message].join(" ").toLowerCase();
-            return {key,label,color,row,path,detail,text};
-        });
-    }).sort((a,b)=>a.row.trainNo.localeCompare(b.row.trainNo));
-    function draw() {
-        const term=search.value.trim().toLowerCase();
-        for (const button of filters.children) button.setAttribute("aria-pressed",String(active===button.dataset.group));
-        reset.setAttribute("aria-pressed",String(!active));
-        const matches=entries.filter(item=>(!active || item.key===active) && item.text.includes(term));
-        const distinct=new Set(matches.map(item=>item.row.trainNo)).size;
-        count.textContent=matches.length+" update"+(matches.length===1?"":"s")+" · "+distinct+" distinct train"+(distinct===1?"":"s");
-        list.replaceChildren();
-        for (const {row,label,color,path,detail} of matches) {
-            const card=el("details","","impactRow "+color);
-            const line=el("summary","");
-            const name=el("div","","impactName");
-            name.append(el("code",row.trainNo),el("b",row.trainName || "Name unavailable"),el("span",label));
-            line.append(name);
-            if (path) line.append(el("div",path,"impactRoute"));
-            if (detail) line.append(el("div",detail,"impactDetail"));
-            card.append(line);
-            for (const value of [row.reason,row.message,row.reportedAt && "Reported "+row.reportedAt]) {
-                if (value) card.append(el("p",value));
-            }
-            list.append(card);
-        }
-        if (!matches.length) list.append(el("p",term?"No matches. Try another train or station.":"No updates in this category."));
-    }
-    reset.onclick=()=>{active="";search.value="";draw();};
-    search.oninput=draw;
-    tools.append(search,reset);
-    box.append(heading,coverage,filters,tools,count,list);
-    draw();
-}
-
 let disposeMap;
 function render() {
     disposeMap?.();
@@ -1196,7 +880,7 @@ function render() {
         }
         return;
     }
-    if (data.scan && data.summary) return disruptionPreview(box,data);
+    if (data.scan && data.summary) return disruptionPreview(box,data,el);
     if (data.data.stations && !data.data.trainNo) {
         const {query,count,stations} = data.data;
         box.append(el("h3",query + " · " + count + (count === 1 ? " match" : " matches")));
@@ -1453,8 +1137,8 @@ document.addEventListener("keydown",event=>{
     }
 });
 const samples = JSON.parse($("exampleData").textContent);
-const exampleEndpoints = [...select.options];
-let exampleSlug = exampleEndpoints.some(o=>o.value === saved.exampleSlug) ? saved.exampleSlug : select.value;
+const exampleEndpoints = new Map();
+let exampleSlug = select.value;
 let explorerSlug = select.value;
 let category = saved.category === "fallback" ? "seqential" : saved.category || "all";
 const exampleList = $("exampleEndpoints");
@@ -1464,15 +1148,16 @@ function badge(enabled) {
 function filterExamples() {
     const query = $("exampleSearch").value;
     let matches = 0;
-    for (const button of exampleList.querySelectorAll("button")) {
-        const option = exampleEndpoints.find(item=>item.value === button.dataset.endpoint);
-        button.hidden = !matchesEndpoint(option.value,query,option.dataset.alias || option.dataset.parameters);
-        if (!button.hidden) matches++;
+    for (const { option, button } of exampleEndpoints.values()) {
+        const visible = matchesEndpoint(option.value,query,option.dataset.alias || option.dataset.parameters);
+        if (button.hidden === visible) button.hidden = !visible;
+        if (visible) matches++;
     }
     $("noExamples").hidden = matches > 0;
 }
-for (const option of exampleEndpoints) {
+for (const option of select.options) {
     const button = el("button",option.textContent);
+    exampleEndpoints.set(option.value, { option, button });
     button.dataset.endpoint = option.value;
     button.append(badge(available(option.value,"request")));
     button.onclick = ()=>{
@@ -1483,6 +1168,7 @@ for (const option of exampleEndpoints) {
     };
     exampleList.append(button);
 }
+if (exampleEndpoints.has(saved.exampleSlug)) exampleSlug = saved.exampleSlug;
 exampleList.append(el("p","No matching endpoints","noExamples"));
 exampleList.lastChild.id = "noExamples";
 $("exampleSearch").value = saved.exampleSearch || "";
@@ -1528,10 +1214,10 @@ function drawCode() {
     const live=slug==="live-train-status";
     const timetable = slug === "station-timetable";
     const number = slug==="coach-layout" ? "SL-72?seat=7" : live ? "12010" : slug==="station-routes" ? "HWH/BHP?via=BWN" : slug==="trains-between-stations" ? "HWH/GHY?via=NJP" : timetable ? "ST" : slug === "trains-by-category" ? "rajdhani?count=10" : slug === "trains-by-name" ? "bbs?count=10" : slug === "train-by-number" ? "22824" : "12345";
-    const option = exampleEndpoints.find(o=>o.value === slug);
+    const { option } = exampleEndpoints.get(slug);
     $("codeTitle").replaceChildren(option.textContent,badge(enabled));
-    for (const b of exampleList.querySelectorAll("button")) {
-        b.setAttribute("aria-pressed",String(b.dataset.endpoint === slug));
+    for (const { button } of exampleEndpoints.values()) {
+        button.setAttribute("aria-pressed",String(button.dataset.endpoint === slug));
     }
     const auto = slug.endsWith("-autocomplete") || slug === "stations-by-name";
     const exactStation = slug === "live-station" || slug === "station-location-on-map" || slug === "station-by-code" || slug === "station-timetable";

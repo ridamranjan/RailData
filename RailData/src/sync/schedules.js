@@ -1,15 +1,16 @@
 "use strict";
+const { istInstant } = require("../common/time");
 
 const {DatabaseSync}=require("node:sqlite");
 const {join}=require("node:path");
 const {existsSync}=require("node:fs");
 const {setTimeout:delay}=require("node:timers/promises");
-const {weeklyDirectory}=require("./common/provider/NTES/directory");
-const request=require("./api/v1/train-information/request");
-const {formatError,HttpError}=require("./common/error");
-const consensus=require("./common/trains/consensus");
+const {weeklyDirectory}=require("../common/provider/NTES/directory");
+const request=require("../api/v1/train-information/request");
+const {formatError,HttpError}=require("../common/error");
+const consensus=require("../common/trains/consensus");
 
-const file=join(__dirname,"../database/train-information.sqlite");
+const file=join(__dirname,"../../database/train-information.sqlite");
 const providers={schedules:["NTES","RailYatri","ConfirmTKT"],erail:["eRail"]};
 
 function hasDirectory(source=file) {
@@ -40,7 +41,10 @@ async function sync(name,progress,day,{databaseFile=file,fetchSchedule=request.f
         const missing=db.prepare("SELECT train_no FROM unavailable_schedules WHERE provider=? AND sync_day=?");
         const markMissing=db.prepare("INSERT OR REPLACE INTO unavailable_schedules VALUES(?,?,?)");
         const numbers=db.prepare("SELECT DISTINCT train_no FROM train_directory ORDER BY train_no").all().map(r=>r.train_no);
-        const since=new Date(day+"T00:00:00+05:30").toISOString();
+        const since=new Date(istInstant(day)).toISOString();
+        const recent = db.prepare(
+            "SELECT train_no, fetched_at FROM provider_schedules WHERE provider=? AND fetched_at>=?"
+        );
         const saved=db.prepare("SELECT fetched_at FROM provider_schedules WHERE provider=? AND train_no=?");
         const status=providers[name].map(provider=>({provider,total:numbers.length,done:0,failed:0,
             reused:0,unavailable:0,pendingRetry:0,processed:0,workers:1,retries:0,perSecond:0,etaSeconds:null}));
@@ -62,10 +66,7 @@ async function sync(name,progress,day,{databaseFile=file,fetchSchedule=request.f
             progress(done,total,failed,status.map(p=>({...p})));
         }
         async function run(p) {
-            const fresh=number=>{
-                const stamp=saved.get(p.provider,number)?.fetched_at;
-                return stamp>=since && Date.parse(stamp)<=now();
-            };
+            const fresh = stamp => stamp >= since && Date.parse(stamp) <= now();
             const unavailable=new Set(missing.all(p.provider,day).map(row=>row.train_no));
             const sessions=p.provider==="NTES" ? Array.from({length:3},()=>new Map()) : [];
             let directory;
@@ -84,8 +85,10 @@ async function sync(name,progress,day,{databaseFile=file,fetchSchedule=request.f
                 }
             }
             const pending=[];
+            const timestamps = new Map();
+            for (const row of recent.iterate(p.provider, since)) timestamps.set(row.train_no, row.fetched_at);
             for (const n of numbers) {
-                if (fresh(n)) p.reused++;
+                if (fresh(timestamps.get(n))) p.reused++;
                 else if (unavailable.has(n)) p.unavailable++;
                 else if (directory && !directory.has(n)) {
                     // A directory omission is not a permanent rejection. Recheck on every run.
@@ -93,6 +96,7 @@ async function sync(name,progress,day,{databaseFile=file,fetchSchedule=request.f
                     p.unavailable++;
                 } else pending.push(n);
             }
+            timestamps.clear();
             p.done=p.reused;
             report();
             let streak=0;
@@ -105,7 +109,13 @@ async function sync(name,progress,day,{databaseFile=file,fetchSchedule=request.f
                     cursor+=batch.length;
                     let backoff=0;
                     const attempts=await Promise.allSettled(batch.map(async (number,slot)=>{
-                        if (fresh(number)) { p.done++; p.reused++; if (pass) p.pendingRetry--; return; }
+                        // Another worker or a live request may have saved this route since queue creation.
+                        if (fresh(saved.get(p.provider, number)?.fetched_at)) {
+                            p.done++;
+                            p.reused++;
+                            if (pass) p.pendingRetry--;
+                            return;
+                        }
                         if (pass) p.retries++;
                         try {
                             await fetchSchedule(number,p.provider,{databaseFile,timeoutMs:20000,session:sessions[slot]});
@@ -160,5 +170,5 @@ async function sync(name,progress,day,{databaseFile=file,fetchSchedule=request.f
 }
 
 module.exports={sync,hasDirectory,providers};
-if (require.main===module) require("./refresh").cli(process.argv.includes("--erail")?"erail":"schedules")
+if (require.main===module) require("../refresh").cli(process.argv.includes("--erail")?"erail":"schedules")
     .catch(error=>{console.error(error.message);process.exitCode=1;});

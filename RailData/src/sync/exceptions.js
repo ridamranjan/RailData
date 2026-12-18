@@ -1,22 +1,23 @@
 "use strict";
+const { istDate } = require("../common/time");
 const {DatabaseSync} = require("node:sqlite");
 const {join,dirname} = require("node:path");
 const {mkdirSync} = require("node:fs");
 const {setTimeout:wait} = require("node:timers/promises");
-const {directory} = require("./common/provider/NTES/directory");
-const {lookup} = require("./common/provider/NTES/exceptions");
+const {directory} = require("../common/provider/NTES/directory");
+const {lookup} = require("../common/provider/NTES/exceptions");
 
 function windowDates(now=Date.now()) {
-    return [0,1,2].map(i=>new Date(now+330*60000+i*86400000).toISOString().slice(0,10));
+    return [0,1,2].map(i=>istDate(now, i));
 }
 
 async function sync(db,trains,{dates=windowDates(),check=lookup,sleep=wait}={}) {
     db.exec("PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;"+
         "CREATE TABLE IF NOT EXISTS scan(start_date TEXT,train_no TEXT,name TEXT,state TEXT,attempts INTEGER DEFAULT 0,error TEXT,PRIMARY KEY(start_date,train_no));"+
         "CREATE TABLE IF NOT EXISTS train_status(train_no TEXT,start_date TEXT,train_name TEXT,source TEXT,destination TEXT,running_days TEXT,status TEXT,foreground TEXT,background TEXT,message TEXT,checked_at TEXT,PRIMARY KEY(train_no,start_date))");
-    const store = require("./api/v1/cancelled-trains/database").prepare(db);
+    const store = require("../api/v1/cancelled-trains/database").prepare(db);
     const start = dates[0];
-    const publication = require("./api/v1/cancelled-trains/publication");
+    const publication = require("../api/v1/cancelled-trains/publication");
     publication.setup(db);
     publication.prune(db,start);
     const enqueue = db.prepare("INSERT OR IGNORE INTO scan(start_date,train_no,name,state) VALUES(?,?,?,'pending')");
@@ -29,7 +30,7 @@ async function sync(db,trains,{dates=windowDates(),check=lookup,sleep=wait}={}) 
     db.exec("COMMIT");
     const queue = db.prepare("SELECT train_no,name FROM scan WHERE start_date=? AND state!='done' ORDER BY attempts,train_no").all(start);
     console.log(dates.join(", "),queue.length,"remaining");
-    const pace=require("./common/trains/scan-pacing")();
+    const pace=require("../common/trains/scan-pacing")();
     db.exec("CREATE TABLE IF NOT EXISTS scan_speed(start_date TEXT PRIMARY KEY,updated INTEGER,workers INTEGER,rate REAL,paused_until INTEGER,remaining INTEGER)");
     const speed=db.prepare("INSERT OR REPLACE INTO scan_speed VALUES(?,?,?,?,?,?)");
     let cursor=0,finished=0,failed=0,active=0,consecutiveFailures=0;
@@ -114,7 +115,7 @@ async function sync(db,trains,{dates=windowDates(),check=lookup,sleep=wait}={}) 
 async function main() {
     const dates=windowDates();
 
-    const file=join(__dirname,"../database/ntes-exceptions.sqlite");
+    const file=join(__dirname,"../../database/ntes-exceptions.sqlite");
     mkdirSync(dirname(file),{recursive:true});
     const db=new DatabaseSync(file);
     try {
@@ -126,4 +127,4 @@ async function main() {
     } finally { db.close(); }
 }
 module.exports={windowDates,sync,main};
-if (require.main===module) require("./refresh").cli("exceptions").catch(error=>{console.error(error.message);process.exitCode=1;});
+if (require.main===module) require("../refresh").cli("exceptions").catch(error=>{console.error(error.message);process.exitCode=1;});

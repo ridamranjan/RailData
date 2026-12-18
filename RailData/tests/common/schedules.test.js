@@ -7,10 +7,10 @@ const {mkdtempSync,rmSync}=require("node:fs");
 const {DatabaseSync}=require("node:sqlite");
 const db=require("../../src/common/trains/database");
 const index=require("../../src/common/trains/consensus");
-const {sync}=require("../../src/sync-schedules");
+const {sync}=require("../../src/sync/schedules");
 const {manager,today,nextDate}=require("../../src/refresh");
 const {HttpError}=require("../../src/common/error");
-const normalize=require("../../src/api/v1/train-information/normalize");
+const normalize=require("../../src/common/trains/normalize");
 const request=require("../../src/api/v1/train-information/request");
 const between=require("../../src/api/v1/trains-between-stations/request");
 

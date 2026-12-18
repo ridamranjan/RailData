@@ -1,9 +1,9 @@
 "use strict";
 
-const fetchData = require("./common/fetch");
-const {importDirectory,syncCandidates} = require("./common/trains/database");
-const schedule = require("./api/v1/train-information/request");
-const {formatError} = require("./common/error");
+const fetchData = require("../common/fetch");
+const {importDirectory,syncCandidates} = require("../common/trains/database");
+const schedule = require("../api/v1/train-information/request");
+const {formatError} = require("../common/error");
 
 async function populate(number,databaseFile) {
     for (const provider of ["RailYatri","NTES","ConfirmTKT","eRail"]) {
@@ -69,4 +69,4 @@ async function sync(progress=()=>{},databaseFile) {
 }
 
 module.exports={sync,enrich};
-if (require.main===module) require("./refresh").cli("trains").catch(error=>{console.error(error.message);process.exitCode=1;});
+if (require.main===module) require("../refresh").cli("trains").catch(error=>{console.error(error.message);process.exitCode=1;});

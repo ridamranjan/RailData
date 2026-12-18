@@ -2,7 +2,7 @@
 const {test}=require("node:test");
 const assert=require("node:assert/strict");
 const layout=require("../../../../src/api/v1/coach-layout/request");
-const createServer=require("../../../../src/server");
+const startTestServer = require("../../../../test-support/server");
 
 test("layouts contain every number once, including short final sections",()=>{
     for (const variant of layout.variants) {
@@ -20,10 +20,8 @@ test("layouts contain every number once, including short final sections",()=>{
 });
 
 test("coach layout validates input and counts only successful requests",async t=>{
-    const server=createServer({databaseFile:":memory:"});
-    t.after(()=>server.close());
-    await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
-    const get=value=>fetch("http://127.0.0.1:"+server.address().port+"/api/v1/coach-layout/"+value);
+    const { origin } = await startTestServer(t);
+    const get=value=>fetch(origin+"/api/v1/coach-layout/"+value);
     const result=await get("cc-78?seat=5");
     assert.equal(result.headers.get("X-API-Usage"),"1");
     assert.equal((await result.json()).data.selectedSeat.type,"WS");

@@ -1,7 +1,7 @@
 "use strict";
 
 const {ApiError}=require("../error");
-const week=["MON","TUE","WED","THU","FRI","SAT","SUN"];
+const { week, weekdays } = require("./running-days");
 
 function station(value) {
     if (typeof value!=="string" || !/^[a-z][a-z0-9]{0,4}$/i.test(value)) throw new ApiError("INVALID_STATION_CODE");
@@ -18,7 +18,7 @@ function segment({trainInfo:info,route},from,to,via,weekday) {
         if (start.stnCode!==from) continue;
         // The stop day is its arrival day. A halt can span midnight.
         const offset=Number(start.day)-1+Number(start.arrival!=="--" && start.departure<start.arrival);
-        const days=week.filter((_,j)=>info.running_days?.[(j+7-offset%7)%7]==="1");
+        const days = weekdays(info.running_days, offset);
         if (weekday!==null && !days.includes(weekday)) continue;
         let passed=!via;
         for (let j=i+1;j<route.length;j++) {

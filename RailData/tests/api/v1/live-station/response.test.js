@@ -1,10 +1,8 @@
 "use strict";
+const temporaryDatabase = require("../../../../test-support/database");
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const {DatabaseSync}=require("node:sqlite");
-const {mkdtempSync,rmSync}=require("node:fs");
-const {tmpdir}=require("node:os");
-const {join}=require("node:path");
 const {parse}=require("../../../../src/common/provider/NTES/live-station");
 const response=require("../../../../src/api/v1/live-station/response");
 
@@ -25,9 +23,7 @@ test("NTES cancellations and terminal events retain the board's scheduled time",
 });
 
 test("only missing classes use a verified schedule and all event data stays on the NTES row",t=>{
-    const dir=mkdtempSync(join(tmpdir(),"live-classes-"));
-    t.after(()=>rmSync(dir,{recursive:true,force:true}));
-    const file=join(dir,"test.sqlite");
+    const file = temporaryDatabase(t);
     const db=new DatabaseSync(file);
     db.exec("CREATE TABLE station_directory(code TEXT,name TEXT); INSERT INTO station_directory VALUES ('AAA','Alpha'),('BBB','Beta')");
     db.close();

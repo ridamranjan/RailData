@@ -16,7 +16,8 @@ test("Health removes finished provider bars and keeps the final outcome",async()
         progress:{percent:99.99,completed:10489,total:10490,failed:2},
         providers:[provider,{...provider,provider:"ConfirmTKT",completed:5245}]};
     let poll;
-    vm.runInNewContext(readFileSync(require.resolve("../../../frontend/playground/refresh.js"),"utf8"),{
+    vm.runInNewContext(readFileSync(require.resolve("../../../frontend/shared/refresh.js"),"utf8"),{
+        RailTime:require("../../../src/common/time"),
         document:{getElementById:id=>id==="syncInfo"?info:element("button"),createElement:element},
         window:{dispatchEvent(){}},CustomEvent:class {},
         fetch:async()=>({ok:true,json:async()=>({jobs:[job],dates:[]})}),

@@ -1,20 +1,12 @@
 "use strict";
 const {normalize}=require("./normalize");
-const {journey,classes,quotas}=require("../../../common/provider/IndianRailways/journey");
-const {availability}=require("../../../common/provider/IndianRailways/availability");
-
-const ixigo=require("../../../common/provider/ixigo/reservation");
-const confirm=require("../../../common/provider/ConfirmTKT/reservation");
-const {ApiError}=require("../../../common/error");
+const { journey, classes, quotas } = require("../../../common/reservations/journey");
+const reservationProvider = require("../../../common/reservations/providers");
 
 module.exports=async function request(trainNo,origin,destination,params,options={}) {
     const query=journey(trainNo,origin,destination,params);
-    const provider=(options.provider ?? "IndianRailways").toLowerCase();
-    let lookup=availability;
-    if (provider==="confirmtkt" || provider==="ixigo") {
-        const adapter=provider==="ixigo"?ixigo:confirm;
-        lookup=adapter.availability;
-    } else if (provider!=="indianrailways") throw new ApiError("NOT_FOUND");
+    const { provider, adapter } = reservationProvider(options.provider);
+    const lookup = adapter.availability;
     // Cache each source before blending so a prediction never inherits a fresh TTL.
     const load=signal=>lookup(query,{...options,signal});
     const result=options.cache && provider!=="confirmtkt"

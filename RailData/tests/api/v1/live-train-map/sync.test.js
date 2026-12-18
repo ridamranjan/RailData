@@ -1,9 +1,7 @@
 "use strict";
+const temporaryDatabase = require("../../../../test-support/database");
 const test=require("node:test");
 const assert=require("node:assert/strict");
-const {mkdtempSync,rmSync}=require("node:fs");
-const {join}=require("node:path");
-const {tmpdir}=require("node:os");
 const sync=require("../../../../src/api/v1/live-train-map/sync");
 const snapshot=time=>({success:true,data:{lastSweepAt:new Date(time).toISOString(),count:1,trains:[{trainNo:"12010"}]}});
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
@@ -63,12 +61,11 @@ test("timer refreshes without traffic, serves the last complete result while bus
 });
 
 test("restart reuses the published snapshot and failed refreshes never extend its lifetime",async t=>{
-    const dir=mkdtempSync(join(tmpdir(),"rail-map-"));
-    const file=join(dir,"test.sqlite");
+    let read;
+    const file = temporaryDatabase(t, () => read?.close());
     let now=Date.parse("2026-12-17T12:00Z"),calls=0;
     const lookup=()=>{if (++calls===2) throw new Error("offline");return snapshot(now);};
-    let read=sync(file,lookup,()=>now);
-    t.after(()=>{read.close();rmSync(dir,{recursive:true});});
+    read = sync(file,lookup,()=>now);
     const first=await read();
     read.close();
     now+=299999;

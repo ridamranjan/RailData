@@ -1,8 +1,9 @@
 "use strict";
 
 const {ApiError}=require("../../../common/error");
+const { searchLimit } = require("../../../common/validation/search");
 const {directoryRows}=require("../../../common/trains/database");
-const {project}=require("../train-by-number/request");
+const {project}=require("../../../common/trains/projection");
 
 // Match explicit train types only. Names such as "TEJAS RAJ" can be misleading.
 const categories={
@@ -25,13 +26,13 @@ const categories={
     demu:["DIESEL MULTIPLE UNIT","DIESEL MULTPLE UNIT"]
 };
 
-function request(input,{databaseFile,count=10}={}) {
-    if (typeof input!=="string" || !/^[a-zA-Z]+(?:[-_ ]+[a-zA-Z]+)*$/.test(input) ||
-        !/^(?:[1-9]\d?|100)$/.test(String(count))) throw new ApiError("BAD_REQUEST");
+function request(input,{databaseFile,count}={}) {
+    if (typeof input!=="string" || !/^[a-zA-Z]+(?:[-_ ]+[a-zA-Z]+)*$/.test(input)) throw new ApiError("BAD_REQUEST");
+    const limit = searchLimit(count);
     const query=input.toLowerCase().replace(/[-_ ]+/g,"-");
     if (!Object.hasOwn(categories,query)) throw new ApiError("BAD_REQUEST");
     const types=[query.replaceAll("-"," ").toUpperCase(),...categories[query]];
-    const trains=directoryRows(null,databaseFile,Number(count),false,types)
+    const trains=directoryRows(null,databaseFile,limit,false,types)
         .map(match=>project(match,undefined,true));
     return {success:true,data:{query,count:trains.length,trains}};
 }

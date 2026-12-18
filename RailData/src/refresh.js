@@ -1,18 +1,19 @@
 "use strict";
+const { istDate, istInstant } = require("./common/time");
 const {DatabaseSync} = require("node:sqlite");
 const {existsSync,mkdirSync} = require("node:fs");
 const {join} = require("node:path");
 const folder = join(__dirname,"../database");
 const scheduleJob=name=>name==="schedules" || name==="erail";
 const jobs = {
-    exceptions:()=>require("./sync-exceptions").main(),
-    timetable:(progress,day)=>require("./sync-timetable").sync(progress,day),
-    trains:progress=>require("./sync-trains").sync(progress),
-    schedules:(progress,day)=>require("./sync-schedules").sync("schedules",progress,day),
-    erail:(progress,day)=>require("./sync-schedules").sync("erail",progress,day),
-    amenities:progress=>require("./sync-amenities").sync(progress)
+    exceptions:()=>require("./sync/exceptions").main(),
+    timetable:(progress,day)=>require("./sync/timetable").sync(progress,day),
+    trains:progress=>require("./sync/trains").sync(progress),
+    schedules:(progress,day)=>require("./sync/schedules").sync("schedules",progress,day),
+    erail:(progress,day)=>require("./sync/schedules").sync("erail",progress,day),
+    amenities:progress=>require("./sync/amenities").sync(progress)
 };
-const today = (ms=Date.now())=>new Date(ms+330*60000).toISOString().slice(0,10);
+const today = ms => istDate(ms);
 
 function nextDate(name,day) {
     const date = new Date(day);
@@ -80,12 +81,12 @@ function manager(dir=folder,tasks=jobs,clock=today,now=Date.now) {
         const saved=getProgress.get(name,row.day);
         const job={name,last:row.day,state:row.state,next,due:row.state!=="running" && (!next || clock()>=next)};
         if (name==="timetable") {
-            job.nextAt=next ? Date.parse(next+"T00:00:00+05:30") : null;
+            job.nextAt=next ? istInstant(next) : null;
             if (row.state==="interrupted") job.due=true;
         }
         if (scheduleJob(name)) {
             const extra=details.get(name);
-            job.providers=JSON.parse(extra.providers||"null") ?? require("./sync-schedules").providers[name].map(provider=>({provider}));
+            job.providers=JSON.parse(extra.providers||"null") ?? require("./sync/schedules").providers[name].map(provider=>({provider}));
             if (row.state==="interrupted") job.due=true;
             if (!next) job.firstAuto=nextDate("timetable",extra.registered);
         }
@@ -133,6 +134,14 @@ function manager(dir=folder,tasks=jobs,clock=today,now=Date.now) {
         if (saved?.retry_at && row.state!=="running") job.retryAt=saved.retry_at;
         return job;
     }
+    // Jobs persist their final status asynchronously, even after the HTTP listener closes.
+    let active = 0;
+    let closing = false;
+    function close() {
+        closing = true;
+        if (!active) db.close();
+    }
+
     function run(name,recover=false,backfill=false,automatic=false) {
         if (tasks===jobs && name==="timetable" && !require("./common/stations/database").search("",1).length) {
             return null;
@@ -143,7 +152,7 @@ function manager(dir=folder,tasks=jobs,clock=today,now=Date.now) {
             const job=status(name);
             if (scheduleJob(name)) {
                 if (automatic && job.firstAuto && day<job.firstAuto ||
-                    tasks===jobs && job.due && !require("./sync-schedules").hasDirectory()) {
+                    tasks===jobs && job.due && !require("./sync/schedules").hasDirectory()) {
                     db.exec("ROLLBACK");
                     return null;
                 }
@@ -188,15 +197,19 @@ function manager(dir=folder,tasks=jobs,clock=today,now=Date.now) {
             saveProgress.run(done,total,failed,name,day);
             if (providers) db.prepare("UPDATE schedule_status SET providers=? WHERE name=?").run(JSON.stringify(providers),name);
         };
-        return Promise.resolve().then(()=>backfill ? require("./sync-trains").enrich(progress,join(dir,"train-information.sqlite")) : tasks[name](progress,day)).then(result=>{
+        active++;
+        return Promise.resolve().then(()=>backfill ? require("./sync/trains").enrich(progress,join(dir,"train-information.sqlite")) : tasks[name](progress,day)).then(result=>{
             put.run(name,day,result?.failed?"partial":"done",null);
             return result;
         }).catch(error=>{
             put.run(name,day,"failed",null);
             throw error;
+        }).finally(() => {
+            active--;
+            if (closing && !active) db.close();
         });
     }
-    return {run,autoSchedule:name=>run(name,false,false,true),backfillTrains:()=>run("trains",false,true),recover:()=>run("exceptions",true),close:()=>db.close(),snapshot:()=>({
+    return {run,autoSchedule:name=>run(name,false,false,true),backfillTrains:()=>run("trains",false,true),recover:()=>run("exceptions",true),close,snapshot:()=>({
         today:clock(),jobs:names.map(status),
         dates:query(dir,"ntes-exceptions","SELECT start_date FROM published_exception_dates ORDER BY start_date").map(r=>r.start_date)
     })};

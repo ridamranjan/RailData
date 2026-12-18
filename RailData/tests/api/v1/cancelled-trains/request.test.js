@@ -4,7 +4,7 @@ const assert=require("node:assert/strict");
 const {DatabaseSync}=require("node:sqlite");
 const fs=require("node:fs");
 const path=require("node:path");
-const {sync}=require("../../../../src/sync-exceptions");
+const {sync}=require("../../../../src/sync/exceptions");
 const createServer=require("../../../../src/server");
 
 test("overlapping scans keep original events, HTTP reads saved dates only",async t=>{

@@ -2,7 +2,7 @@
 const fetchData=require("../../../common/fetch");
 const {setTimeout:wait}=require("node:timers/promises");
 const {ApiError,formatError}=require("../../../common/error");
-const {today}=require("../../../refresh");
+const { istDate } = require("../../../common/time");
 
 const base="https://www.irctc.co.in/online-charts/";
 const fail=code=>{throw new ApiError(code)};
@@ -102,7 +102,7 @@ module.exports=function createChart(cache,policy=require("./expiry")()) {
         if (!/^[a-z][a-z0-9]{0,4}$/i.test(station)) fail("INVALID_STATION_CODE");
         for (const key of params.keys())
             if (!["date","class","coach","chart"].includes(key) || params.getAll(key).length!==1) fail("BAD_REQUEST");
-        const date=params.get("date")??today();
+        const date=params.get("date")??istDate();
         if (!/^\d{4}-\d\d-\d\d$/.test(date) || !Number.isFinite(Date.parse(date)) ||
             new Date(date).toISOString().slice(0,10)!==date) fail("INVALID_DATE");
         for (const key of ["class","coach"]) if (params.has(key) && !/^[a-z0-9]{1,6}$/i.test(params.get(key))) fail("BAD_REQUEST");

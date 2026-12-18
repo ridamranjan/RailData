@@ -2,7 +2,7 @@
 const {test} = require("node:test");
 const assert = require("node:assert/strict");
 const {DatabaseSync} = require("node:sqlite");
-const {directory,ntesDirectory,createView} = require("../../../../src/sync-amenities");
+const {directory,ntesDirectory,createView} = require("../../../../src/sync/amenities");
 
 test("station directories preserve alphanumeric codes and exclude town aliases",()=>{
     const stations = directory('var StationsData="BIGN,10510461,EC32,Imlibigha H,HW,Haridwar,Stn Code,Town,HW,Kedarnath";');

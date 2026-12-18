@@ -1,11 +1,12 @@
 "use strict";
+const { istInstant } = require("../../../common/time");
 const {read}=require("../../../common/trains/consensus");
-const {journeys}=require("../train-history/database");
+const { journeys } = require("../../../common/trains/history");
 
 function instant(start,day,clock) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(clock) ||
         !Number.isInteger(+day) || +day<1) return NaN;
-    return Date.parse(start+"T"+clock+":00+05:30")+(day-1)*86400000;
+    return istInstant(start, clock)+(day-1)*86400000;
 }
 
 function schedule(data) {

@@ -1,10 +1,11 @@
 "use strict";
+const { istTimestamp } = require("../../time");
 const {load}=require("cheerio");
 const fetchData=require("../../fetch");
 const {ApiError}=require("../../error");
 
 function time(value) {
-    return /^\d{13}$/.test(value) ? new Date(Number(value)+19800000).toISOString().slice(11,16) : null;
+    return /^\d{13}$/.test(value) ? istTimestamp(Number(value)).slice(11,16) : null;
 }
 function parse(html,trainNo,date) {
     const $=load(html);

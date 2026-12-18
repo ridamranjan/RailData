@@ -5,6 +5,7 @@ const path = require("node:path");
 const { mkdirSync, statSync } = require("node:fs");
 const consensus = require("./consensus");
 const combine = require("./combine");
+const { parseStoredSchedule } = require("./normalize");
 const providerOrder = ["IndianRailways", "NTES", "RailYatri", "ConfirmTKT", "eRail"];
 
 const defaultFile = path.resolve(__dirname, "../../../database/train-information.sqlite");
@@ -195,10 +196,18 @@ function directoryRows(query, file, count, byNumber=false, types) {
             if (types || byNumber || row.train_name.includes(query)) match.aliases.set(row.provider,row.train_name);
             if (row.schedule_fetched_at) match.schedules.set(row.provider,row);
         }
-        if (indexed) {
-            const summary=db.prepare(`SELECT running_days,train_type,source_departure,travel_minutes,
-                fetched_at AS schedule_fetched_at FROM consensus.schedules WHERE train_no=?`);
-            for (const match of matches.values()) match.consensus=summary.get(match.trainNo);
+        if (indexed && matches.size) {
+            const columns = "running_days,train_type,source_departure,travel_minutes,fetched_at AS schedule_fetched_at";
+            if (matches.size === 1) {
+                const [match] = matches.values();
+                match.consensus = db.prepare(`SELECT ${columns} FROM consensus.schedules WHERE train_no=?`).get(match.trainNo);
+            } else {
+                const summaries = db.prepare(`SELECT train_no, ${columns} FROM consensus.schedules
+                    WHERE train_no IN (SELECT value FROM json_each(?))`);
+                for (const { train_no, ...summary } of summaries.iterate(JSON.stringify([...matches.keys()]))) {
+                    matches.get(train_no).consensus = summary;
+                }
+            }
         }
         return [...matches.values()];
     } finally { db.close(); }
@@ -206,7 +215,6 @@ function directoryRows(query, file, count, byNumber=false, types) {
 
 // The route index survives the live response TTL. A summary alone cannot serve a journey.
 function syncCandidates(file) {
-    const normalize=require("../../api/v1/train-information/normalize");
     const db=open(file);
     try {
         const missing=new Set(db.prepare("SELECT DISTINCT train_no FROM train_directory ORDER BY train_no")
@@ -214,12 +222,7 @@ function syncCandidates(file) {
         const schedules=db.prepare("SELECT train_no,schedule FROM provider_schedules ORDER BY fetched_at DESC,provider");
         for (const {train_no,schedule} of schedules.iterate()) {
             if (!missing.has(train_no)) continue;
-            try {
-                normalize(JSON.parse(schedule),train_no);
-                missing.delete(train_no);
-            } catch (error) {
-                if (!(error instanceof SyntaxError || error instanceof TypeError || error.code==="SERVICE_UNAVAILABLE")) throw error;
-            }
+            if (parseStoredSchedule(schedule, train_no)) missing.delete(train_no);
         }
         return [...missing];
     } finally { db.close(); }
@@ -228,22 +231,27 @@ function syncCandidates(file) {
 function autocomplete(query, count, file) {
     const db = open(file);
     try {
-        // Rank aliases first so the displayed name matches what the user typed.
-        return db.prepare(`WITH candidates AS (
-            SELECT train_no, train_name, CASE
-                WHEN train_no = $q OR train_name = $q THEN 0
-                WHEN instr(train_no,$q) = 1 OR instr(train_name,$q) = 1 THEN 1
-                WHEN instr(train_name,' ' || $q) > 0 THEN 2
-                ELSE 3 END AS priority
-            FROM train_directory
-            WHERE CASE WHEN $numeric THEN instr(train_no,$q) = 1 ELSE instr(train_name,$q) > 0 END
-        ), ranked AS (
-            SELECT *, row_number() OVER (PARTITION BY train_no ORDER BY priority,train_name) AS position
-            FROM candidates
+        // Increment the final digit to bound the prefix, including prefixes ending in 9.
+        const numeric = /^\d+$/.test(query);
+        const bindings = { $q: query, $count: count };
+        if (numeric) bindings.$end = query.slice(0, -1) + String.fromCharCode(query.charCodeAt(query.length - 1) + 1);
+        const filter = numeric
+            ? "train_no >= $q AND train_no < $end"
+            : "instr(train_name, $q) > 0";
+        // SQLite takes train_name from the row supplying the sole MIN aggregate.
+        // Prefixing the name with one digit breaks priority ties alphabetically.
+        return db.prepare(`WITH ranked AS (
+            SELECT train_no, train_name, MIN(CASE
+                WHEN train_no = $q OR train_name = $q THEN '0'
+                WHEN instr(train_no,$q) = 1 OR instr(train_name,$q) = 1 THEN '1'
+                WHEN instr(train_name,' ' || $q) > 0 THEN '2'
+                ELSE '3' END || train_name) AS best
+            FROM train_directory WHERE ${filter}
+            GROUP BY train_no
         )
         SELECT train_no AS trainNo, train_name AS trainName FROM ranked
-        WHERE position = 1 ORDER BY priority,train_no LIMIT $count`)
-            .all({$q:query,$numeric:Number(/^\d+$/.test(query)),$count:count});
+        ORDER BY substr(best, 1, 1), train_no LIMIT $count`)
+            .all(bindings);
     } finally { db.close(); }
 }
 

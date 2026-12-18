@@ -2,13 +2,10 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { mkdtempSync, rmSync } = require("node:fs");
-const { tmpdir } = require("node:os");
-const { join } = require("node:path");
 const request = require("../../../../src/api/v1/train-information/request");
 const db = require("../../../../src/common/trains/database");
-const normalize = require("../../../../src/api/v1/train-information/normalize");
-const createServer = require("../../../../src/server");
+const normalize = require("../../../../src/common/trains/normalize");
+const startTestServer = require("../../../../test-support/server");
 const { DatabaseSync } = require("node:sqlite");
 
 function expire(file, provider) {
@@ -69,16 +66,8 @@ test("normalizes a midnight halt, class lists and missing metadata", () => {
 });
 
 test("HTTP selects exactly one provider, persists separate schedules and preserves prior data on failure", async t => {
-    const folder = mkdtempSync(join(tmpdir(), "raildata-"));
-    const databaseFile = join(folder, "test.sqlite");
-    const server = createServer({ databaseFile });
-    t.after(async () => {
-        await new Promise(resolve => server.close(resolve));
-        rmSync(folder, { recursive: true, force: true });
-    });
-    await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-    const client = globalThis.fetch;
-    const lookup = provider => client("http://127.0.0.1:" + server.address().port +
+    const { databaseFile, origin, client } = await startTestServer(t, { temporaryDatabase: true });
+    const lookup = provider => client(origin +
         "/api/v1/train-information/request/" + provider + "/01234");
     const hosts = [];
     const mock = t.mock.method(globalThis, "fetch", async url => {
@@ -126,16 +115,8 @@ test("HTTP selects exactly one provider, persists separate schedules and preserv
 });
 
 test("Consensus checks all five providers and only fetches missing or expired schedules", async t => {
-    const folder = mkdtempSync(join(tmpdir(), "raildata-consensus-"));
-    const databaseFile = join(folder, "test.sqlite");
-    const server = createServer({ databaseFile });
-    t.after(async () => {
-        await new Promise(resolve => server.close(resolve));
-        rmSync(folder, { recursive: true, force: true });
-    });
-    await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-    const client = globalThis.fetch;
-    const lookup = path => client("http://127.0.0.1:" + server.address().port + "/api/v1/train-information/" + path);
+    const { databaseFile, origin, client } = await startTestServer(t, { temporaryDatabase: true });
+    const lookup = path => client(origin + "/api/v1/train-information/" + path);
     const hosts = [];
     let online = true;
     t.mock.method(globalThis, "fetch", async url => {
@@ -165,7 +146,7 @@ test("Consensus checks all five providers and only fetches missing or expired sc
     online = false;
     assert.equal((await lookup("request/Consensus/01234")).status,502);
     assert.equal(hosts.length,5);
-    const logs = await (await client("http://127.0.0.1:" + server.address().port + "/logs/data")).json();
+    const logs = await (await client(origin + "/logs/data")).json();
     assert.equal(logs.length,4);
     assert.deepEqual(logs.map(row=>row.requestCount),[5,5,5,1]);
     assert.equal(logs[3].providers,undefined);
@@ -179,16 +160,8 @@ test("Consensus checks all five providers and only fetches missing or expired sc
 });
 
 test("Seqential tries one provider at a time, stops on success and logs only attempts", async t => {
-    const folder = mkdtempSync(join(tmpdir(), "raildata-seqential-"));
-    const databaseFile = join(folder, "test.sqlite");
-    const server = createServer({ databaseFile });
-    t.after(async () => {
-        await new Promise(resolve => server.close(resolve));
-        rmSync(folder, { recursive: true, force: true });
-    });
-    await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-    const client = globalThis.fetch;
-    const base = "http://127.0.0.1:" + server.address().port;
+    const { databaseFile, origin, client } = await startTestServer(t, { temporaryDatabase: true });
+    const base = origin;
     const lookup = () => client(base + "/api/v1/train-information/request/seqential/01234");
     const hosts = [];
     let active = 0, peak = 0, online = true;

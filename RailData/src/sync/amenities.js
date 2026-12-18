@@ -4,11 +4,11 @@ const {DatabaseSync} = require("node:sqlite");
 const {mkdirSync} = require("node:fs");
 const {join} = require("node:path");
 const {setTimeout:pause} = require("node:timers/promises");
-const fetchData = require("./common/fetch");
-const {batch} = require("./common/provider/RailDrishti/amenities");
-const report = require("./common/provider/IRPSM/amenities");
-const reservations = require("./common/provider/ZonalRailways/reservations");
-const normalize = require("./api/v1/station-amenities/normalize");
+const fetchData = require("../common/fetch");
+const {batch} = require("../common/provider/RailDrishti/amenities");
+const report = require("../common/provider/IRPSM/amenities");
+const reservations = require("../common/provider/ZonalRailways/reservations");
+const normalize = require("../api/v1/station-amenities/normalize");
 
 function directory(text) {
     const entries = text.match(/StationsData="([^"]+)"/)?.[1].split(",") ?? [];
@@ -61,7 +61,7 @@ function createView(db) {
 }
 
 async function sync(progress=()=>{}) {
-    const folder = join(__dirname,"../database");
+    const folder = join(__dirname,"../../database");
     mkdirSync(folder,{recursive:true});
     const db = new DatabaseSync(join(folder,"station-amenities.sqlite"));
     db.exec("PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL");
@@ -76,7 +76,7 @@ async function sync(progress=()=>{}) {
         await updateDirectory(db);
     }
     if (!selected && (!db.prepare("SELECT 1 FROM station_categories LIMIT 1").get() || process.argv.includes("--refresh"))) {
-        try { await require("./common/provider/ZonalRailways/categories").importCategories(db); }
+        try { await require("../common/provider/ZonalRailways/categories").importCategories(db); }
         catch { console.warn("Category report unavailable"); }
     }
     const retryEmpty = process.argv.includes("--retry-empty");
@@ -167,4 +167,4 @@ async function sync(progress=()=>{}) {
     } finally { db.close(); }
 }
 module.exports = {sync,directory,ntesDirectory,updateDirectory,createView};
-if (require.main===module) require("./refresh").cli("amenities").catch(error=>{console.error(error.message);process.exitCode=1;});
+if (require.main===module) require("../refresh").cli("amenities").catch(error=>{console.error(error.message);process.exitCode=1;});

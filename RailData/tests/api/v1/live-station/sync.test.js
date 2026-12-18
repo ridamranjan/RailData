@@ -1,23 +1,20 @@
 "use strict";
+const temporaryDatabase = require("../../../../test-support/database");
 const test=require("node:test");
 const assert=require("node:assert/strict");
-const {mkdtempSync,rmSync}=require("node:fs");
-const {join}=require("node:path");
-const {tmpdir}=require("node:os");
 const create=require("../../../../src/api/v1/live-station/sync");
 
 test("shared eight-hour board persists across restart, refreshes automatically and retires idle pairs",async t=>{
     t.mock.timers.enable({apis:["Date","setTimeout"],now:Date.parse("2026-12-18T00:00Z")});
-    const dir=mkdtempSync(join(tmpdir(),"live-station-"));
-    const file=join(dir,"test.sqlite");
+    let read;
+    const file = temporaryDatabase(t, () => read?.close());
     let calls=0;
     const lookup=async(stationCode,to,hours)=>{
         calls++;
         assert.equal(hours,8);
         return {data:{stationCode,to,hours,count:0,trains:[]}};
     };
-    let read=create(file,lookup);
-    t.after(()=>{read.close();rmSync(dir,{recursive:true,force:true});});
+    read = create(file,lookup);
     await Promise.all([read("ST",null),read("ST",null)]);
     assert.equal(calls,1);
     read.close();

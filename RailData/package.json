@@ -6,16 +6,21 @@
     "test": "tests"
   },
   "scripts": {
+    "lint": "eslint src frontend tests test-support eslint.config.mjs --max-warnings=0",
+    "prettier": "prettier eslint.config.mjs src/server.js src/server src/monitoring test-support \"src/common/{reservations,validation}/**/*.js\" src/common/time.js src/common/stations/lookup.js \"src/common/trains/{history,normalize,projection,running-days}.js\"",
+    "format": "npm run prettier -- --write",
+    "format:check": "npm run prettier -- --check",
+    "quality": "npm run lint && npm run format:check",
     "test": "node --test \"tests/**/*.{js,cjs,mjs}\"",
     "start": "node src/server.js",
-    "sync:timetable": "node src/sync-timetable.js",
-    "sync:exceptions": "node src/sync-exceptions.js",
-    "sync:schedules": "node src/sync-schedules.js",
-    "sync:erail": "node src/sync-schedules.js --erail",
+    "sync:timetable": "node src/sync/timetable.js",
+    "sync:exceptions": "node src/sync/exceptions.js",
+    "sync:schedules": "node src/sync/schedules.js",
+    "sync:erail": "node src/sync/schedules.js --erail",
     "index:consensus": "node src/common/trains/consensus.js",
-    "sync:trains": "node src/sync-trains.js",
+    "sync:trains": "node src/sync/trains.js",
     "read:amenities": "node src/api/v1/station-amenities/database.js",
-    "sync:amenities": "node src/sync-amenities.js"
+    "sync:amenities": "node src/sync/amenities.js"
   },
   "keywords": [
     "indian-railways",
@@ -28,9 +33,20 @@
     "node": ">=22.13.0"
   },
   "type": "commonjs",
+  "prettier": {
+    "tabWidth": 4,
+    "printWidth": 110,
+    "arrowParens": "avoid"
+  },
   "dependencies": {
     "cheerio": "^1.2.0",
     "leaflet": "^1.9.4",
     "unpdf": "^3.1.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3"
   }
 }

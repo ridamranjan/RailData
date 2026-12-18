@@ -1,6 +1,46 @@
+/* exported renderNationwideMap */
 "use strict";
 
+let leafletReady;
+
+function loadLeaflet() {
+    if (leafletReady) return leafletReady;
+    const style = document.createElement("link");
+    style.rel = "stylesheet";
+    style.href = "/playground/leaflet.css";
+    const script = document.createElement("script");
+    script.src = "/playground/leaflet.js";
+    const loaded = asset => new Promise((resolve, reject) => {
+        asset.onload = resolve;
+        asset.onerror = reject;
+    });
+    leafletReady = Promise.all([loaded(style), loaded(script)]).catch(error => {
+        style.remove();
+        script.remove();
+        leafletReady = null;
+        throw error;
+    });
+    // Keep the Playground's overrides after Leaflet's defaults.
+    document.head.insertBefore(style, document.querySelector('link[href="/playground/style.css"]'));
+    document.head.append(script);
+    return leafletReady;
+}
+
 function renderNationwideMap(box,d,el) {
+    let disposed = false;
+    let unmount;
+    loadLeaflet().then(() => {
+        if (!disposed) unmount = mountMap(box,d,el);
+    }, () => {
+        if (!disposed) box.append(el("p","Could not load the map. Try again."));
+    });
+    return () => {
+        disposed = true;
+        unmount?.();
+    };
+}
+
+function mountMap(box,d,el) {
     const card=el("section","","trainMap");
     const canvas=el("div","","trainCanvas");
     const search=el("input","");

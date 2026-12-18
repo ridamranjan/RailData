@@ -4,7 +4,7 @@ const {DatabaseSync}=require("node:sqlite");
 const {existsSync}=require("node:fs");
 const {join}=require("node:path");
 const {ApiError}=require("../../../common/error");
-const normalize=require("../train-information/normalize");
+const normalize=require("../../../common/trains/normalize");
 const defaultFile=join(__dirname,"../../../../database/train-information.sqlite");
 const journeys=require("../../../common/trains/journeys");
 

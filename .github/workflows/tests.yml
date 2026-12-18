@@ -22,4 +22,5 @@ jobs:
           cache: npm
           cache-dependency-path: RailData/package-lock.json
       - run: npm ci --ignore-scripts
+      - run: npm run quality
       - run: npm test

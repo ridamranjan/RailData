@@ -1,15 +1,12 @@
 "use strict";
 const test=require("node:test");
 const assert=require("node:assert/strict");
-const createServer=require("../../../../src/server");
+const startTestServer = require("../../../../test-support/server");
 const createCache=require("../../../../src/common/reservation-cache");
 
 test("reservation providers keep separate fares and calendars and reject unsupported journeys",async t=>{
-    const server=createServer({databaseFile:":memory:"});
-    await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
-    t.after(()=>new Promise(resolve=>server.close(resolve)));
-    const client=globalThis.fetch;
-    const get=(slug,provider,route="HWH/GHY",suffix="")=>client("http://127.0.0.1:"+server.address().port+
+    const { origin, client } = await startTestServer(t);
+    const get=(slug,provider,route="HWH/GHY",suffix="")=>client(origin+
         "/api/v1/"+slug+"/request/"+provider+"/12345/"+route+"?class=3A"+suffix);
     const calls=[];
     t.mock.method(globalThis,"fetch",async input=>{

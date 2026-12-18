@@ -2,10 +2,10 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="/logo.svg"><title>API Playground · RailData</title>
-<link rel="stylesheet" href="/playground/leaflet.css">
 <link rel="stylesheet" href="/playground/style.css">
-<script defer src="/playground/leaflet.js"></script>
 <script defer src="/playground/live-map.js"></script>
+<script defer src="/playground/comparison.js"></script>
+<script defer src="/playground/previews.js"></script>
 <script defer src="/playground/app.js"></script></head>
 <body>
 <!-- navigation -->
@@ -45,6 +45,7 @@
 <button type="button" id="toggleEndpoints" tabindex="-1" aria-label="Toggle endpoints">⌄</button>
 </div>
 <div id="endpointList" role="listbox" aria-label="Endpoints" hidden></div>
+<script id="endpointModes" type="application/json"><!-- modes --></script>
 <select id="endpoint" hidden>
 <optgroup label="Train information &amp; search">
 <option value="train-information" data-alias="train schedule" selected>Train information</option>

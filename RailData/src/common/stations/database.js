@@ -18,25 +18,50 @@ function readDirectory(file = defaultFile, lookup) {
     }
 }
 
-function byCode(code, file) {
-    const profile=details(code,file);
-    const name=directoryName(code,file)[0]?.stationName || profile.stationName;
-    if (!name) return [];
-    const location=readDirectory(file,db=>{
-        const tables=db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(r=>r.name);
-        if (!tables.includes("station_locations")) return [];
-        if (tables.includes("station_location_review") && db.prepare("SELECT 1 FROM station_location_review WHERE code=?").get(code)) return [];
-        return db.prepare("SELECT latitude,longitude FROM station_locations WHERE code=?").all(code);
-    })[0];
-    const valid=location && location.latitude>=6 && location.latitude<=38 && location.longitude>=67 && location.longitude<=98;
-    return [{...profile,stationName:name,lat:valid ? location.latitude : null,lon:valid ? location.longitude : null}];
+// A map sweep can resolve many missing profiles through the same read-only connection.
+function stationReader(file = defaultFile) {
+    let db, names, reviews, locations;
+    try {
+        if (existsSync(file)) {
+            db = new DatabaseSync(file, { readOnly: true });
+            // Keep directory names, review exclusions and coordinates in one snapshot.
+            db.exec("BEGIN");
+            const tables = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(row => row.name));
+            if (tables.has("station_directory")) {
+                names = db.prepare("SELECT trim(name) AS name FROM station_directory WHERE code=? AND trim(name)<>''");
+                if (tables.has("station_locations")) {
+                    locations = db.prepare("SELECT latitude,longitude FROM station_locations WHERE code=?");
+                    if (tables.has("station_location_review")) {
+                        reviews = db.prepare("SELECT 1 FROM station_location_review WHERE code=?");
+                    }
+                }
+            }
+        }
+    } catch (error) {
+        db?.close();
+        throw error;
+    }
+
+    function get(code, profile) {
+        const stationName = names?.get(code)?.name || profile?.stationName;
+        if (!stationName) return null;
+        const location = reviews?.get(code) ? null : locations?.get(code);
+        const valid = location && location.latitude >= 6 && location.latitude <= 38 &&
+            location.longitude >= 67 && location.longitude <= 98;
+        return { stationName, lat: valid ? location.latitude : null, lon: valid ? location.longitude : null };
+    }
+    return { get, close: () => db?.close() };
 }
 
-function directoryName(code,file) {
-    return readDirectory(file, db => db.prepare(`
-        SELECT code AS stationCode, trim(name) AS stationName
-        FROM station_directory WHERE code = ? AND trim(name) <> ''
-    `).all(code).map(row => ({...row})));
+function byCode(code, file) {
+    const profile = details(code, file);
+    const reader = stationReader(file);
+    try {
+        const station = reader.get(code, profile);
+        return station ? [{ ...profile, ...station }] : [];
+    } finally {
+        reader.close();
+    }
 }
 
 function search(query, count, file, includeCodes = true) {
@@ -82,4 +107,4 @@ function codes(file) {
     `).all().map(row=>row.code));
 }
 
-module.exports = { defaultFile, byCode, search, codes };
+module.exports = { defaultFile, byCode, stationReader, search, codes };

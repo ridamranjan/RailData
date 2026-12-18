@@ -5,7 +5,7 @@ const {mkdtempSync,rmSync}=require("node:fs");
 const {tmpdir}=require("node:os");
 const {join}=require("node:path");
 const db=require("../../../../src/common/trains/database");
-const normalize=require("../../../../src/api/v1/train-information/normalize");
+const normalize=require("../../../../src/common/trains/normalize");
 const createServer=require("../../../../src/server");
 
 test("groups saved stops, retains repeat visits and filters by boarding day",async t=>{

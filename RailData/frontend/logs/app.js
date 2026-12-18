@@ -1,7 +1,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const day = 86400000;
-const istDay = time => Math.floor((time + 19800000) / day);
+const istDay = time => Math.floor((time + RailTime.offsetMinutes * 60000) / day);
 const date = new Intl.DateTimeFormat("en-GB",{day:"2-digit",month:"short",timeZone:"Asia/Kolkata"});
 const stamp = new Intl.DateTimeFormat("en-GB",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone:"Asia/Kolkata"});
 let logs = [], limit = 50;
@@ -11,7 +11,6 @@ const expanded = new Set(saved.expanded);
 railSession.capture(()=>({range:$("range").value,status:$("status").value,limit,
     expanded:[...expanded],chartScroll:$("chart").scrollLeft}));
 const requestCount = row => row.requestCount ?? (row.providers?.length || 1);
-const totalRequests = rows => rows.reduce((sum,row) => sum + requestCount(row), 0);
 function addRow(time, name, result) {
     const row = $("entries").insertRow();
     for (const value of [time,name,result.status,result.duration.toFixed(2)+" ms"]) {
@@ -48,11 +47,23 @@ function draw() {
     const days = Number($("range").value);
     const first = istDay(Date.now()) - days + 1;
     const counts = Array(days).fill(0);
-    const recent = logs.filter(r=>istDay(r.time)>=first && istDay(r.time)<first+days);
-    for(const r of recent) counts[istDay(r.time)-first] += requestCount(r);
+    const status = $("status").value;
+    const rows = [];
+    let total = 0, filtered = 0, matchingRows = 0;
+    for (const row of logs) {
+        const index = istDay(row.time) - first;
+        if (!(index >= 0 && index < days)) continue;
+        const requests = requestCount(row);
+        counts[index] += requests;
+        total += requests;
+        if (status && String(row.status) !== status) continue;
+        filtered += requests;
+        matchingRows++;
+        if (rows.length < limit) rows.push(row);
+    }
     const max = Math.max(...counts);
     $("period").textContent = "Last "+days+" days · IST";
-    $("total").textContent = totalRequests(recent).toLocaleString();
+    $("total").textContent = total.toLocaleString();
     $("peak").textContent = "Peak day · "+max;
     $("today").textContent = "Today · "+counts.at(-1);
     $("chart").replaceChildren();
@@ -80,15 +91,14 @@ function draw() {
     });
     $("chart").scrollLeft = $("chart").scrollWidth;
     for(const b of $("ranges").children) b.setAttribute("aria-pressed",parseInt(b.textContent)===days);
-    const rows=recent.filter(r=>!$("status").value || String(r.status)===$("status").value);
-    $("count").textContent=totalRequests(rows).toLocaleString();
+    $("count").textContent=filtered.toLocaleString();
     $("entries").replaceChildren();
-    for(const r of rows.slice(0,limit)){
+    for(const r of rows){
         const tr = addRow(stamp.format(r.time),r.path,r);
         if (r.providers?.length) addBreakdown(tr,r.providers,[r.time,r.path,r.duration].join("|"),r.path);
     }
-    $("more").hidden=rows.length<=limit;
-    $("message").textContent=rows.length?"":"No requests match this period and status.";
+    $("more").hidden=matchingRows<=limit;
+    $("message").textContent=matchingRows?"":"No requests match this period and status.";
 }
 function reset(){limit=50; draw();}
 $("range").onchange=$("status").onchange=reset;

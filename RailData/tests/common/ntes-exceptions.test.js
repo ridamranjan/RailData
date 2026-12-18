@@ -3,7 +3,7 @@ const {test} = require("node:test");
 const assert = require("node:assert/strict");
 const {DatabaseSync} = require("node:sqlite");
 const {parse} = require("../../src/common/provider/NTES/exceptions");
-const {windowDates,sync} = require("../../src/sync-exceptions");
+const {windowDates,sync} = require("../../src/sync/exceptions");
 
 test("NTES start calendar recognizes all seven colors and missing dates",()=>{
     const colors = ["#bfbfbf","white/red","green/yellow","yellow/red","white/orange","white/blue","green"];

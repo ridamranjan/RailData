@@ -3,7 +3,7 @@
 const {DatabaseSync}=require("node:sqlite");
 const {existsSync}=require("node:fs");
 const {join,dirname,basename}=require("node:path");
-const normalize=require("../../api/v1/train-information/normalize");
+const { parseStoredSchedule } = require("./normalize");
 const combine=require("./combine");
 const file=join(__dirname,"../../../database/train-information.sqlite");
 const priority=["NTES","RailYatri","ConfirmTKT","eRail","IndianRailways"];
@@ -48,12 +48,8 @@ function archive(db,number,provider,old,current) {
 function providerRows(db,number) {
     const rows=[];
     for (const row of db.prepare("SELECT * FROM provider_schedules WHERE train_no=?").iterate(number)) {
-        try {
-            const data=normalize(JSON.parse(row.schedule),number).data;
-            rows.push({provider:row.provider,data,fetchedAt:row.fetched_at});
-        } catch (error) {
-            if (!(error instanceof SyntaxError || error instanceof TypeError || error.code==="SERVICE_UNAVAILABLE")) throw error;
-        }
+        const data = parseStoredSchedule(row.schedule, number);
+        if (data) rows.push({ provider: row.provider, data, fetchedAt: row.fetched_at });
     }
     return rows.sort((a,b)=>priority.indexOf(a.provider)-priority.indexOf(b.provider));
 }

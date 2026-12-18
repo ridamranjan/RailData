@@ -1,17 +1,14 @@
 "use strict";
+const temporaryDatabase = require("../../../../test-support/database");
 const {test}=require("node:test");
 const assert=require("node:assert/strict");
-const {mkdtempSync,rmSync}=require("node:fs");
-const {tmpdir}=require("node:os");
-const {join}=require("node:path");
 const cache=require("../../../../src/api/v1/coach-layout/database");
 
 test("coach cache survives restart, isolates providers and dates and expires at the boundary",async t=>{
     let now=0,calls=0;
-    const dir=mkdtempSync(join(tmpdir(),"rail-coach-"));
-    const file=join(dir,"test.sqlite");
-    let store=cache(file,()=>now);
-    t.after(()=>{store.close();rmSync(dir,{recursive:true});});
+    let store;
+    const file = temporaryDatabase(t, () => store?.close());
+    store = cache(file,()=>now);
     const trip=(date,train="12010")=>store.get("NTES",train,date,()=>{
         calls++;
         return {date,coachPosition:[{number:"C1",position:"1"}]};

@@ -2,24 +2,12 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { mkdtempSync, rmSync } = require("node:fs");
-const { tmpdir } = require("node:os");
-const { join } = require("node:path");
-const createServer = require("../../../../src/server");
+const startTestServer = require("../../../../test-support/server");
 const db = require("../../../../src/common/trains/database");
 const { providers } = require("../../../../src/api/v1/train-by-number/request");
 
 test("train by number returns only the four lookup fields and preserves full schedules", async t => {
-    const folder = mkdtempSync(join(tmpdir(),"rail-lookup-"));
-    const databaseFile = join(folder,"test.sqlite");
-    const server = createServer({databaseFile});
-    t.after(()=>{
-        server.close();
-        rmSync(folder,{recursive:true,force:true});
-    });
-    await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
-    const origin = "http://127.0.0.1:" + server.address().port;
-    const client = globalThis.fetch;
+    const { databaseFile, origin, client } = await startTestServer(t, { temporaryDatabase: true });
     const outbound = t.mock.method(globalThis,"fetch",()=>assert.fail("Unexpected provider call"));
     const get = path => client(origin + "/api/v1/train-by-number/" + path);
     const record = {success:true,data:{

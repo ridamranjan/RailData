@@ -1,4 +1,5 @@
 "use strict";
+const { istDate } = require("../../../common/time");
 const {ApiError}=require("../../../common/error");
 
 function vote(values) {
@@ -18,7 +19,7 @@ function dateOf(value) {
     const iso=/^\d{4}-\d{2}-\d{2}/.exec(value);
     if (iso) return iso[0];
     const date=Date.parse(value+" GMT+0530");
-    return Number.isFinite(date) ? new Date(date+19800000).toISOString().slice(0,10) : null;
+    return Number.isFinite(date) ? istDate(date) : null;
 }
 
 function booking(d) {

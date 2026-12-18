@@ -1,13 +1,10 @@
 "use strict";
 const test=require("node:test");
 const assert=require("node:assert/strict");
-const createServer=require("../../../../src/server");
+const startTestServer = require("../../../../test-support/server");
 
 async function fixture(t,{overlapRequests=false}={}) {
-    const server=createServer({databaseFile:":memory:"});
-    await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
-    t.after(()=>server.close());
-    const client=global.fetch;
+    const { server, origin, client } = await startTestServer(t);
     const calls=[];
     const state={};
     // Hold the first upstream response until both HTTP handlers have started.
@@ -43,7 +40,7 @@ async function fixture(t,{overlapRequests=false}={}) {
         return Response.json({coachName:q.coach,bdd:[{berthNo:1,enable:true,bsd:[
             {from:"NJP",to:"NOQ",quota:"GN",occupancy:false,privateField:"omit"}]}]});
     });
-    const get=suffix=>client("http://127.0.0.1:"+server.address().port+"/api/v1/reservation-chart/"+suffix);
+    const get=suffix=>client(origin+"/api/v1/reservation-chart/"+suffix);
     return {get,calls,state};
 }
 

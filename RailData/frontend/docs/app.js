@@ -3,21 +3,27 @@ const search = document.getElementById("findPage");
 const links = document.getElementById("links");
 const current = links.querySelector("[aria-current]");
 links.scrollTop = current.offsetTop - links.clientHeight / 2;
+const sections = Array.from(links.children, section => ({
+    section,
+    pages: Array.from(section.querySelectorAll("a"), link => ({
+        link,
+        label: link.textContent.toLowerCase(),
+    })),
+}));
 search.oninput = () => {
     const query = search.value.trim().toLowerCase().replaceAll("-", " ");
-    let matches = 0;
-    for (const section of links.children) {
+    let anyMatch = false;
+    for (const { section, pages } of sections) {
         let found = false;
-        for (const link of section.querySelectorAll("a")) {
-            link.hidden = !link.textContent.toLowerCase().includes(query);
-            if (!link.hidden) {
-                found = true;
-                matches++;
-            }
+        for (const { link, label } of pages) {
+            const matches = label.includes(query);
+            if (link.hidden === matches) link.hidden = !matches;
+            if (matches) found = true;
         }
-        section.hidden = !found;
+        if (section.hidden === found) section.hidden = !found;
+        if (found) anyMatch = true;
     }
-    document.getElementById("noMatches").hidden = matches > 0;
+    document.getElementById("noMatches").hidden = anyMatch;
 };
 for (const block of document.querySelectorAll("[data-example]")) {
     block.textContent = block.textContent.replace("http://127.0.0.1:3000",location.origin);

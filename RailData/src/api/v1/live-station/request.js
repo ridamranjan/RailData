@@ -1,4 +1,5 @@
 "use strict";
+const { offsetMinutes } = require("../../../common/time");
 
 const response=require("./response");
 const {ApiError}=require("../../../common/error");
@@ -14,7 +15,7 @@ function inWindow(train,fetched,now,duration) {
     if (!clock) return false;
     const [h,m]=clock.split(":").map(Number);
     const origin=Math.floor(fetched/60000);
-    const offset=(h*60+m-(origin+330)%1440+1440)%1440;
+    const offset=(h*60+m-(origin+offsetMinutes)%1440+1440)%1440;
     const ahead=origin+offset-Math.floor(now/60000);
     return offset<=480 && ahead>=0 && ahead<=duration;
 }

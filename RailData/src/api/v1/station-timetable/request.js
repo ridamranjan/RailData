@@ -1,4 +1,5 @@
 "use strict";
+const { istDate } = require("../../../common/time");
 
 const { load } = require("cheerio");
 const { ApiError } = require("../../../common/error");
@@ -23,7 +24,7 @@ function response(station,label,rows) {
 }
 
 function journeyDate(date) {
-    const today = new Date(Date.now()+330*60000).toISOString().slice(0,10);
+    const today = istDate();
     date ??= today;
     const time = Date.parse(date);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(time) ||
@@ -57,7 +58,7 @@ async function cached(input,{date,signal,provider,databaseFile,entry}) {
     const weekly = key === "etrain" || key === "confirmtkt";
     if (key !== "ntes" && !boards.has(key)) throw new ApiError("BAD_REQUEST");
     if (weekly && date != null) throw new ApiError("INVALID_DATE");
-    const today = new Date(Date.now()+330*60000).toISOString().slice(0,10);
+    const today = istDate();
     if (!weekly) date ??= today;
     if (key === "railtribe" && date < today) throw new ApiError("INVALID_DATE");
     const day = weekly ? "weekly schedule" : journeyDate(date);
@@ -106,8 +107,10 @@ const providers = ["NTES","RailTribe","eTrain","ConfirmTKT"];
 
 function merge(base,others) {
     for (const result of others) {
+        // A train can call twice. Keep provider order when matching compatible times.
+        const byNumber = Map.groupBy(result.data.trains, train => train.trainNo);
         for (const row of base.data.trains) {
-            const match = result.data.trains.find(candidate=>candidate.trainNo === row.trainNo &&
+            const match = byNumber.get(row.trainNo)?.find(candidate =>
                 ((row.arrival && row.arrival === candidate.arrival) ||
                  (row.departure && row.departure === candidate.departure)) &&
                 ["arrival","departure","source","destination"].every(key=>
@@ -123,7 +126,7 @@ module.exports = async function timetable(input,{date,signal,provider="NTES",pro
     if (!["sequential","consensus"].includes(mode)) return cached(input,{date,signal,provider,databaseFile});
     if (typeof input !== "string" || !/^[A-Za-z][A-Za-z0-9]{0,4}$/.test(input)) throw new ApiError("INVALID_STATION_CODE");
     journeyDate(date);
-    const today = new Date(Date.now()+330*60000).toISOString().slice(0,10);
+    const today = istDate();
     const dated = date && date < today ? ["NTES"] : providers.slice(0,2);
     const attempt = async name=>{
         const start = performance.now();

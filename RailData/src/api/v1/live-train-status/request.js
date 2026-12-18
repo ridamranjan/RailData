@@ -1,4 +1,5 @@
 "use strict";
+const { istDate } = require("../../../common/time");
 
 const {ApiError,formatError}=require("../../../common/error");
 const adapters=new Map([
@@ -37,7 +38,7 @@ function normalize(run,provider,trainNo,journeyDate) {
 
 async function request(trainNo,{date,databaseFile,provider="NTES",signal,providerLog=[],now=Date.now(),sources=adapters}={}) {
     if (!/^\d{5}$/.test(trainNo) || trainNo==="00000") throw new ApiError("INVALID_TRAIN_NUMBER");
-    const today=new Date(now+19800000).toISOString().slice(0,10);
+    const today=istDate(now);
     const dated=date!==undefined;
     date ??= today;
     const days=(Date.parse(today)-Date.parse(date))/86400000;
@@ -61,9 +62,10 @@ async function request(trainNo,{date,databaseFile,provider="NTES",signal,provide
             entry.status=formatError(error).status;
             if (entry.status===500) {
                 entry.status=503;
-                error=new ApiError("SERVICE_UNAVAILABLE");
+                failure=new ApiError("SERVICE_UNAVAILABLE");
+            } else if (!failure || entry.status!==404) {
+                failure=error;
             }
-            if (!failure || entry.status!==404) failure=error;
         } finally {
             entry.duration=performance.now()-start;
         }

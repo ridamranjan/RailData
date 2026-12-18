@@ -1,7 +1,7 @@
 "use strict";
 const test=require("node:test");
 const assert=require("node:assert/strict");
-const createServer=require("../../../../src/server");
+const startTestServer = require("../../../../test-support/server");
 const request=require("../../../../src/api/v1/train-fare/request");
 const {parse}=require("../../../../src/common/provider/IndianRailways/fare");
 const {today}=require("../../../../src/refresh");
@@ -26,11 +26,8 @@ function provider(t,captcha="0") {
 }
 
 test("fare HTTP validates parameters, uses official labels and bills only successful quotes",async t=>{
-    const server=createServer({databaseFile:":memory:"});
-    await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
-    t.after(()=>new Promise(resolve=>server.close(resolve)));
-    const client=globalThis.fetch;
-    const get=path=>client("http://127.0.0.1:"+server.address().port+"/api/v1/train-fare/"+path);
+    const { origin, client } = await startTestServer(t);
+    const get=path=>client(origin+"/api/v1/train-fare/"+path);
     const calls=provider(t);
     for(const path of ["00000/HWH/GHY?class=3A","01234/123/GHY?class=3A","01234/HWH/hwh?class=SL",
         "01234/HWH/GHY","01234/HWH/GHY?class=ZZ","01234/HWH/GHY?class=SL&quota=XX",
@@ -56,7 +53,7 @@ test("fare HTTP validates parameters, uses official labels and bills only succes
     assert.deepEqual(calls,[{inputCaptcha:"",trainNo:"01234 - TEST EXPRESS",inputPage:"FARE",
         dt:today().split("-").reverse().join("-"),sourceStation:"HOWRAH JN - HWH",
         destinationStation:"GUWAHATI - GHY",classc:"3A",quota:"GN",language:"en"}]);
-    const logs=await (await client("http://127.0.0.1:"+server.address().port+"/logs/data")).json();
+    const logs=await (await client(origin+"/logs/data")).json();
     assert.equal(logs.reduce((sum,row)=>sum+row.requestCount,0),1);
 });
 

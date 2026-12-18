@@ -26,11 +26,11 @@ function fixture() {
         ]});
         let tick;
         runInNewContext(script,{
-            document,window:{addEventListener(){}},Date:Clock,performance,AbortController,AbortSignal,
+            RailTime:require("../../src/common/time"),document,window:{addEventListener(){}},Date:Clock,performance,AbortController,AbortSignal,
             setInterval:fn=>{tick=fn;},
             localStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)},
             fetch:async path=>{
-                if (path==="/logs/data") return Response.json(logs);
+                if (path==="/health/recent") return Response.json(logs);
                 requests.push(path);
                 return Response.json({success,data:{}},{status:success?200:503});
             }
@@ -39,6 +39,23 @@ function fixture() {
     }
     return {openPage,requests,logs,advance:ms=>{now+=ms;},fail:()=>{success=false;}};
 }
+
+test("Health only receives recent successes and server failures in newest-first order", t => {
+    const logs = require("../../src/monitoring/logs")(":memory:");
+    t.after(logs.close);
+    let now = Date.parse("2026-12-18T00:00:00Z");
+    t.mock.method(Date, "now", () => now);
+    logs.record("/expired", 200, 1);
+    now += 86400000;
+    logs.record("/request/Fallback/12345", 200, 2, [{ provider: "NTES" }]);
+    logs.record("/invalid", 400, 3);
+    logs.record("/offline", 503, 4);
+    assert.deepEqual(JSON.parse(JSON.stringify(logs.recent())), [
+        { time: now, path: "/offline", status: 503, duration: 4 },
+        { time: now, path: "/request/Seqential/12345", status: 200, duration: 2 },
+    ]);
+    assert.equal(logs.read().length, 4);
+});
 
 test("Health restores completed results before loading recent request logs",async()=>{
     const {openPage,logs,fail}=fixture();

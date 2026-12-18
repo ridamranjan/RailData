@@ -1,10 +1,10 @@
 "use strict";
 
 const {setTimeout: wait} = require("node:timers/promises");
-const {formatError} = require("./common/error");
-const {codes} = require("./common/stations/database");
-const timetable = require("./api/v1/station-timetable/request");
-const {today,cli} = require("./refresh");
+const {formatError} = require("../common/error");
+const {codes} = require("../common/stations/database");
+const timetable = require("../api/v1/station-timetable/request");
+const {today,cli} = require("../refresh");
 
 async function sync(progress=()=>{}, date=today(), {
     directoryFile, databaseFile, lookup=timetable, delay=wait

@@ -1,7 +1,7 @@
 "use strict";
 
-const { ApiError } = require("../../../common/error");
-const week = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
+const { ApiError } = require("../error");
+const { runningDays } = require("./running-days");
 
 function check(condition) {
     if (!condition) throw new ApiError("SERVICE_UNAVAILABLE");
@@ -12,18 +12,7 @@ function minutes(value) {
     return Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
 }
 
-// The first bit is Monday. A missing or unfamiliar pattern stays unknown.
-function runningDays(value) {
-    if (!value) return null;
-    const text = String(value).trim().toUpperCase();
-    if (/^[01]{7}$/.test(text)) return text;
-    if (text === "DAILY") return "1111111";
-    const days = text.split(/[\s,]+/).map(day => day.slice(0, 3));
-    if (!days.every(day => week.includes(day))) return null;
-    return week.map(day => days.includes(day) ? "1" : "0").join("");
-}
-
-module.exports = function normalize(schedule, trainNumber = schedule?.trainNumber) {
+function normalize(schedule, trainNumber = schedule?.trainNumber) {
     check(schedule?.trainNumber === trainNumber && /^\d{5}$/.test(trainNumber));
     check(schedule.trainName?.trim() && schedule.stops?.length >= 2);
     const days = runningDays(schedule.runningDays);
@@ -50,15 +39,20 @@ module.exports = function normalize(schedule, trainNumber = schedule?.trainNumbe
         previousDistance = stop.distanceKm;
         const platform = Number(stop.platform);
         return {
-            stnCode: stop.code, stnName: stop.name.trim().toUpperCase(),
-            arrival: stop.arrival ?? "--", departure: stop.departure ?? "--",
-            halt: halt + " min", haltMinutes: halt,
-            distance: String(stop.distanceKm), day: String(day),
+            stnCode: stop.code,
+            stnName: stop.name.trim().toUpperCase(),
+            arrival: stop.arrival ?? "--",
+            departure: stop.departure ?? "--",
+            halt: halt + " min",
+            haltMinutes: halt,
+            distance: String(stop.distanceKm),
+            day: String(day),
             platform: Number.isInteger(platform) && platform > 0 ? platform : null,
             coordinates: { latitude: stop.latitude ?? null, longitude: stop.longitude ?? null },
-            stationNameHindi: stop.stationNameHindi ?? null, division: stop.division ?? null,
-            daysOfArrival: days === "1111111" ? "DAILY" : stop.daysOfArrival ?? null,
-            directionChangeCount: stop.directionChangeCount ?? null
+            stationNameHindi: stop.stationNameHindi ?? null,
+            division: stop.division ?? null,
+            daysOfArrival: days === "1111111" ? "DAILY" : (stop.daysOfArrival ?? null),
+            directionChangeCount: stop.directionChangeCount ?? null,
         };
     });
     const first = route[0];
@@ -66,16 +60,42 @@ module.exports = function normalize(schedule, trainNumber = schedule?.trainNumbe
     const duration = previousTime - minutes(first.departure);
     check(duration > 0);
     const trainInfo = {
-        train_no: trainNumber, train_name: schedule.trainName.trim().toUpperCase(),
-        from_stn_name: first.stnName, from_stn_code: first.stnCode,
-        to_stn_name: last.stnName, to_stn_code: last.stnCode,
-        from_time: first.departure, to_time: last.arrival,
+        train_no: trainNumber,
+        train_name: schedule.trainName.trim().toUpperCase(),
+        from_stn_name: first.stnName,
+        from_stn_code: first.stnCode,
+        to_stn_name: last.stnName,
+        to_stn_code: last.stnCode,
+        from_time: first.departure,
+        to_time: last.arrival,
         travel_time: Math.floor(duration / 60) + ":" + String(duration % 60).padStart(2, "0") + " hrs",
-        running_days: days, type: schedule.trainType?.toUpperCase() ?? null,
-        train_name_hindi: schedule.trainNameHindi ?? null, type_code: schedule.typeCode ?? null,
-        total_distance: Number(last.distance), destination_day: Number(last.day),
+        running_days: days,
+        type: schedule.trainType?.toUpperCase() ?? null,
+        train_name_hindi: schedule.trainNameHindi ?? null,
+        type_code: schedule.typeCode ?? null,
+        total_distance: Number(last.distance),
+        destination_day: Number(last.day),
         classes: [...new Set([...(schedule.reservedClasses ?? []), ...(schedule.unreservedClasses ?? [])])],
-        pantry_type: schedule.pantryType ?? null
+        pantry_type: schedule.pantryType ?? null,
     };
     return { success: true, data: { trainInfo, route } };
-};
+}
+
+// A malformed saved route cannot contribute to consensus or satisfy a sync job.
+function parseStoredSchedule(payload, trainNumber) {
+    try {
+        return normalize(JSON.parse(payload), trainNumber).data;
+    } catch (error) {
+        if (
+            error instanceof SyntaxError ||
+            error instanceof TypeError ||
+            error.code === "SERVICE_UNAVAILABLE"
+        ) {
+            return null;
+        }
+        throw error;
+    }
+}
+
+module.exports = normalize;
+module.exports.parseStoredSchedule = parseStoredSchedule;

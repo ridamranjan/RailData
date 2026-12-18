@@ -8,6 +8,7 @@ const category=/^(?:NSG[1-6]|[HS]G[1-3]|A1|[A-F])$/i;
 let cache;
 
 function clean(value) {
+    // eslint-disable-next-line no-control-regex -- Profile fields must be free of C0 controls.
     if (typeof value!=="string" || /[\x00-\x1f]/.test(value)) return null;
     const s=value.trim();
     return s.length<=160 && /\p{L}/u.test(s) && /^[\p{L}\p{M}\d .,'’()/&-]+$/u.test(s)

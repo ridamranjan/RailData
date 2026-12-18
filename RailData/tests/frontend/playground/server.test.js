@@ -2,7 +2,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const createServer = require("../../../src/server");
+const startTestServer = require("../../../test-support/server");
 const { load } = require("cheerio");
 const request = require("../../../src/api/v1/train-information/request");
 const { available, matchesEndpoint } = require("../../../frontend/playground/app");
@@ -15,7 +15,7 @@ const { readdirSync } = require("node:fs");
 const { join } = require("node:path");
 
 test("health probes use recent Indian journey dates across midnight and year boundaries",()=>{
-    const {checks}=require("../../../src/health")(Date.parse("2026-12-31T18:30:00Z"));
+    const {checks}=require("../../../src/monitoring/health")(Date.parse("2026-12-31T18:30:00Z"));
     const paths=checks.map(check=>check.path);
     assert.ok(paths.includes("/api/v1/coach-layout/request/NTES/12345?date=2026-12-31"));
     assert.ok(paths.includes("/api/v1/live-train-status/request/RailYatri/12345?date=2026-12-31"));
@@ -24,22 +24,35 @@ test("health probes use recent Indian journey dates across midnight and year bou
 });
 
 test("playground serves local assets and exposes registered providers only", async t => {
-    const server = createServer({ databaseFile: ":memory:" });
-    t.after(() => server.close());
-    await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-    const get = path => fetch("http://127.0.0.1:" + server.address().port + path);
+    const { client, origin } = await startTestServer(t);
+    const get = path => client(origin + path);
     const page = await get("/playground");
     assert.equal(page.status, 200);
     const $ = load(await page.text());
     assert.deepEqual($("#provider input[type=radio]").toArray().map(o => $(o).val()).sort(),
         [...request.providers].sort());
     assert.equal(new Set($("#provider [data-icon]").toArray().map(o=>$(o).attr("data-icon"))).size,request.providers.length);
+    assert.equal($('[src="/playground/leaflet.js"], [href="/playground/leaflet.css"]').length, 0);
+    const scripts = $("script[src]").map((_, script) => $(script).attr("src")).get();
+    for (const name of ["comparison", "previews", "live-map"]) {
+        const path = "/playground/" + name + ".js";
+        assert.ok(scripts.includes(path) && scripts.indexOf(path) < scripts.indexOf("/playground/app.js"));
+        assert.equal((await get(path)).status, 200);
+    }
     const endpoints = $("#endpoint option").toArray().map(o=>$(o).val());
+    const modes = JSON.parse($("#endpointModes").text());
+    assert.deepEqual(Object.keys(modes).sort(), [...endpoints].sort());
+    for (const endpoint of endpoints) {
+        for (const mode of ["request", "combined", "seqential", "layout", "database"]) {
+            assert.equal(modes[endpoint].includes(mode), available(endpoint, mode), endpoint + "/" + mode);
+        }
+    }
     const folders = readdirSync(join(__dirname,"../../../src/api/v1"),{withFileTypes:true})
         .filter(entry=>entry.isDirectory()).map(entry=>entry.name);
     const testFolders = readdirSync(join(__dirname,"../../api/v1"),{withFileTypes:true})
         .filter(entry=>entry.isDirectory()).map(entry=>entry.name);
     assert.equal(endpoints.length,25);
+    assert.equal(new Set(endpoints).size, endpoints.length, "Each example needs a unique endpoint");
     for (const query of ["diverted-trains","rescheduled trains"]) {
         assert.ok(matchesEndpoint("cancelled-trains",query,$("#endpoint option[value=cancelled-trains]").attr("data-alias")));
     }
@@ -112,7 +125,7 @@ test("playground serves local assets and exposes registered providers only", asy
     assert.equal($("dialog#codeMenu").length, 0);
     for (const [path, type] of [
         ["/", "text/html"], ["/playground/", "text/html"],
-        [$("script").attr("src"), "text/javascript"],
+        [$("script").attr("src"), "text/javascript"], ["/time.js", "text/javascript"],
         [$("link[rel=stylesheet]").attr("href"), "text/css"], ["/playground/train.svg", "image/svg+xml"],
         ["/logs","text/html"], ["/api-docs","text/html"], ["/logo.svg","image/svg+xml"]
     ]) {
@@ -132,10 +145,8 @@ test("playground serves local assets and exposes registered providers only", asy
 });
 
 test("docs link every catalog entry and distinguish implemented operations", async t => {
-    const server = createServer({ databaseFile: ":memory:" });
-    t.after(() => server.close());
-    await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-    const get = path => fetch("http://127.0.0.1:" + server.address().port + path);
+    const { client, origin } = await startTestServer(t);
+    const get = path => client(origin + path);
     const home = load(await (await get("/docs")).text());
     const playground = load(await (await get("/playground")).text());
     const paths = home("#links a").toArray().map(a=>home(a).attr("href"));
@@ -149,6 +160,7 @@ test("docs link every catalog entry and distinguish implemented operations", asy
         assert.equal(res.status,200,path);
         const $ = load(await res.text());
         const active = $('#links a[aria-current="page"]');
+        assert.equal(active.length, 1, path);
         assert.equal(active.attr("href"),path);
         const badge = active.find("b").text();
         const action = $('article a:contains("Try in Playground")');
@@ -342,7 +354,12 @@ test("docs link every catalog entry and distinguish implemented operations", asy
     assert.equal((await get("/docs/train-directory")).status,404);
     assert.equal((await get("/api-docs/train-directory")).status,404);
     assert.ok(!paths.includes("/api-docs/train-directory"));
-    assert.equal((await get("/docs/train-information/request")).status,200);
+    const canonical = await (await get("/api-docs/train-information")).text();
+    for (const alias of ["/docs/train-information/request", "/api-docs/train-information/request/", "/docs/train-information/"]) {
+        const response = await get(alias);
+        assert.equal(response.status, 200, alias);
+        assert.equal(await response.text(), canonical, alias);
+    }
     assert.deepEqual(await (await get("/logs/data")).json(),[]);
 });
 

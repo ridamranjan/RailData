@@ -7,7 +7,7 @@ const { join } = require("node:path");
 const { tmpdir } = require("node:os");
 const createServer = require("../../../../src/server");
 const db = require("../../../../src/common/trains/database");
-const {sync,enrich} = require("../../../../src/sync-trains");
+const {sync,enrich} = require("../../../../src/sync/trains");
 const request = require("../../../../src/api/v1/trains-by-name/request");
 
 function setup(t) {

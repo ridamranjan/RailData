@@ -1,4 +1,5 @@
 "use strict";
+const { istTimestamp } = require("../../../common/time");
 const {join,dirname} = require("node:path");
 const {DatabaseSync} = require("node:sqlite");
 const file = join(__dirname,"../../../../database/ntes-exceptions.sqlite");
@@ -65,7 +66,7 @@ function normalize(r,lookup=station) {
     const primary = fallback[r.status];
     if (primary && !events.some(e=>e.status===primary)) events.push({status:primary,message:r.message});
     const journeyDate = r.start_date.split("-").reverse().join("-");
-    const checked = new Date(Date.parse(r.checked_at)+330*60000).toISOString();
+    const checked = istTimestamp(Date.parse(r.checked_at));
     const base = {trainNo:r.train_no,trainName:r.train_name,journeyDate,
         route:{source:lookup(r.source),destination:lookup(r.destination)},trainType:null,
         reportedAt:checked.slice(0,10).split("-").reverse().join("-")+" "+checked.slice(11,19)+" IST",
