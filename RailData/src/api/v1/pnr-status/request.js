@@ -7,6 +7,7 @@ const mmt=require("../../../common/provider/MMT/pnr");
 const railMitra=require("../../../common/provider/RailMitra/pnr");
 const paytm=require("../../../common/provider/PaytmTickets/pnr");
 const redBus=require("../../../common/provider/redBus/pnr");
+const consensus=require("./consensus");
 // Median successful lookup times in ms: 1252, 1254, 1687, 2303, 2890, 3956, 3978.
 const sequentialOrder=["ConfirmTKT","MMT","RailMitra","PaytmTickets","eRail","IndianRailways","redBus"];
 const fail=code=>{throw new ApiError(code)};
@@ -144,25 +145,42 @@ module.exports=function createPnr({answerChallenge,openSocket}={}) {
         const {pnr}=input;
         if (typeof pnr!=="string" || !/^[1-9]\d{9}$/.test(pnr)) fail("INVALID_PNR");
         const provider=req.url.split("/").pop();
-        if (provider!=="Sequential" && !providers.has(provider)) fail("NOT_FOUND");
+        const combined=provider==="Consensus";
+        if (!combined && provider!=="Sequential" && !providers.has(provider)) fail("NOT_FOUND");
         const sequential=provider==="Sequential";
         const attempts=sequential
             ? [...sequentialOrder].sort((a,b)=>estimate(a)-estimate(b))
             : [provider];
         let failure;
-        for (const [index,name] of attempts.entries()) {
+        async function lookup(name) {
             signal.throwIfAborted();
-            if (sequential) res.setHeader("X-API-Usage",String(index+1));
             const start=performance.now();
+            const result=await providers.get(name)(pnr,signal);
+            signal.throwIfAborted();
+            latency.set(name,performance.now()-start);
+            return result;
+        }
+        if (combined) {
+            signal.throwIfAborted();
+            res.setHeader("X-API-Usage",String(providers.size));
+            const results=await Promise.allSettled(sequentialOrder.map(lookup));
+            signal.throwIfAborted();
+            const rows=results.filter(r=>r.status==="fulfilled").map(r=>r.value.data);
+            if (rows.length) return consensus(rows,pnr);
+            failure=(results.find(r=>r.reason.code!=="NOT_FOUND") ?? results[0]).reason;
+        } else for (const [index,name] of attempts.entries()) {
+            if (sequential) res.setHeader("X-API-Usage",String(index+1));
             try {
-                const result=await providers.get(name)(pnr,signal);
-                latency.set(name,performance.now()-start);
+                const result=await lookup(name);
                 if (!sequential) res.setHeader("X-API-Usage","1");
                 return result;
             } catch (error) {
                 signal.throwIfAborted();
                 if (!failure || failure.code==="NOT_FOUND") failure=error;
             }
+        }
+        if (failure instanceof ApiError && failure.code==="NOT_FOUND") {
+            res.setHeader("X-PNR-Result","not-found");
         }
         throw failure;
     };

@@ -82,7 +82,7 @@ function createTrainServer({ databaseFile, refreshManager, autoMapSync=false } =
         try {
             const path = req.url.split("?")[0];
             if (/^\/api\/v1\/pnr-status(?:\/.*)?$/.test(path)) {
-                if (!/^\/api\/v1\/pnr-status\/request\/(?:IndianRailways|redBus|ConfirmTKT|eRail|MMT|RailMitra|PaytmTickets|Sequential)$/.test(path)) {
+                if (!/^\/api\/v1\/pnr-status\/request\/(?:IndianRailways|redBus|ConfirmTKT|eRail|MMT|RailMitra|PaytmTickets|Sequential|Consensus)$/.test(path)) {
                     res.setHeader("Cache-Control","private, no-store");
                     throw new ApiError("NOT_FOUND");
                 }

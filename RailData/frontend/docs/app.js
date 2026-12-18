@@ -66,7 +66,7 @@ for (const button of providerButtons) {
         }
         for (const choice of providerButtons) choice.setAttribute("aria-pressed",String(choice === button));
         for (const block of document.querySelectorAll("#docRoute, [data-example]")) {
-            block.textContent = block.textContent.replace(/\/request\/[^/]+\//, "/request/" + provider + "/");
+            block.textContent = block.textContent.replace(/\/request\/[A-Za-z0-9]+/, "/request/" + provider);
         }
         const action = document.getElementById("tryProvider");
         const url = new URL(action.href);

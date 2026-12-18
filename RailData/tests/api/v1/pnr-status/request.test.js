@@ -31,6 +31,33 @@ test("removed and unavailable PNR routes never contact a provider or record a PN
     assert.deepEqual(await logs(),[]);
 });
 
+test("only explicit missing bookings carry the negative probe result",async t=>{
+    const {post,mock}=await fixture(t);
+    const payload={pnr:"1234567890"};
+    mock.mock.mockImplementation(async url=>{
+        switch (new URL(url).hostname) {
+            case "www.redbus.in":
+                return Response.json({errorcode:"111",errormsg:"PNR Number doesn't exist"});
+            case "tickets.paytm.com":
+                return new Response('{"pnrStatusData":null,"pnrStatusError":{"error":"Flushed Pnr Or Pnr Not Yet Generated"}}');
+            case "www.railmitra.com":
+                return new Response(null,{status:302});
+            default:
+                return Response.json({});
+        }
+    });
+    for (const provider of ["redBus","PaytmTickets"]) {
+        const response=await post(payload,"/request/"+provider);
+        assert.equal(response.status,404);
+        assert.equal(response.headers.get("X-PNR-Result"),"not-found");
+    }
+    for (const provider of ["RailMitra","MMT","Unknown"]) {
+        const response=await post(payload,"/request/"+provider);
+        assert.equal(response.status,provider==="Unknown"?404:503);
+        assert.equal(response.headers.get("X-PNR-Result"),null);
+    }
+});
+
 test("redBus route requires POST and validates input before provider access",async t=>{
     const {get,post,mock,logs}=await fixture(t);
     assert.equal((await get()).status,405);
@@ -47,6 +74,61 @@ test("mismatched booking responses and leaked identifiers are discarded",()=>{
     const raw={trainNumber:"12345",passengerList:[{currentStatus:"CNF"}]};
     for (const result of [raw,{...raw,pnrNumber:synthetic,trainName:synthetic}])
         assert.throws(()=>normalize(result,synthetic),{code:"SERVICE_UNAVAILABLE"});
+});
+
+test("Consensus charges all seven attempts and combines matching results privately",async t=>{
+    const {post,mock,logs}=await fixture(t);
+    mock.mock.mockImplementation(async url=>{
+        switch (new URL(url).hostname) {
+            case "api.confirmtkt.com":
+                return Response.json({Pnr:synthetic,TrainNo:"12345",Doj:"18-12-2026",
+                    PassengerStatus:[{BookingStatus:"RAC/7",CurrentStatus:"CNF"}]});
+            case "www.redbus.in":
+                return Response.json({pnrNo:synthetic,trainNo:"12345",srcCode:"HWH",
+                    passengers:[{currentStatus:"Confirm",coach:"B1",berthNo:24}]});
+            default:
+                return new Response(null,{status:503});
+        }
+    });
+    const res=await post({pnr:synthetic},"/request/Consensus");
+    assert.equal(res.status,200);
+    assert.equal(res.headers.get("x-api-usage"),"7");
+    assert.match(res.headers.get("cache-control"),/no-store/);
+    assert.equal(mock.mock.callCount(),7);
+    const {data}=await res.json();
+    assert.equal(data.provider,"Consensus");
+    assert.deepEqual(data.providers,["ConfirmTKT","redBus"]);
+    assert.equal(data.journeyDate,"2026-12-18");
+    assert.equal(data.from,"HWH");
+    assert.equal(data.passengers[0].booking.berthNo,7);
+    assert.deepEqual(data.passengers[0].current,{status:"CNF",coach:"B1",berthNo:24,berthType:null,disputed:false});
+    assert.deepEqual(await logs(),[]);
+});
+
+test("Consensus handles conflicting statuses and excludes unrelated journeys",()=>{
+    const combine=require("../../../../src/api/v1/pnr-status/consensus");
+    const {confirmTktPnr,redBusPnr,eRailPnr}=require("../../../../src/docs").exampleData;
+    const first=confirmTktPnr.data;
+    const other={...redBusPnr.data,passengers:[{currentStatus:"RAC/9"}]};
+    const third=eRailPnr.data;
+    const result=rows=>combine(rows,first.pnr).data.passengers[0].current;
+    assert.equal(result([first]).status,"CNF");
+    assert.equal(result([first,other]).status,null);
+    assert.equal(result([first,other,third]).status,"CNF");
+    assert.equal(result([first,other,third]).disputed,true);
+    assert.equal(result([first,third,{...other,trainNo:"54321"}]).disputed,false);
+    assert.throws(()=>result([first,{...other,journeyDate:"2026-12-19"}]),{code:"CONFLICT"});
+    assert.throws(()=>result([first,{...other,passengers:[...other.passengers,...other.passengers]}]),{code:"CONFLICT"});
+});
+
+test("Consensus exposes the upstream HTTP error when every provider fails",async t=>{
+    const {post,mock}=await fixture(t);
+    mock.mock.mockImplementation(async()=>new Response(null,{status:503}));
+    const response=await post({pnr:synthetic},"/request/Consensus");
+    assert.equal(response.status,502);
+    assert.equal((await response.json()).error.code,"UPSTREAM_HTTP_ERROR");
+    assert.equal(response.headers.get("x-api-usage"),"7");
+    assert.equal(response.headers.get("x-pnr-result"),null);
 });
 
 test("Sequential falls back to Indian Railways and completes its server CAPTCHA",async t=>{
@@ -285,7 +367,7 @@ test("new PNR providers preserve their formats and omit upstream passenger names
         const request=new URL(url);
         hosts.push(request.hostname);
         assert.equal(options.cache,"no-store");
-        assert.equal(options.redirect,"error");
+        assert.equal(options.redirect,request.hostname==="www.railmitra.com"?"manual":"error");
         switch (request.hostname) {
             case "api.confirmtkt.com":
                 assert.equal(request.pathname,"/api/pnr/status/"+synthetic);

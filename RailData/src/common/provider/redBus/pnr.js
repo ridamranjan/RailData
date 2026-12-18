@@ -24,7 +24,10 @@ module.exports = async function requestPnr(pnr, {signal} = {}) {
         timeoutMs: 5000,
         signal
     });
-    if (String(response?.errorcode) === "712") throw new ApiError("NOT_FOUND");
+    if (String(response?.errorcode) === "712" ||
+        (String(response?.errorcode) === "111" && /doesn't exist|flushed/i.test(response.errormsg || response.detailedmsg))) {
+        throw new ApiError("NOT_FOUND");
+    }
 
     const data = response?.data ?? response;
     if (String(data?.pnrNo ?? data?.pnrNumber) !== pnr) throw new ApiError("SERVICE_UNAVAILABLE");

@@ -60,8 +60,12 @@
             const response=await fetch(path,options);
             const body=await response.json().catch(()=>null);
             signal.throwIfAborted();
-            const ok=response.ok && body?.success===true && body.data!==null && typeof body.data==="object";
-            display(check,ok?"pass":"fail",response.status+(ok?" OK":" Failed"),performance.now()-start,Date.now());
+            const noBooking=check.slug==="pnr-status" && check.body.pnr==="1234567890" &&
+                response.status===404 && response.headers.get("X-PNR-Result")==="not-found" &&
+                body?.error?.code==="NOT_FOUND";
+            const ok=noBooking || (response.ok && body?.success===true && body.data!==null && typeof body.data==="object");
+            const label=noBooking?"404 No booking":response.status+(ok?" OK":" Failed");
+            display(check,ok?"pass":"fail",label,performance.now()-start,Date.now());
             check.result.title=body?.error?.message || path;
         } catch(error) {
             if (signal.aborted) {

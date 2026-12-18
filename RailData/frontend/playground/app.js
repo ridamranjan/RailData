@@ -97,7 +97,7 @@ function compareRows(records, route, byNumber = false) {
 }
 
 function available(endpoint, mode, version = "v1") {
-    return version === "v1" && (endpoint==="live-train-map" && mode==="request" || endpoint==="pnr-status" && mode==="seqential" || endpoint==="coach-layout" && mode==="layout" || endpoint==="live-train-status" && ["request","seqential"].includes(mode)
+    return version === "v1" && (endpoint==="live-train-map" && mode==="request" || endpoint==="pnr-status" && ["combined","seqential"].includes(mode) || endpoint==="coach-layout" && mode==="layout" || endpoint==="live-train-status" && ["request","seqential"].includes(mode)
         || ["pnr-status","reservation-chart","seat-availability","train-fare","fog-affected-trains","cancelled-trains","stations-by-name","train-autocomplete","station-autocomplete","station-amenities","live-station","station-by-code","station-location-on-map","station-timetable"].includes(endpoint) && mode === "request"
         || ["train-information","station-timetable"].includes(endpoint) && ["combined","seqential","request"].includes(mode)
         || ["coach-layout","average-train-delay","train-history","train-by-number","trains-by-name","trains-by-category","trains-between-stations","station-routes"].includes(endpoint) && mode === "request");
@@ -318,7 +318,7 @@ function tabs(id, update) {
 const { mode, source } = $("form").elements;
 const providers = Array.from(source,radio=>radio.value);
 const version = () => $("endpointVersion").querySelector("input:checked")?.value ?? "";
-const canRun = () => (!pnrSelected() || mode.value==="seqential" || !!pnrProvider()) && (!reportSelected() || !!$("savedDate").value) && available($("endpoint").value, mode.value, version());
+const canRun = () => (!pnrSelected() || mode.value!=="request" || !!pnrProvider()) && (!reportSelected() || !!$("savedDate").value) && available($("endpoint").value, mode.value, version());
 const search = $("endpointSearch");
 const list = $("endpointList");
 const select = $("endpoint");
@@ -523,7 +523,7 @@ $("historyDate").value = saved.historyDate ?? (preset.get("endpoint")==="train-h
 const dailyReport = slug=>["fog-affected-trains","cancelled-trains"].includes(slug);
 const reportSelected = ()=>dailyReport(select.value);
 function endpoint() {
-    if (pnrSelected()) return "/api/v1/pnr-status/request/"+(mode.value==="seqential" ? "Sequential" : pnrProvider() ?? ":provider");
+    if (pnrSelected()) return "/api/v1/pnr-status/request/"+(mode.value==="combined" ? "Consensus" : mode.value==="seqential" ? "Sequential" : pnrProvider() ?? ":provider");
     if (chartSelected()) {
         const params=new URLSearchParams();
         for (const [key,id] of Object.entries(chartInputs))
@@ -636,10 +636,10 @@ function refresh() {
     $("liveDate").max=new Date(indiaNow).toISOString().slice(0,10);
     $("liveDate").min=new Date(indiaNow-4*86400000).toISOString().slice(0,10);
     $("boardField").hidden = !timetable || mode.value !== "request";
-    $("endpointType").querySelector('[value="combined"] + span').lastChild.textContent = timetable ? "Consensus" : "Combined";
+    $("endpointType").querySelector('[value="combined"] + span').lastChild.textContent = timetable || pnrSelected() ? "Consensus" : "Combined";
     $("endpointType").querySelector('[value="seqential"] + span').lastChild.textContent = pnrSelected() || timetable || liveSelected() ? "Sequential" : "Seqential";
     const yesterday = $("journeyDate").value && $("journeyDate").value < new Date(Date.now()+330*60000).toISOString().slice(0,10);
-    $("combinedUsage").lastChild.textContent = timetable ? "Consensus · "+(yesterday ? 3 : 4)+"× API usage" : "Consensus · 5x API Usage";
+    $("combinedUsage").lastChild.textContent = pnrSelected() ? "Consensus · 7× API usage" : timetable ? "Consensus · "+(yesterday ? 3 : 4)+"× API usage" : "Consensus · 5x API Usage";
     $("historyField").hidden = !isHistory();
     $("historyDate").disabled = !isHistory() || !!controller;
     $("historyDate").max = new Date(Date.now()+330*60000).toISOString().slice(0,10);
@@ -667,9 +667,9 @@ function refresh() {
     $("suggestField").hidden = !suggesting() || stationSearch();
     $("suggestQuery").disabled = !suggesting() || stationSearch() || !!controller;
     const combined = $("endpointType").querySelector('[value="combined"]');
-    combined.closest("label").hidden = individual || liveSelected();
+    combined.closest("label").hidden = !available(select.value,"combined");
     $("endpointType").querySelector('[value="seqential"]').closest("label").hidden = !available(select.value,"seqential");
-    if (((individual || liveSelected()) && mode.value === "combined") || (mode.value === "seqential" && !available(select.value,"seqential"))) mode.value = "request";
+    if ((!available(select.value,"combined") && mode.value === "combined") || (mode.value === "seqential" && !available(select.value,"seqential"))) mode.value = "request";
     const versions = [...$("endpointVersion").querySelectorAll("input")].filter(radio=>{
         const supported = available(select.value, mode.value, radio.value);
         radio.closest("label").hidden = !supported;
@@ -943,7 +943,8 @@ function render() {
         }
         box.append(el("h3",d.trainNo+" · "+(d.trainName||"Train")),el("p",[d.provider,d.journeyDate,d.class,d.chartStatus].filter(Boolean).join(" · ")),
             el("p",(d.boardingStation||d.from||"—")+" → "+(d.reservationUpto||d.to||"—")));
-        const describe=p=>[p.status,p.coach,p.berthNo,p.berthType].filter(Boolean).join(" · ")||"—";
+        if (d.provider==="Consensus") box.append(el("p","Sources · "+d.providers.join(", ")));
+        const describe=p=>[p.status,p.coach,p.berthNo,p.berthType,p.disputed && "Providers disagree"].filter(Boolean).join(" · ")||"—";
         for (const p of d.passengers) {
             const row=el("article","","stationReport");
             row.append(el("b","Passenger "+p.number),el("span",describe(p.current)),el("small","Booked · "+describe(p.booking)));
@@ -1513,7 +1514,7 @@ function exampleCard(item, language) {
     const path = el("code",item.path,"examplePath");
     path.prepend(el("b",item.private?"POST":"GET"));
     const url = location.origin + item.path;
-    const snippet = item.private?samples.directPnr[language].replace("PROVIDER",item.provider):{
+    const snippet = item.private?samples.directPnr[language].replace("PROVIDER",item.provider).replace("http://127.0.0.1:3000",location.origin):{
         cURL:'curl -X GET "' + url + '"',
         JavaScript:'const response = await fetch("' + url + '");\nconst result = await response.json();\nconsole.log(result);',
         Python:'import requests\n\nresponse = requests.get("' + url + '", timeout=130)\nprint(response.json())'
@@ -1574,6 +1575,7 @@ function drawCode() {
             {kind:"live",private:true,provider:"ConfirmTKT",title:"ConfirmTKT",path:base+"/request/ConfirmTKT",output:samples.confirmTktPnr},
             {kind:"live",private:true,provider:"eRail",title:"eRail",path:base+"/request/eRail",output:samples.eRailPnr},
             {kind:"live",private:true,provider:"redBus",title:"redBus",path:base+"/request/redBus",output:samples.redBusPnr},
+            {kind:"combined",private:true,provider:"Consensus",title:"Consensus",path:base+"/request/Consensus",output:samples.consensusPnr},
             {kind:"seqential",private:true,provider:"Sequential",title:"Sequential · Example from ConfirmTKT",path:base+"/request/Sequential",output:samples.confirmTktPnr},
             {kind:"errors",private:true,provider:"IndianRailways",title:"Invalid PNR",path:base+"/request/IndianRailways",output:samples.pnrError});
         else if (slug==="reservation-chart") cards.push({kind:"live",title:"IRCTC · Chart excerpt",path:base+"/12345/HWH?class=3A&coach=B1",output:samples[slug]});
@@ -1603,9 +1605,9 @@ function drawCode() {
             }
             cards.push({kind:"live",title:provider,path:base+"/request/"+provider+"/"+number,output});
         }
-        if (available(slug,"seqential")) cards.push({kind:"seqential",title:timetable||live?"Sequential":"Seqential",path:base+(timetable||live?"/request/Sequential/":"/request/Seqential/")+number,output:samples[slug]});
+        if (slug!=="pnr-status" && available(slug,"seqential")) cards.push({kind:"seqential",title:timetable||live?"Sequential":"Seqential",path:base+(timetable||live?"/request/Sequential/":"/request/Seqential/")+number,output:samples[slug]});
         if (slug==="train-information") cards.push({kind:"combined",title:"Saved Consensus",path:base+"/database/Consensus/"+number,output:samples[slug]});
-        if (combined) cards.push({kind:"combined",title:"Consensus",path:base+"/request/Consensus/"+number,output:samples[slug]});
+        if (slug!=="pnr-status" && combined) cards.push({kind:"combined",title:"Consensus",path:base+"/request/Consensus/"+number,output:samples[slug]});
         if (slug!=="pnr-status" && slug === select.value && canRun() && queryInput().checkValidity()) {
             const path = endpoint();
             const current = cards.find(item=>item.path === path);

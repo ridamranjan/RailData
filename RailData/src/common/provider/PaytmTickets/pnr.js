@@ -11,6 +11,13 @@ function readGuestResult(html) {
     // The guest result is part of the site's JSON state. Parse it without executing inline scripts.
     const match = /"pnrStatusData"\s*:\s*(null|\{[\s\S]*?\})\s*,\s*"pnrStatusError"\s*:/.exec(html);
     if (!match) throw new ApiError("SERVICE_UNAVAILABLE");
+    if (match[1]==="null") {
+        const errorState=html.slice(match.index+match[0].length);
+        const message=/^\s*\{\s*"error"\s*:\s*"([^"]*)"/.exec(errorState)?.[1];
+        if (/flushed pnr|invalid pnr|pnr not (?:found|yet generated|valid)/i.test(message ?? "")) {
+            throw new ApiError("NOT_FOUND");
+        }
+    }
     try {
         return JSON.parse(match[1]);
     } catch {

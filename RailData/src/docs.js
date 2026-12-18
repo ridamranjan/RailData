@@ -127,7 +127,13 @@ const exampleData = {
     pnrError:errorResponse(new ApiError("INVALID_PNR")),
     directPnr:{
         cURL:'curl -H "Content-Type: application/json" --data-binary @- http://127.0.0.1:3000/api/v1/pnr-status/request/PROVIDER',
-        JavaScript:'const result = await fetch("/api/v1/pnr-status/request/PROVIDER", {method:"POST", headers:{"Content-Type":"application/json"}, cache:"no-store", body:JSON.stringify({pnr})});',
+        JavaScript:`async function lookupPnr(pnr) {
+    const response = await fetch("/api/v1/pnr-status/request/PROVIDER", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        cache: "no-store", body: JSON.stringify({pnr})
+    });
+    return response.json();
+}`,
         Python:`from getpass import getpass
 import requests
 result = requests.post("http://127.0.0.1:3000/api/v1/pnr-status/request/PROVIDER", json={"pnr":getpass("PNR: ")})`
@@ -278,6 +284,10 @@ result = requests.post("http://127.0.0.1:3000/api/v1/pnr-status/request/PROVIDER
         ["Provider unavailable","request/NTES/12345","SERVICE_UNAVAILABLE"]
     ].map(([title,path,code])=>({title,path,output:errorResponse(new ApiError(code))}))
 };
+exampleData.consensusPnr=require("./api/v1/pnr-status/consensus")([
+    exampleData.confirmTktPnr.data,exampleData.mmtPnr.data,exampleData.railMitraPnr.data,
+    exampleData.paytmPnr.data,exampleData.eRailPnr.data,exampleData.indianRailwaysPnr.data,exampleData.redBusPnr.data
+],exampleData.indianRailwaysPnr.data.pnr);
 function examples(path, available, slug) {
     const summary = slug !== "train-information" && available;
     const url = "http://127.0.0.1:3000" + path.replace(":layout","SL-72?seat=7").replace(":from/:to",slug==="station-routes"?"HWH/BHP?via=BWN":"HWH/GHY?via=NJP").replace(":stationCode",slug === "station-timetable" ? "ST" : "ASN").replace(":query",(exampleData[slug]?.data?.query ?? "") + "?count=10").replace(":provider",slug === "station-amenities" ? "RailDrishti" : summary ? "NTES" : "Consensus").replace(":trainNo",slug==="live-train-status"?"12010":summary && !["train-history","average-train-delay","live-train-status"].includes(slug) ? "22824" : "12345").replace(":category","rajdhani?count=10").replace(":trainName","bbs?count=10");
@@ -390,17 +400,21 @@ for (const [slug,title,suffix,description] of routes) {
     }
     if (slug==="pnr-status") {
         add(slug,title,"Trains",`<p>${description}</p>
-        <div class="routeLine"><b>POST</b> <code>${path}</code></div>
-        <a class="docAction" href="/playground?endpoint=pnr-status&amp;mode=request">Try in Playground</a>
+        <div class="routeLine"><b>POST</b> <code id="docRoute">${path}</code></div>
+        <a id="tryProvider" class="docAction" href="/playground?endpoint=pnr-status&amp;mode=request">Try in Playground</a>
         <h2>Live Provider</h2>
         <p>Indian Railways uses the same server-side CAPTCHA helper as train information. Indian Railways returns grouped train, journey, chart, booking and passenger details. redBus has its own response format at <code>/api/v1/pnr-status/request/redBus</code>. Use <code>/api/v1/pnr-status/request/eRail</code> for eRail’s live status and booking codes. MakeMyTrip, ConfirmTKT, RailMitra and Paytm Tickets also have provider-specific responses.</p>
         <p>All providers accept a ten-digit PNR string as the <code>pnr</code> field in a JSON body.</p>
         <h2>Sequential</h2><p>POST the same JSON to <code>/api/v1/pnr-status/request/Sequential</code>. RailData tries one provider at a time and returns the first successful result in its provider format. Each attempt costs one usage unit.</p>
         <p>Providers with successful lookups since startup run fastest first, based on their latest successful response time. Providers without timings follow the benchmark order by median response time (ConfirmTKT, MakeMyTrip, RailMitra, Paytm Tickets, eRail, Indian Railways, redBus).</p>
-        <p>RailData does not log or cache PNR lookups or save results. Health checks use only <code>1234567890</code> for every provider and Sequential.</p>
+        <h2>Consensus</h2><p>POST the same JSON to <code>/api/v1/pnr-status/request/Consensus</code>. All seven providers run in parallel for seven usage units. The response lists contributing providers. One matching result is enough.</p>
+        <p>RailData groups bookings by train and passenger count, then matches the journey date when available. A tie between bookings or dates returns 409. For each passenger in order, the most frequent reported status wins. Conflicting statuses set <code>disputed</code> to true. Ties and missing fields return null. If all lookups fail, a provider error takes precedence over a missing booking.</p>
+        <p>RailData does not log or cache PNR lookups or save results. Health checks use only <code>1234567890</code> for every provider, Sequential and Consensus.</p>
+        <div class="providerPills"><button data-provider="IndianRailways" aria-pressed="true">Indian Railways</button><button data-provider="Sequential" aria-pressed="false">Sequential</button><button data-provider="Consensus" aria-pressed="false">Consensus</button></div>
         <h2>Code examples</h2><div class="docTools"><button aria-pressed="true" data-lang="curl">cURL</button><button data-lang="js">JavaScript</button><button data-lang="py">Python</button><button data-copy="request">Copy</button></div>
         <pre id="curl" data-example>${exampleData.directPnr.cURL.replace("PROVIDER","IndianRailways")}</pre><pre id="js" data-example hidden>${exampleData.directPnr.JavaScript.replace("PROVIDER","IndianRailways")}</pre>
         <pre id="py" data-example hidden>${exampleData.directPnr.Python.replace("PROVIDER","IndianRailways")}</pre>
+        <h2>Consensus response</h2><pre id="consensusResponse">${JSON.stringify(exampleData.consensusPnr,null,2)}</pre>
         <h2>Indian Railways response</h2><pre id="response">${JSON.stringify(exampleData.indianRailwaysPnr,null,2)}</pre>
         <h2>Paytm Tickets response</h2><pre>${JSON.stringify(exampleData.paytmPnr,null,2)}</pre>
         <h2>ConfirmTKT response</h2><pre>${JSON.stringify(exampleData.confirmTktPnr,null,2)}</pre>

@@ -7,9 +7,19 @@ const {ApiError} = require("../../error");
 const clean = value => value.replace(/\s+/g," ").trim() || null;
 
 module.exports = async function requestPnr(pnr, {signal} = {}) {
-    const html = await fetchData("https://www.railmitra.com/pnr-status?" + new URLSearchParams({pnr}), {
-        cache:"no-store", redirect:"error", responseType:"text", timeoutMs:15000, signal
-    });
+    let html;
+    try {
+        html = await fetchData("https://www.railmitra.com/pnr-status?" + new URLSearchParams({pnr}), {
+            cache:"no-store", redirect:"manual", responseType:"text", timeoutMs:20000, signal
+        });
+    } catch (error) {
+        signal?.throwIfAborted();
+        // RailMitra redirects failed enquiries back to its form. Keep redirects blocked.
+        if (error.status>=300 && error.status<400) {
+            throw new ApiError("SERVICE_UNAVAILABLE");
+        }
+        throw error;
+    }
     const $ = load(html);
     const section = $(".pnr-result-section").first();
     const heading = section.find("div.pnr-train-info").first();

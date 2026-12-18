@@ -10,7 +10,6 @@ const samples={
     "live-train-map":"",
     "coach-layout":"/SL-72?seat=7",
     "average-train-delay":"/12345",
-    "train-history":"/12345",
     "station-routes":"/HWH/BHP?via=BWN",
     "trains-between-stations":"/HWH/GHY?via=NJP",
     "fog-affected-trains":"",
@@ -29,12 +28,13 @@ const samples={
     "train-autocomplete":"/12345?count=1"
 };
 
-function catalog() {
+function catalog(now=Date.now()) {
+    const dateAgo=days=>new Date(now+19800000-days*86400000).toISOString().slice(0,10);
     const checks=[],planned=[];
     for (const [slug,page] of pages) {
         if (page.badge==="Planned") planned.push(page.title);
         if (slug==="pnr-status") {
-            for (const provider of [...pnrProviders,"Sequential"]) {
+            for (const provider of [...pnrProviders,"Sequential","Consensus"]) {
                 checks.push({slug,title:page.title,type:provider,path:"/api/v1/pnr-status/request/"+provider,
                     method:"POST",body:{pnr:"1234567890"}});
             }
@@ -42,13 +42,16 @@ function catalog() {
         }
         if (page.badge!=="GET") continue;
         const add=(type,suffix)=>checks.push({slug,title:page.title,type,path:"/api/v1/"+slug+suffix});
-        if (slug==="coach-layout") {
+        // Use recent runs of daily 12345 so checks also work before today's departure.
+        if (slug==="train-history") {
+            add("Default","/12345?date="+dateAgo(3));
+        } else if (slug==="coach-layout") {
             add("Seat map",samples[slug]);
             for (const name of require("./api/v1/coach-layout/live").providers)
-                add("Live · "+name,"/request/"+name+"/12010");
+                add("Live · "+name,"/request/"+name+(name==="NTES"?"/12345?date="+dateAgo(1):"/12010"));
         } else if (slug==="live-train-status") {
             for (const provider of [...require("./api/v1/live-train-status/request").providers,"Sequential"])
-                add(provider,"/request/"+provider+"/12345");
+                add(provider,"/request/"+provider+"/12345"+(provider==="RailYatri"?"?date="+dateAgo(1):""));
         } else if (slug==="train-fare" || slug==="seat-availability") {
             for (const provider of ["IndianRailways","ConfirmTKT","ixigo"])
                 add("Live · "+provider,"/request/"+provider+samples[slug]);

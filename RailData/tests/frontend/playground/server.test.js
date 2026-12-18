@@ -14,6 +14,15 @@ test("endpoint search matches partial words, spaces and hyphens", () => {
 const { readdirSync } = require("node:fs");
 const { join } = require("node:path");
 
+test("health probes use recent Indian journey dates across midnight and year boundaries",()=>{
+    const {checks}=require("../../../src/health")(Date.parse("2026-12-31T18:30:00Z"));
+    const paths=checks.map(check=>check.path);
+    assert.ok(paths.includes("/api/v1/coach-layout/request/NTES/12345?date=2026-12-31"));
+    assert.ok(paths.includes("/api/v1/live-train-status/request/RailYatri/12345?date=2026-12-31"));
+    assert.ok(paths.includes("/api/v1/train-history/12345?date=2026-12-29"));
+    assert.ok(paths.includes("/api/v1/live-train-status/request/WhereIsMyTrain/12345"));
+});
+
 test("playground serves local assets and exposes registered providers only", async t => {
     const server = createServer({ databaseFile: ":memory:" });
     t.after(() => server.close());
@@ -41,10 +50,10 @@ test("playground serves local assets and exposes registered providers only", asy
     assert.equal(health("main #syncRefresh").length,1);
     const {checks,planned}=JSON.parse(health("#catalog").text());
     assert.equal(planned.length,0);
-    assert.equal(checks.length,55);
+    assert.equal(checks.length,56);
     const pnrChecks=checks.filter(c=>c.slug==="pnr-status");
     assert.deepEqual(pnrChecks.map(c=>c.type).sort(),
-        ["ConfirmTKT","IndianRailways","MMT","PaytmTickets","RailMitra","Sequential","eRail","redBus"]);
+        ["ConfirmTKT","Consensus","IndianRailways","MMT","PaytmTickets","RailMitra","Sequential","eRail","redBus"]);
     for (const check of pnrChecks) {
         assert.equal(check.path,"/api/v1/pnr-status/request/"+check.type);
         assert.equal(check.method,"POST");
@@ -73,7 +82,7 @@ test("playground serves local assets and exposes registered providers only", asy
     }
     for (const name of endpoints) {
         assert.equal(available(name,"seqential"),["live-train-status","station-timetable","train-information","pnr-status"].includes(name));
-        assert.equal(available(name,"combined"),["station-timetable","train-information"].includes(name));
+        assert.equal(available(name,"combined"),["station-timetable","train-information","pnr-status"].includes(name));
         assert.equal(available(name,"request"),["pnr-status","reservation-chart","seat-availability","train-fare","live-station","live-train-map","coach-layout","live-train-status","fog-affected-trains","cancelled-trains","station-timetable","stations-by-name","station-by-code","station-location-on-map","station-autocomplete","station-amenities","train-autocomplete","train-information","train-history","average-train-delay","train-by-number","trains-by-name","trains-by-category","trains-between-stations","station-routes"].includes(name));
         assert.equal(available(name,"database"),false);
     }
@@ -157,6 +166,8 @@ test("docs link every catalog entry and distinguish implemented operations", asy
             assert.equal(playground("#pnrNumber").attr("type"),"password");
             assert.equal(playground("#pnrNumber").attr("name"),undefined);
             assert.match($("#curl").text(),/pnr-status\/request\/IndianRailways/);
+            assert.equal($('[data-provider="Consensus"]').length,1);
+            assert.equal(JSON.parse($("#consensusResponse").text()).data.providers.length,7);
             assert.equal(body.data.pnr,"9999999999");
             assert.equal(body.data.passengers[0].current.status,"CNF");
             assert.equal(action.attr("href"),"/playground?endpoint=pnr-status&mode=request");
