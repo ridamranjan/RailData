@@ -1,21 +1,21 @@
 .health{max-width:1120px;font-variant-numeric:tabular-nums}
 .health h1,.health h2{margin:0}
 .health small,.health p,.health time,.health details{color:var(--muted);font-size:13px}
-.health .panel{background:white;border:1px solid var(--border);border-radius:18px}
-.health #syncInfo{padding:0;background:white;text-align:left;white-space:normal;margin-top:14px}
-.health #syncInfo>div,.checkList>div{display:grid;grid-template-columns:135px 110px 1fr auto;align-items:center;gap:12px;border-top:1px solid #eaf0f7;padding:13px 0}
-.health #syncInfo strong,.checkList b{font-size:12px;font-weight:600;letter-spacing:0;justify-self:start;padding:4px 9px;border-radius:7px;background:#edf3ff;color:#2551b3;text-transform:capitalize}
-.health #syncInfo strong:is([data-state=done],[data-state=recorded]),[data-state=pass] b{background:#e6faf2;color:#087452}
-.health #syncInfo strong:is([data-state=failed],[data-state=partial],[data-state=interrupted]),[data-state=fail] b{background:#fff0ee;color:#b73328}
-#runChecks{background:var(--blue);color:white;padding:10px 17px;border-radius:10px}
-#runChecks:hover:enabled{background:#153ebe}
-#runChecks:disabled{cursor:default;color:#475569;background:#eaf0f7}
-#totals{background:#f3f7ff;color:#244994;padding:13px 15px;border-radius:10px;margin:16px 0;font-weight:600}
+.health .panel{background:var(--surface);border:1px solid var(--border);border-radius:18px}
+.health #syncInfo{padding:0;background:var(--surface);text-align:left;white-space:normal;margin-top:14px}
+.health #syncInfo>div,.checkList>div{display:grid;grid-template-columns:135px 110px 1fr auto;align-items:center;gap:12px;border-top:1px solid var(--subtle);padding:13px 0}
+.health #syncInfo strong,.checkList b{font-size:12px;font-weight:600;letter-spacing:0;justify-self:start;padding:4px 9px;border-radius:7px;background:var(--wash);color:var(--blue);text-transform:capitalize}
+.health #syncInfo strong:is([data-state=done],[data-state=recorded]),[data-state=pass] b{background:var(--success-bg);color:var(--success)}
+.health #syncInfo strong:is([data-state=failed],[data-state=partial],[data-state=interrupted]),[data-state=fail] b{background:var(--danger-bg);color:var(--danger)}
+#runChecks{background:var(--accent);color:var(--on-solid);padding:10px 17px;border-radius:10px}
+#runChecks:hover:enabled{background:var(--accent-hover)}
+#runChecks:disabled{cursor:default;color:var(--muted);background:var(--subtle)}
+#totals{background:var(--subtle);color:var(--blue);padding:13px 15px;border-radius:10px;margin:16px 0;font-weight:600}
 .checkList>div{grid-template-columns:1.3fr 1.25fr 112px 95px 145px 66px;font-size:13px;padding:9px 0}
 .checkList a{color:var(--ink);font-weight:600;text-decoration:none}
 .checkList a:hover{text-decoration:underline}
 .checkList button{justify-content:center;color:var(--blue);border:1px solid var(--border)}
-[data-state=idle] b{background:#f0f3f8;color:#617189}
+[data-state=idle] b{background:var(--subtle);color:var(--muted)}
 .health details{padding-top:18px;border-top:1px solid var(--border)}
 .health summary{cursor:pointer;font-weight:600}
 @media(max-width:900px){
@@ -25,6 +25,35 @@
 .checkList button{justify-self:start}
 }
 .scheduleProviders {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:10px;margin-bottom:16px}
-.scheduleProviders article {display:grid;gap:9px;padding:14px 16px;background:#f5f8ff;border:1px solid #dfe8f9;border-radius:12px}
-.scheduleProviders progress {width:100%;height:9px;accent-color:#305ce1}
-.scheduleProviders span {font-size:12px;font-variant-numeric:tabular-nums;line-height:1.6;color:#496081}
+.scheduleProviders article {display:grid;gap:9px;padding:14px 16px;background:var(--subtle);border:1px solid var(--border);border-radius:12px}
+.scheduleProviders progress {width:100%;height:9px;accent-color:var(--blue)}
+.scheduleProviders span {font-size:12px;font-variant-numeric:tabular-nums;line-height:1.6;color:var(--muted)}
+
+@media(max-width:1024px){
+    .health #syncInfo>div,.checkList>div{gap:8px 12px;overflow-wrap:anywhere}
+    .checkList button{min-height:40px}
+    .health .spread{flex-wrap:wrap;gap:10px}
+    .health .logPanel{padding:16px}
+}
+@media(max-width:900px){
+    .checkList>div{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;grid-template-areas:"title provider action" "result duration time";padding-block:16px}
+    .checkList a{grid-area:title}
+    .checkList span:first-of-type{grid-area:provider}
+    .checkList b{grid-area:result}
+    .checkList span:last-of-type{grid-area:duration}
+    .checkList time{grid-area:time}
+    .checkList button{grid-area:action;justify-self:end;min-width:72px}
+    .health #syncInfo>div{grid-template-columns:minmax(0,1fr) auto}
+}
+@media(max-width:620px){
+    .checkList>div{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"title action" "provider action" "result duration" "time time";gap:5px 12px}
+    .checkList a{font-size:14px}
+    .checkList span,.checkList time{font-size:12px;color:var(--muted)}
+    .checkList span:last-of-type{text-align:right}
+    .checkList b{margin-top:4px}
+    .checkList>div[data-state=idle] :is(time,span:last-of-type){display:none}
+    .checkList>div[data-state=idle]{grid-template-areas:"title action" "provider action" "result action"}
+    .health .logPanel p{line-height:1.65}
+    .health #syncInfo strong{justify-self:end}
+    #runChecks{min-height:44px;width:100%}
+}

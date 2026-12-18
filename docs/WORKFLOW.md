@@ -10,6 +10,9 @@ Run these commands from `RailData/` after [setup](SETUP.md). The server can stay
 | --- | --- |
 | Startup and port handoff | `node --test tests/start.test.js` |
 | Request validation and errors | `node --test tests/common/error.test.js tests/common/response.test.js` |
+| Rail Atlas and track generation | `node --test tests/frontend/atlas-tracks.test.js tests/frontend/portal.test.js` |
+| Normalized API responses | `node --test tests/common/normalized-view.test.js` |
+| Offline history experiments | `node --test tests/common/history-pilot.test.js` |
 | Schedule combination | `node --test tests/common/schedules.test.js` |
 | API docs, modes and assets | `node --test tests/frontend/playground/server.test.js` |
 | Comparison and previews | `node --test tests/frontend/playground/comparison.test.js tests/frontend/playground/live-route.test.js` |

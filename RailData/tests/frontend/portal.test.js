@@ -12,6 +12,7 @@ test("portal pages are linked, served and share navigation", async t => {
     assert.equal(home(".home .feature").length, 6);
     for (const slug of [
         "home",
+        "rail-atlas",
         "about",
         "api-collection",
         "api-keys",
@@ -53,4 +54,76 @@ test("catalog links use registered modes and valid documentation pages", async t
         assert.equal(response.status, 200, slug);
         await response.text();
     }
+});
+
+test("workspace controls and section navigation occupy separate rows", async t => {
+    const { client, origin } = await startTestServer(t);
+    const $ = load(await (await client(origin + "/")).text());
+    const controls = $("header > nav");
+    assert.equal(controls.find("#findTool").length, 1);
+    assert.deepEqual(
+        controls
+            .find("a")
+            .toArray()
+            .map(link => $(link).attr("href")),
+        ["/", "/dashboard"],
+    );
+    assert.equal(controls.children().last().attr("id"), "themeButton");
+    assert.deepEqual(
+        $("#navigation > a")
+            .toArray()
+            .map(link => $(link).attr("href")),
+        [
+            "/rail-atlas",
+            "/api-collection",
+            "/playground",
+            "/playground#code-examples",
+            "/api-docs",
+            "/logs",
+            "/health",
+        ],
+    );
+    assert.equal($("#navigation #directory summary").text(), "More");
+    assert.equal($('script[src="/theme.js"]').length, 1);
+    assert.equal($('link[href="/theme.css"]').length, 1);
+});
+
+test("Rail Atlas keeps journey selection and route controls within the fullscreen workspace", async t => {
+    const { client, origin } = await startTestServer(t);
+    const response = await client(origin + "/rail-atlas");
+    const $ = load(await response.text());
+    const workspace = $("#atlasWorkspace");
+    for (const id of [
+        "indiaMap",
+        "fullMap",
+        "toggleJourneys",
+        "atlasQuery",
+        "railList",
+        "fitJourney",
+        "indiaView",
+        "sweep",
+        "reloadAtlas",
+        "zoomIn",
+        "zoomOut",
+        "atlasLayers",
+        "atlasFilters",
+    ]) {
+        assert.equal(workspace.find("#" + id).length, 1, id);
+    }
+    assert.equal(workspace.find("#fullMap").attr("aria-pressed"), "false");
+    assert.match(response.headers.get("Content-Security-Policy"), /https:\/\/tiles\.openrailwaymap\.org/);
+    assert.equal(workspace.find("#layerOptions #railwayLayer[type=checkbox]").length, 1);
+    assert.equal(workspace.find("#filterOptions #atlasCategories[role=group]").length, 1);
+    for (const [id, input] of [
+        ["atlasLayers", "liveLayer"],
+        ["atlasFilters", "mappedOnly"],
+    ]) {
+        const button = workspace.find("#" + id);
+        assert.equal(button.attr("aria-expanded"), "false");
+        const panel = workspace.find("#" + button.attr("aria-controls"));
+        assert.equal(panel.is("[hidden]"), true);
+        assert.equal(panel.find("#" + input + "[type=checkbox]").length, 1);
+    }
+    const target = workspace.find("#toggleJourneys").attr("aria-controls");
+    assert.equal(workspace.find("#" + target + " #railList").length, 1);
 });

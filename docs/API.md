@@ -2,6 +2,8 @@
 
 [Home](../README.md) / API guide / [Operations](OPERATIONS.md)
 
+Send `X-RailData-View: normalized` to use [normalized results and local enrichment](NORMALIZATION.md) on any v1 endpoint. Omit the header for the original response format.
+
 Start the [local server](SETUP.md) to follow the links below. The [interactive reference](http://127.0.0.1:3000/api-docs) lists the current methods, parameters and response examples. Paths use the default loopback origin. Dates in examples illustrate the format. Choose a date within the endpoint's supported window or a published snapshot.
 
 [Schedules](#schedules-and-train-search) | [Stations](#stations-and-journeys) | [Live data](#live-station) | [Bookings](#pnr-status) | [Disruptions](#train-exceptions)
@@ -103,7 +105,7 @@ Station names use the station directory. NTES classes take priority. Missing cla
 
 ## Live train map
 
-[Live train map](http://127.0.0.1:3000/api-docs/live-train-map) accepts `GET /api/v1/live-train-map` without parameters. RailData syncs RailJournal every five minutes while running. The latest complete snapshot persists in `database/live-train-map.sqlite` and stays available while the next sync runs. Failed refreshes return 503 until a successful sync. Health shows the last and next sync times and a failure reason. A failed sync gets one early retry after a minute before the five-minute interval resumes. All reported journeys are included, even without a mapped station. The map shows station locations. lastSweepAt is the source sweep time and lastChangedAt is the latest reported event time in IST. Preview uses Leaflet and OpenStreetMap.
+[Live train map](http://127.0.0.1:3000/api-docs/live-train-map) accepts `GET /api/v1/live-train-map` without parameters. RailData syncs RailJournal every minute while running. The latest complete snapshot persists in `database/live-train-map.sqlite` and stays available while the next sync runs. Failed refreshes return 503 until a successful sync. Health shows the last and next sync times and a failure reason. Failures retry on the next one-minute cycle. Source timestamps may differ from server time by up to five minutes. All reported journeys are included, even without a mapped station. The map shows station locations. lastSweepAt is the source sweep time and lastChangedAt is the latest reported event time in IST. Preview and [Rail Atlas](http://127.0.0.1:3000/rail-atlas) use Leaflet and OpenStreetMap. While visible, Rail Atlas listens to the same-origin event stream at `/rail-atlas/events`. Each notification identifies the latest sync revision. The browser immediately requests the map API when a new revision arrives, catches up after reconnecting, and polls every minute if streaming is unavailable. Selecting a journey loads its stored Consensus schedule and connects available stop coordinates. The line is schematic and positions are station reports.
 
 ## Live train status
 

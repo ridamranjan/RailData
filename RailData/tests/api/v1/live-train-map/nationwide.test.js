@@ -53,7 +53,7 @@ test("single upstream fetch for concurrent readers, short cache and stale feed r
     assert.equal(a.data.mappedCount,0);
     await get();
     assert.equal(calls,1);
-    now+=299999;
+    now+=59999;
     await get();
     assert.equal(calls,1);
     now++;

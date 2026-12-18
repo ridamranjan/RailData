@@ -50,7 +50,7 @@ function stationReader(file = defaultFile) {
             location.longitude >= 67 && location.longitude <= 98;
         return { stationName, lat: valid ? location.latitude : null, lon: valid ? location.longitude : null };
     }
-    return { get, close: () => db?.close() };
+    return { get, underReview: code => Boolean(reviews?.get(code)), close: () => db?.close() };
 }
 
 function byCode(code, file) {

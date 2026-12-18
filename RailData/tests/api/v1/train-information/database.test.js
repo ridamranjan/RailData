@@ -47,8 +47,10 @@ test("local reads exclude expired, invalid and future timestamps without refresh
         const update = sql.prepare("UPDATE train_information SET fetched_at = ?");
         update.run(new Date(cutoff + 1).toISOString());
         assert.equal((await lookup("NTES/01234")).status,200);
+        assert.equal(db.readAll("01234",databaseFile).length,1);
         for (const time of [new Date(cutoff).toISOString(), "invalid", new Date(now + 1).toISOString()]) {
             update.run(time);
+            assert.deepEqual(db.readAll("01234",databaseFile),[]);
             assert.equal((await lookup("NTES/01234")).status,404);
             assert.equal((await compare("01234")).status,404);
         }

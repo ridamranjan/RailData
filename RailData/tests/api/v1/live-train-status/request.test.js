@@ -6,6 +6,28 @@ const {ApiError}=require("../../../../src/common/error");
 const parse=(provider,html,date="2026-12-17")=>require("../../../../src/common/provider/"+provider+"/live").parse(html,"01234",date);
 const date="2026-12-17",now=Date.parse(date);
 
+test("a timeline shares a directory snapshot and releases it before the next request",t=>{
+    const {DatabaseSync}=require("node:sqlite");
+    const {join,dirname}=require("node:path");
+    const file=require("../../../../test-support/database")(t);
+    const timeline=require("../../../../src/api/v1/live-train-status/timeline");
+    const db=new DatabaseSync(join(dirname(file),"station-amenities.sqlite"));
+    try {
+        db.exec(`CREATE TABLE station_directory(code TEXT PRIMARY KEY,name TEXT);
+            CREATE TABLE station_locations(code TEXT PRIMARY KEY,latitude REAL,longitude REAL);
+            CREATE TABLE station_location_review(code TEXT PRIMARY KEY);
+            INSERT INTO station_directory VALUES ('AAA','Alpha'),('BBB','Beta');
+            INSERT INTO station_locations VALUES ('AAA',21,80),('BBB',25,85);
+            INSERT INTO station_location_review VALUES ('BBB')`);
+        const route=["AAA","BBB","CCC","AAA"].map((stationCode,distanceKm)=>({stationCode,distanceKm,pass:true}));
+        const read=()=>timeline({route,current:1,status:"running"},"01234",date,file).data.timeline.map(s=>s.coordinates);
+        const point={latitude:21,longitude:80};
+        assert.deepEqual(read(),[point,null,null,point]);
+        db.exec("INSERT INTO station_location_review VALUES ('AAA')");
+        assert.deepEqual(read(),[null,null,null,null]);
+    } finally { db.close(); }
+});
+
 test("NTES shows a non-stopping position and separates forecasts across midnight",()=>{
     const html='<header><b>01234 - TEST</b> Start Date : 17-Dec-2026</header>'+
         '<div class="nonStopRow currentStation"><div><div><b>B - BB</b><b>4</b> KMs</div></div></div>'+

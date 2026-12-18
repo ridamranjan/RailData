@@ -97,8 +97,7 @@ function mountMap(box,d,el) {
             const s=trains[0].currentStation;
             const xy=[s.lat,s.lon];
             bounds.extend(xy);
-            const marker=L.circleMarker(xy,{radius:trains.length>1?7:4,color:"white",weight:1,
-                fillColor:trains.length>1?"#e04727":"#254ad4",fillOpacity:0.88}).addTo(markers);
+            const marker=L.circleMarker(xy,{radius:trains.length>1?7:4,className:trains.length>1?"railCluster":"railMarker",weight:1,fillOpacity:0.88}).addTo(markers);
             marker.bindTooltip(el("span",s.name+" · "+trains.length));
             marker.bindPopup(()=>{
                 const body=el("div","","nationalList");
@@ -109,7 +108,7 @@ function mountMap(box,d,el) {
         }
         if (bounds.isValid()) map.fitBounds(bounds,{padding:[14,14],maxZoom:10,animate:false});
         else map.setView([22,79],4);
-        status.textContent=mapped+" of "+matches.length+" journeys mapped · Orange marks multiple trains at a station.";
+        status.textContent=mapped+" of "+matches.length+" journeys mapped · Larger markers indicate multiple trains at a station.";
         let shown=0;
         const more=el("button","Show more journeys");
         more.type="button";

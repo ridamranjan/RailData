@@ -1,9 +1,7 @@
 "use strict";
 (() => {
     const byId = id => document.getElementById(id);
-    const nav = byId("navigation"),
-        toggle = byId("navToggle"),
-        menu = byId("directory");
+    const menu = byId("directory");
 
     const finder = byId("finder"),
         query = byId("toolQuery"),
@@ -15,7 +13,7 @@
         finder.querySelector("section").scrollTop = 0;
     };
     byId("findTool").onclick = () => {
-        expand(false);
+        menu.open = false;
         query.value = "";
         query.oninput();
         finder.showModal();
@@ -39,27 +37,30 @@
     document.addEventListener("keydown", event => {
         if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
             event.preventDefault();
-            if (!finder.open) byId("findTool").click();
+            if (!document.querySelector("dialog[open]")) byId("findTool").click();
         }
     });
-    function expand(open) {
-        toggle.setAttribute("aria-expanded", String(open));
-        nav.classList.toggle("shown", open);
-        if (!open) menu.open = false;
-    }
-    toggle.onclick = () => expand(!nav.classList.contains("shown"));
     document.addEventListener("click", event => {
         if (!menu.contains(event.target)) menu.open = false;
-        if (!nav.contains(event.target) && !toggle.contains(event.target)) expand(false);
     });
     document.addEventListener("keydown", event => {
-        if (event.key === "Escape") {
-            if (menu.open) menu.querySelector("summary").focus();
-            else if (nav.classList.contains("shown")) toggle.focus();
-            expand(false);
+        if (event.key === "Escape" && menu.open) {
+            menu.open = false;
+            menu.querySelector("summary").focus();
         }
     });
     if (byId("origin")) byId("origin").textContent = location.origin;
+    // Mirror column headings when narrow documentation tables stack by row.
+    for (const table of document.querySelectorAll(".reference article table")) {
+        const headings = table.tHead?.rows[0]?.cells;
+        if (!headings) continue;
+        for (const row of table.tBodies[0].rows) {
+            for (const cell of row.cells) {
+                cell.dataset.heading = headings[cell.cellIndex]?.textContent.trim() || "";
+            }
+        }
+        table.classList.add("stackable");
+    }
     const grid = byId("catalogGrid");
     if (grid) {
         const group = byId("group"),

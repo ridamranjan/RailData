@@ -21,7 +21,7 @@ Set `RAILDATA_TIMETABLE` to a dataset you have permission to use. The file is
 an object keyed by five-character train numbers. Each entry includes a schedule,
 the source name, its license, and an optional observation timestamp. Times are
 local IST. A day offset of zero means the first journey day. Missing events are
-represented by null. See the [example timetable](../tests/fixtures/timetable.json).
+represented by null. See the [example timetable](https://github.com/ridamranjan/RailData/blob/0f83f9f/tests/fixtures/timetable.json).
 
 `RAILDATA_DB` defaults to `data/raildata.sqlite3`.
 `RAILDATA_SCHEDULE_TTL_SECONDS` defaults to 86400. The TTL controls when
@@ -42,7 +42,7 @@ Starting RailData initializes the transport without sending a request. A schedul
 lookup that needs a refresh queries the selected upstream. The NTES mode uses the
 same schedule API and has its own SQLite cache namespace. The synthetic NTES
 tests inject an in-memory transport through the API factory.
-See [reference attribution](../licenses/README.md).
+See [reference attribution](https://github.com/ridamranjan/RailData/blob/0f83f9f/licenses/README.md).
 
 Run the offline tests from the repository root.
 

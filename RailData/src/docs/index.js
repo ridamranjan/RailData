@@ -114,8 +114,8 @@ for (const {slug,title,suffix,description} of routes) {
         add(slug,title,"Live tracking",`<p>${description}</p>
         <div class="routeLine"><b>GET</b> <code>${path}</code></div>
         <a class="docAction" href="/playground?endpoint=live-train-map&amp;mode=request">Try in Playground</a>
-        <h2>Parameters</h2><p>None. RailData refreshes every five minutes while the server is running. During a refresh the previous complete snapshot remains visible. The first request waits if there is no saved snapshot. After a failed refresh, RailData retries once after one minute, then resumes five-minute checks. The endpoint returns 503 until a successful sync. A successful request uses one unit.</p>
-        <h2>Reading the map</h2><p>count includes every reported journey. mappedCount includes journeys with current station coordinates. The same train number can run on multiple origin dates. Missing stations or coordinates are null. The next station may be a non-stop.</p>
+        <h2>Parameters</h2><p>None. RailData refreshes every minute while the server is running. Rail Atlas receives a notification as soon as each sweep completes. During a refresh the previous complete snapshot remains visible. The first request waits if there is no saved snapshot. After a failed refresh, RailData retries on the next one-minute cycle. The endpoint returns 503 until a successful sync. A successful request uses one unit.</p>
+        <a class="docAction" href="/rail-atlas">Open Rail Atlas</a><h2>Reading the map</h2><p>count includes every reported journey. mappedCount includes journeys with current station coordinates. The same train number can run on multiple origin dates. Missing stations or coordinates are null. The next station may be a non-stop.</p>
         <p>lastSweepAt is the RailJournal snapshot time in IST. lastChangedAt uses the latest station report time at minute precision. These are station locations, not exact GPS readings. Preview loads OpenStreetMap tiles. Unexpected parameters return 400. An unavailable or stale feed returns 503.</p>
         ${examples(path,true,slug)}`,"GET");
         continue;

@@ -1,0 +1,413 @@
+.listHead {
+    border-bottom: 1px solid var(--border);
+    min-height: 58px;
+    padding: 8px 15px;
+    background: var(--subtle);
+}
+.listHead h2 {
+    font-size: 16px;
+    letter-spacing: -0.3px;
+    padding: 0;
+    border: none;
+}
+#railList {
+    overflow: auto;
+    min-height: 0;
+    scrollbar-width: thin;
+    overflow-wrap: anywhere;
+}
+#railList p {
+    padding: 16px;
+    font-size: 14px;
+}
+#railList button {
+    display: block;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    text-align: left;
+    width: 100%;
+    padding: 14px 16px;
+}
+#railList button:focus-visible {
+    outline-offset: -3px;
+}
+.trainTop b,
+.atlasInfo b {
+    color: var(--blue);
+    font: 700 14px var(--mono);
+}
+.trainTop small {
+    font: 12px var(--mono);
+}
+.trainName {
+    display: block;
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 650;
+    margin: 5px 0;
+}
+.atlasInfo {
+    padding: 16px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(130deg, var(--wash), var(--surface));
+}
+.atlasInfo h3 {
+    margin: 6px 0;
+    font-size: 18px;
+    letter-spacing: -0.4px;
+}
+.atlasInfo small,
+.atlasInfo span {
+    display: block;
+    margin-top: 6px;
+}
+.atlasInfo span {
+    font-size: 14px;
+    font-weight: 600;
+}
+#railList .stop {
+    position: relative;
+    padding-left: 35px;
+}
+.stop:before {
+    content: "";
+    position: absolute;
+    left: 13px;
+    top: 20px;
+    width: 8px;
+    height: 8px;
+    border: 2px solid var(--blue);
+    border-radius: 50%;
+}
+.stop.here {
+    background: var(--wash);
+}
+.stop.here:before {
+    background: var(--blue);
+    box-shadow: 0 0 0 4px var(--surface);
+}
+.stopTimes {
+    margin-top: 4px;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+#railList .stop:disabled {
+    background: var(--surface);
+}
+#railList .stop .trainName {
+    margin-top: 0;
+}
+#railList .routeLabel {
+    font: 600 12px var(--mono);
+    color: var(--blue);
+    background: var(--subtle);
+}
+#indiaMap .leaflet-tooltip {
+    font:
+        600 13px "Segoe UI",
+        sans-serif;
+}
+.atlasMap.travelling #mapHint {
+    color: var(--blue);
+    font-weight: 600;
+}
+
+.atlas {
+    width: 100%;
+    margin: 0;
+}
+#atlasWorkspace {
+    --atlas-gap: 14px;
+    --surface: #0b1729;
+    --subtle: #111f34;
+    --wash: #111e31;
+    --ink: #e6f3ff;
+    --muted: #a6bad3;
+    --border: #2d4560;
+    --blue: #87e2ff;
+    --accent: #65daff;
+    --glow: #87e2ff;
+    --hover: #1a3651;
+    --success: #7af7c1;
+    --warning: #ffc377;
+    --lift: 0 12px 32px #03091570;
+    --rail-width: 76px;
+    position: relative;
+    color-scheme: dark;
+    isolation: isolate;
+    height: max(420px, calc(100dvh - 126px));
+    color: var(--ink);
+    background: var(--wash);
+}
+#atlasWorkspace.expanded {
+    position: fixed;
+    z-index: 2000;
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+}
+html:has(#atlasWorkspace.expanded) {
+    overflow: hidden;
+}
+.atlasMap,
+#indiaMap {
+    position: absolute;
+    inset: 0;
+}
+#indiaMap {
+    background: var(--wash);
+}
+#indiaMap .leaflet-tile-pane {
+    filter: invert(1) hue-rotate(185deg) saturate(0.56) brightness(0.87);
+}
+#indiaMap .leaflet-tooltip {
+    max-width: min(230px, 65vw);
+    white-space: normal;
+}
+.atlasSearch,
+.atlasPanel,
+.atlasCount,
+.atlasControls,
+.mapKey,
+.atlasOptions {
+    position: absolute;
+    z-index: 500;
+    background: linear-gradient(145deg, #152740f5, #0b1729f5 65%);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--lift);
+}
+.atlasSearch,
+.atlasPanel {
+    left: var(--atlas-gap);
+    width: min(340px, calc(100% - var(--rail-width) - 3 * var(--atlas-gap)));
+}
+.atlasSearch {
+    top: var(--atlas-gap);
+    padding: 10px;
+}
+.atlasSearch h1 {
+    margin: 0 0 6px;
+    color: var(--ink);
+    font: 700 14px/20px var(--mono);
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    line-height: 20px;
+}
+#atlasQuery {
+    height: 40px;
+    width: 100%;
+    margin: 0;
+    font:
+        400 16px/1.2 "Segoe UI",
+        sans-serif;
+    color: var(--ink);
+    background: #081322;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+}
+.atlasPanel {
+    top: 102px;
+    bottom: 90px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+.listHead {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 48px;
+}
+.listHead h2 {
+    margin: 0 auto 0 0;
+}
+.trainTop,
+.stopTimes {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+.atlas small {
+    color: var(--muted);
+}
+.atlas button {
+    min-height: 36px;
+    color: var(--blue);
+}
+.atlas button:hover,
+.atlas button[aria-expanded="true"] {
+    background: var(--hover);
+}
+.atlasControls {
+    display: grid;
+    width: var(--rail-width);
+    bottom: 28px;
+    right: var(--atlas-gap);
+    padding: 4px;
+}
+.atlasControls > button {
+    width: 100%;
+    padding: 2px;
+    white-space: nowrap;
+    font-size: 12px;
+    justify-content: center;
+    text-align: center;
+    border-radius: 7px;
+}
+.atlasControls > button:is(#zoomIn, #zoomOut, #reloadAtlas, #fullMap),
+#closeJourneys {
+    font-size: 19px;
+}
+.atlasOptions {
+    right: calc(100% + 8px);
+    bottom: 0;
+    width: min(238px, calc(100vw - var(--rail-width) - 3 * var(--atlas-gap)));
+    padding: 10px;
+}
+.atlasOptions label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    font-size: 13px;
+}
+.atlasOptions input {
+    width: auto;
+    margin: 0;
+}
+.atlasCount,
+.mapKey {
+    padding: 7px 10px;
+    font-size: 12px;
+    line-height: 16px;
+}
+.atlasCount {
+    top: var(--atlas-gap);
+    right: var(--atlas-gap);
+    font-weight: 650;
+}
+.mapKey {
+    left: var(--atlas-gap);
+    bottom: 24px;
+    max-width: min(340px, calc(100% - var(--rail-width) - 3 * var(--atlas-gap)));
+}
+.mapKey > :not([hidden]) {
+    display: block;
+}
+#mapWarning,
+#sweep[data-state="error"] {
+    color: var(--warning);
+}
+.atlas [hidden] {
+    display: none;
+}
+@media (max-width: 620px) {
+    .atlasCount {
+        top: 102px;
+        left: var(--atlas-gap);
+        right: auto;
+        max-width: calc(100% - var(--rail-width) - 3 * var(--atlas-gap));
+    }
+    .atlasPanel {
+        top: 141px;
+    }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+    .atlasControls {
+        --rail-width: 140px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .atlasOptions {
+        width: min(238px, calc(100vw - 176px));
+    }
+}
+
+#railwayWarning {
+    color: var(--warning);
+}
+#filterOptions {
+    max-height: min(390px, calc(100dvh - 205px));
+    overflow: auto;
+}
+#atlasCategories label > small {
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+}
+.categorySwatch {
+    flex: 0 0 9px;
+    height: 9px;
+    border-radius: 50%;
+}
+.atlasCategoryActions {
+    display: flex;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 4px;
+}
+
+#atlasQuery::placeholder {
+    color: var(--muted);
+}
+#atlasWorkspace :focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: -2px;
+}
+.atlasCount {
+    color: var(--blue);
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+}
+#sweep[data-state="ok"]::before {
+    content: "";
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-right: 7px;
+    border-radius: 50%;
+    background: #7af7c1;
+    box-shadow: 0 0 8px #7af7c180;
+    vertical-align: 1px;
+}
+#indiaMap .leaflet-tooltip,
+#indiaMap .leaflet-control-attribution {
+    color: var(--ink);
+    background: var(--surface);
+    border-color: var(--border);
+}
+#indiaMap .leaflet-control-attribution a {
+    color: var(--blue);
+}
+.atlasTrain {
+    display: grid;
+    place-items: center;
+}
+.atlasTrainShape {
+    display: block;
+    width: 75%;
+    height: 75%;
+    border: 1px solid #e0f3ff;
+    border-radius: 50%;
+    background: var(--train-color);
+    box-shadow: 0 0 5px #070d1acc;
+    pointer-events: none;
+}
+.atlasTrainShape.headed {
+    width: 100%;
+    height: 100%;
+    border: none;
+    border-radius: 0;
+    clip-path: polygon(50% 0, 96% 94%, 50% 75%, 4% 94%);
+    background: linear-gradient(#e0f3ff, var(--train-color) 48%);
+}
+.atlasTrainSelected {
+    border: 1px solid #87e2ff80;
+    border-radius: 50%;
+    background: #0a182bd9;
+    box-shadow: 0 0 9px #65daff80;
+}
+.atlasTrainSelected .atlasTrainShape {
+    width: 65%;
+    height: 65%;
+}

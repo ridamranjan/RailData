@@ -3,7 +3,7 @@ const {DatabaseSync}=require("node:sqlite");
 const {existsSync}=require("node:fs");
 const {join,dirname}=require("node:path");
 const {ntesDate}=require("../../../common/provider/NTES/live");
-const {byCode}=require("../../../common/stations/database");
+const {stationReader}=require("../../../common/stations/database");
 const {profiles}=require("../../../common/stations/profiles");
 
 // Use only locally stored names. Missing translations must not block live tracking.
@@ -85,7 +85,8 @@ module.exports=function timeline(run,trainNo,date,databaseFile) {
         previous=i;
     }
     const delays=[];
-    const timeline=route.map((s,i)=>{
+    let reader, timeline;
+    function projectStop(s,i) {
         const profile=directory.get(s.stationCode);
         const row={type:s.pass?"intermediate":"stoppage",stationCode:s.stationCode,
             stationName:s.stationName || profile?.stationName || null};
@@ -113,10 +114,12 @@ module.exports=function timeline(run,trainNo,date,databaseFile) {
         }
         row.status=i===current?"current":i<current?"passed":"upcoming";
         const location=profile?.lat!=null && profile.lon!=null ? profile :
-            databaseFile===":memory:" ? null : byCode(s.stationCode,stationFile)[0];
+            databaseFile===":memory:" ? null : (reader ??= stationReader(stationFile)).get(s.stationCode,profile);
         row.coordinates=location?.lat!=null && location.lon!=null ? {latitude:location.lat,longitude:location.lon} : null;
         return row;
-    });
+    }
+    try { timeline=route.map(projectStop); }
+    finally { reader?.close(); }
     const totalStations=route.length;
     const totalDistanceKm=route.at(-1)?.distanceKm;
     const currentDistanceKm=route[current]?.distanceKm ?? (run.status==="not_started"?0:null);

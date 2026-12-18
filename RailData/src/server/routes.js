@@ -75,6 +75,30 @@ module.exports = function createRouter({
         return send({ ...status, jobs: [...status.jobs, nationwide.status(), stationBoards.status()] });
     }
 
+    // Signal publication only. The existing map API still serves and accounts for each snapshot.
+    function atlasEvents({ req, res, params }) {
+        requireGet(req, res);
+        if (params.size) throw new ApiError("BAD_REQUEST");
+        res.writeHead(200, {
+            "Content-Type": "text/event-stream; charset=utf-8",
+            "Cache-Control": "no-store, no-transform",
+            "X-Accel-Buffering": "no",
+        });
+        function write(message) {
+            if (res.destroyed || res.writableEnded) return;
+            if (!req.socket.server.listening || res.writableNeedDrain) return res.end();
+            res.write(message);
+        }
+        const notify = revision => write("data: " + revision + "\n\n");
+        const unsubscribe = nationwide.subscribe(notify);
+        const heartbeat = setInterval(() => write(": alive\n\n"), 15000).unref();
+        res.once("close", () => {
+            clearInterval(heartbeat);
+            unsubscribe();
+        });
+        notify(nationwide.revision());
+    }
+
     async function dispatch(context) {
         const { req, res, path, params, signal, send, track, bill } = context;
         if (pnrRoute.test(path)) {
@@ -92,6 +116,7 @@ module.exports = function createRouter({
         if (path === "/sync/status" || path === "/sync/refresh") {
             return syncRequest(req, res, path, send);
         }
+        if (path === "/rail-atlas/events") return atlasEvents(context);
         const national = mapRoute.test(path);
         const match = path.match(lookupPath);
         const preview = path.match(
@@ -162,6 +187,7 @@ module.exports = function createRouter({
             res.setHeader("Cache-Control", "no-store");
             if (params.size) throw new ApiError("BAD_REQUEST");
             const result = await nationwide();
+            res.setHeader("X-Map-Revision", nationwide.revision());
             bill(1);
             return send(result);
         }

@@ -62,8 +62,11 @@ function open(file = defaultFile) {
 }
 
 function rowsFor(db, trainNumber) {
+    // Avoid copying expired JSON across the SQLite boundary. freshPayload still validates
+    // the canonical UTC timestamp, current age and response identity after the read.
+    const cutoff = new Date(Date.now() - maxAgeMs).toISOString();
     const rows = db.prepare(`SELECT provider, fetched_at, payload FROM train_information
-        WHERE train_no = ?`).all(trainNumber);
+        WHERE train_no = ? AND fetched_at > ?`).all(trainNumber, cutoff);
     const now = Date.now();
     return providerOrder.flatMap(provider => {
         const row = rows.find(item => item.provider === provider);
@@ -219,8 +222,10 @@ function syncCandidates(file) {
     try {
         const missing=new Set(db.prepare("SELECT DISTINCT train_no FROM train_directory ORDER BY train_no")
             .all().map(row=>row.train_no));
-        const schedules=db.prepare("SELECT train_no,schedule FROM provider_schedules ORDER BY fetched_at DESC,provider");
+        // Any valid route covers the number. Sorting the full JSON documents cannot change membership.
+        const schedules=db.prepare("SELECT train_no,schedule FROM provider_schedules");
         for (const {train_no,schedule} of schedules.iterate()) {
+            if (!missing.size) break;
             if (!missing.has(train_no)) continue;
             if (parseStoredSchedule(schedule, train_no)) missing.delete(train_no);
         }

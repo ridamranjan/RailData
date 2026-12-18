@@ -17,6 +17,24 @@ function setup(t) {
     return join(dir,"train-information.sqlite");
 }
 
+test("sync accepts any valid schedule and returns unresolved numbers in directory order",t=>{
+    const file=setup(t);
+    db.importDirectory(["01238 - LAST","01234 - FIRST","01236 - MIDDLE"],file);
+    const sql=new DatabaseSync(file);
+    try {
+        const insert=sql.prepare("INSERT INTO provider_schedules VALUES (?,?,?,?)");
+        insert.run("NTES","01236","2026-12-18","{}");
+        insert.run("NTES","01238","2026-12-18","{}");
+        const schedule=JSON.stringify({trainNumber:"01236",trainName:"MIDDLE",runningDays:"DAILY",stops:[
+            {code:"AAA",name:"Alpha",day:1,distanceKm:0,departure:"09:00"},
+            {code:"BBB",name:"Beta",day:1,distanceKm:10,arrival:"09:30"}
+        ]});
+        insert.run("eRail","01236","2026-12-16",schedule);
+        insert.run("eRail","01234","2026-12-16",schedule);
+    } finally { sql.close(); }
+    assert.deepEqual(db.syncCandidates(file),["01234","01238"]);
+});
+
 test("upgrade retains expired summaries independently of full schedules and alias imports",async t=>{
     const databaseFile=setup(t);
     const options={databaseFile};

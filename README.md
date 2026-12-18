@@ -2,7 +2,7 @@
 
 RailData is a local Node.js application for exploring Indian Railways data. Look up trains and stations, compare schedules from five providers, inspect live running information, or query saved data through an HTTP API. The browser Playground and API run on the same server.
 
-[Setup](docs/SETUP.md) | [API guide](docs/API.md) | [Architecture](docs/ARCHITECTURE.md) | [Operations](docs/OPERATIONS.md) | [Contributing](CONTRIBUTING.md)
+[Setup](docs/SETUP.md) | [API guide](docs/API.md) | [Architecture](docs/ARCHITECTURE.md) | [Database](docs/DATABASE.md) | [Normalized responses](docs/NORMALIZATION.md) | [Operations](docs/OPERATIONS.md) | [Contributing](CONTRIBUTING.md)
 
 ## Run locally
 
@@ -14,7 +14,11 @@ npm ci --ignore-scripts
 npm start
 ```
 
-Open the [home page](http://127.0.0.1:3000/) to browse the [API collection](http://127.0.0.1:3000/api-collection), run a local [Quickstart](http://127.0.0.1:3000/quickstart) lookup or review the [dashboard](http://127.0.0.1:3000/dashboard). Press Ctrl+K or Cmd+K to search pages and API references.
+Explore [Rail Atlas](http://127.0.0.1:3000/rail-atlas) for the nationwide train map. RailData checks RailJournal every minute and notifies visible maps as soon as a snapshot is published. Select a journey for its reported station and saved schedule. Use the floating search or Trains button to open the journey panel. Use Layers to show railway lines and stations from OpenRailwayMap, toggle reported positions, or show the selected route. Zoom in for station detail. Use Filters to select train categories or show only mapped journeys. All India resets the journey filters and map view. Pan and zoom worldwide. Train arrows point toward the next mapped station. When reports change, the atlas estimates the path on connected tracks and replays the completed segment, turning the arrow with the track. If no connected path is found or reduced motion is enabled, the marker updates directly to the reported station. Trains without a known heading and groups at shared stations appear as dots.
+
+Rail Atlas track matching uses the 2024 Indian Railways GeoPortal `IR_Tracks.geojsonl` dataset published by [India Geodata](https://yashveeeeeeer.github.io/india-geodata/datasets/infra-railways/) under CC0-1.0. To rebuild the bundled track data, extract that file and run `node RailData/scripts/build-atlas-tracks.js <path-to-IR_Tracks.geojsonl> RailData/frontend/rail-atlas/tracks.json.gz` from the repository root.
+
+Open the [home page](http://127.0.0.1:3000/) to browse the [API collection](http://127.0.0.1:3000/api-collection), run a local [Quickstart](http://127.0.0.1:3000/quickstart) lookup or review the [dashboard](http://127.0.0.1:3000/dashboard). Press Ctrl+K or Cmd+K to search pages and API references. The palette button beside Dashboard opens Theme studio. Appearance, colors and background settings are saved in the current browser. Use Remove saved image to clear a custom background or Reset to default to clear all theme choices.
 
 Open the [Playground](http://127.0.0.1:3000/playground). The server listens on `127.0.0.1:3000` by default. Startup enables background updates that may contact external providers. See [setup](docs/SETUP.md) for port options, Windows launcher behavior and troubleshooting.
 

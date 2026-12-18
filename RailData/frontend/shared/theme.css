@@ -1,0 +1,1008 @@
+/* Shell */
+:root {
+    --base: #f4f8ff;
+    --surface: #fff;
+    --accent: #2156ef;
+    --glow: #83baff;
+    --wash: color-mix(in srgb, var(--blue) 10%, var(--surface));
+    --border: color-mix(in srgb, var(--ink) 14%, var(--surface));
+    --space: color-mix(in srgb, var(--accent) 24%, #060d20);
+    --rail: linear-gradient(95deg, transparent, var(--glow), var(--accent), var(--glow), transparent);
+}
+/* A palette has separate colors for filled controls and text on a surface. */
+:root {
+    color-scheme: light;
+    --on-solid: #fff;
+    --blue: color-mix(in srgb, var(--accent) 80%, var(--ink));
+    --accent-hover: color-mix(in srgb, var(--accent) 78%, black);
+    --control: color-mix(in srgb, var(--ink) 51%, var(--surface));
+    --subtle: color-mix(in srgb, var(--blue) 5%, var(--surface));
+    --hover: color-mix(in srgb, var(--blue) 14%, var(--surface));
+    --sky: color-mix(in srgb, var(--blue) 7%, var(--surface));
+    --code-bg: color-mix(in srgb, var(--blue) 6%, var(--base));
+    --code-ink: color-mix(in srgb, var(--ink) 83%, var(--blue));
+    --chart-bar: color-mix(in srgb, var(--blue) 76%, var(--surface));
+    --success: #006044;
+    --danger: #a61432;
+    --warning: #834000;
+    --violet: #703392;
+    --success-bg: color-mix(in srgb, var(--success) 9%, var(--surface));
+    --danger-bg: color-mix(in srgb, var(--danger) 9%, var(--surface));
+    --warning-bg: color-mix(in srgb, var(--warning) 9%, var(--surface));
+    --violet-bg: color-mix(in srgb, var(--violet) 9%, var(--surface));
+    accent-color: var(--accent);
+    scrollbar-color: var(--control) var(--base);
+}
+:root[data-tone="dark"] {
+    color-scheme: dark;
+    --blue: color-mix(in srgb, var(--glow) 72%, var(--ink));
+    --success: #7deac2;
+    --danger: #ffadc0;
+    --warning: #ffd38e;
+    --violet: #dbbbff;
+    --chart-bar: color-mix(in srgb, var(--blue) 68%, var(--surface));
+    --code-bg: color-mix(in srgb, var(--surface) 60%, var(--base));
+}
+body {
+    background: var(--base);
+    isolation: isolate;
+}
+.masthead,
+footer {
+    position: relative;
+    color: #fff;
+    background:
+        radial-gradient(
+            ellipse at 65% -50%,
+            color-mix(in srgb, var(--accent) 54%, transparent),
+            transparent 64%
+        ),
+        linear-gradient(110deg, #080f21, var(--space));
+    border: none;
+}
+.masthead {
+    z-index: 1010;
+    box-shadow: var(--lift);
+}
+.masthead nav {
+    display: flex;
+    align-items: center;
+    flex-flow: row nowrap;
+    justify-content: flex-start;
+    gap: 16px;
+    height: 76px;
+    min-height: 0;
+    padding: 0;
+    font-size: 14px;
+}
+.masthead .brand,
+footer .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 24px;
+    letter-spacing: -1px;
+    color: white;
+    font-weight: 700;
+    text-decoration: none;
+}
+.brand img {
+    filter: drop-shadow(0 0 12px color-mix(in srgb, var(--glow) 30%, transparent));
+}
+.masthead svg {
+    width: 18px;
+    height: 18px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.masthead nav:first-child > :is(button, a:not(.brand)) {
+    border: 1px solid #ffffff38;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 0 15px;
+    border-radius: 12px;
+    color: white;
+    font-weight: 600;
+    background: #ffffff10;
+}
+.masthead nav:first-child #findTool {
+    margin-left: auto;
+    width: min(34vw, 390px);
+    color: color-mix(in srgb, var(--glow) 30%, white);
+    font-weight: 400;
+    background: #050d214d;
+}
+#findTool kbd {
+    position: static;
+    margin-left: auto;
+    color: color-mix(in srgb, var(--glow) 25%, white);
+    background: #ffffff0f;
+    border-color: #ffffff30;
+}
+.masthead nav:first-child #themeButton {
+    background: linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--glow) 22%, var(--accent)),
+        var(--accent) 75%
+    );
+    border-radius: 50%;
+    padding: 0;
+    width: 41px;
+    height: 41px;
+    justify-content: center;
+    box-shadow: 0 0 22px color-mix(in srgb, var(--glow) 24%, transparent);
+    transition: transform 0.25s;
+}
+#themeButton svg {
+    width: 24px;
+    height: 24px;
+}
+#themeButton:hover {
+    transform: rotate(-16deg) scale(1.08);
+}
+.masthead nav:first-child :is(button, a):is(:hover, [aria-current]) {
+    border-color: var(--glow) !important;
+}
+.subbar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+}
+.subbar:before,
+footer:before {
+    display: block;
+    content: "";
+    height: 2px;
+    background: var(--rail);
+}
+#navigation {
+    height: auto;
+    gap: clamp(6px, 2vw, 32px);
+    flex-wrap: wrap;
+    padding: 0;
+}
+#navigation a,
+#directory summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--muted);
+    cursor: pointer;
+    font-weight: 600;
+    padding: 14px 3px;
+    white-space: nowrap;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+#navigation > a:hover,
+#navigation a[aria-current],
+#directory summary:hover,
+#directory[open] summary,
+#directory:has([aria-current]) summary {
+    color: var(--blue);
+    box-shadow: inset 0 -3px var(--blue);
+}
+#directory {
+    margin: 0 0 0 auto;
+    position: relative;
+}
+#directory:not([open]) > div {
+    display: none;
+}
+#directory summary::-webkit-details-marker {
+    display: none;
+}
+#directory summary:after {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(45deg);
+    margin: -3px 4px 0;
+}
+#directory[open] summary:after {
+    transform: rotate(225deg);
+    margin-top: 3px;
+}
+#directory > div {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    position: absolute;
+    right: 0;
+    top: 100%;
+    background: var(--surface);
+    padding: 12px;
+    box-shadow: 0 18px 48px #0b20452b;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    max-height: 65vh;
+    overflow: auto;
+}
+#directory div a {
+    padding: 9px 12px;
+    border-radius: 8px;
+}
+#directory div a:hover {
+    background: var(--wash);
+    color: var(--blue);
+}
+footer {
+    margin-top: 60px;
+    font-size: 14px;
+    overflow: hidden;
+}
+footer:after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(117deg, transparent 0 22px, #fff1 23px, transparent 24px);
+    mask-image: linear-gradient(90deg, #000, transparent 45%);
+}
+.footGrid,
+.footBase {
+    width: min(1220px, 92%);
+    margin: auto;
+    position: relative;
+    z-index: 1;
+}
+.footGrid {
+    display: grid;
+    grid-template-columns: 2fr repeat(3, 1fr);
+    gap: 32px;
+    padding: 48px 0;
+}
+footer h2 {
+    color: var(--glow);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    font: 600 12px var(--mono);
+    border: none;
+    padding: 0;
+    margin-bottom: 16px;
+}
+footer p,
+footer a,
+.footBase {
+    color: color-mix(in srgb, var(--glow) 34%, white);
+    text-decoration: none;
+}
+footer p,
+footer section a {
+    display: block;
+    margin-top: 9px;
+}
+footer a:hover {
+    color: white;
+    text-decoration: underline;
+}
+.track {
+    height: 14px;
+    margin-top: 30px;
+    width: min(260px, 90%);
+    background:
+        radial-gradient(circle, var(--glow) 3px, var(--space) 4px 5px, var(--glow) 6px, transparent 7px) left
+            center/25% 100%,
+        var(--rail) center/100% 2px no-repeat;
+    filter: drop-shadow(0 0 6px var(--glow));
+}
+.footBase {
+    border-top: 1px solid #ffffff24;
+    display: flex;
+    justify-content: space-between;
+    padding: 22px 0;
+    font: 13px var(--mono);
+}
+
+/* Keep navigation and headings legible on user-supplied wallpaper. */
+.modes,
+.pages:not(.reference) > :is(h1, p, .spread),
+.portal > .sectionTitle,
+.portal > #found {
+    background: color-mix(in srgb, var(--base) 90%, transparent);
+    border-radius: 12px;
+    width: fit-content;
+    max-width: 100%;
+    padding-inline: 0;
+}
+.portal > .sectionTitle,
+.health > .spread {
+    width: 100%;
+}
+.modes {
+    padding-inline: 0;
+}
+.brandMark {
+    display: flex;
+    border-radius: 30%;
+    background: var(--accent);
+    overflow: hidden;
+}
+.brandMark img {
+    mix-blend-mode: luminosity;
+}
+:root:not([data-palette="Electric"]) :is(.hero, .banner):before {
+    background-color: var(--accent);
+    background-blend-mode: normal, luminosity;
+}
+:root[data-tone="dark"] :is(.hero, .banner):before {
+    opacity: 0.76;
+}
+/* Canvas */
+#backdrop {
+    position: fixed;
+    inset: -5%;
+    overflow: hidden;
+    z-index: -1;
+    pointer-events: none;
+    --light: color-mix(in srgb, var(--blue) 17%, transparent);
+    --line: color-mix(in srgb, var(--blue) 8%, transparent);
+}
+#backdrop img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0.13;
+}
+#backdrop:after,
+#backdrop:before {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+[data-style="Aurora"] #backdrop:before {
+    background:
+        radial-gradient(ellipse at 15% 20%, var(--light), transparent 50%),
+        radial-gradient(ellipse at 85% 80%, var(--glow), transparent 55%);
+    opacity: 0.35;
+}
+[data-style="Sunrise"] #backdrop:before {
+    background: linear-gradient(20deg, #ff963b55, transparent 60%, var(--light));
+}
+[data-style="Spotlight"] #backdrop:before {
+    background: radial-gradient(circle at top, transparent 25%, var(--light));
+}
+[data-design="Dots"] #backdrop:after {
+    background: radial-gradient(var(--light) 1.3px, transparent 1.5px) 0 0/20px 20px;
+}
+[data-design="Grid"] #backdrop:after {
+    background:
+        linear-gradient(var(--line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 36px 36px;
+}
+[data-design="Diagonal"] #backdrop:after {
+    background: repeating-linear-gradient(120deg, var(--line), transparent 2px 20px);
+}
+[data-design="Crosshatch"] #backdrop:after {
+    background:
+        repeating-linear-gradient(45deg, var(--line), transparent 2px 32px),
+        repeating-linear-gradient(-45deg, var(--line), transparent 2px 32px);
+}
+@media (prefers-reduced-motion: no-preference) {
+    :root:not([data-motion="Still"]) #backdrop {
+        background: radial-gradient(ellipse at 16% 26%, var(--light), transparent 46%);
+    }
+    [data-motion="Drift"] #backdrop {
+        animation: drift 14s ease-in-out infinite alternate;
+    }
+    [data-motion="Pulse"] #backdrop {
+        animation: pulseTheme 6s ease-in-out infinite alternate;
+    }
+    [data-motion="Float"] #backdrop {
+        animation: floatTheme 10s ease-in-out infinite alternate;
+    }
+}
+@keyframes drift {
+    from {
+        transform: translateX(-4%);
+    }
+    to {
+        transform: translateX(4%);
+    }
+}
+@keyframes pulseTheme {
+    to {
+        opacity: 0.35;
+    }
+}
+@keyframes floatTheme {
+    from {
+        transform: translateY(-3%);
+    }
+    to {
+        transform: translateY(3%) scale(1.04);
+    }
+}
+/* Theme editor */
+#studio {
+    width: min(440px, 100%);
+    height: 100dvh;
+    max-height: 100dvh;
+    max-width: 100%;
+    margin: 0 0 0 auto;
+    inset: 0;
+    border: 0;
+    border-left: 1px solid var(--border);
+    border-radius: 20px 0 0 20px;
+    background: var(--surface);
+    color: var(--ink);
+    padding: 0;
+    box-shadow: -16px 0 80px #030d2733;
+}
+#studio[open] {
+    display: flex;
+    flex-direction: column;
+}
+#studio::backdrop {
+    background: #02081735;
+}
+.studioHead,
+.studioTabs,
+.studioBase {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px 22px;
+    gap: 4px;
+}
+.studioHead h2 {
+    padding: 0;
+    font-size: 23px;
+    border: none;
+    letter-spacing: -1px;
+}
+#studio button:not(.cta) {
+    color: var(--ink);
+}
+.studioHead button {
+    font-size: 23px;
+    line-height: 1;
+}
+.studioTabs {
+    padding: 5px;
+    background: var(--base);
+    margin: 0 20px;
+    border-radius: 13px;
+}
+.studioTabs button {
+    flex: 1;
+    justify-content: center;
+    padding: 9px 4px;
+    font-size: 13px;
+}
+#studio button:hover:not(.cta),
+#studio button[aria-pressed="true"] {
+    color: var(--blue);
+    background: var(--wash);
+}
+#studio .studioTabs button[aria-pressed="true"] {
+    background: var(--surface);
+    box-shadow: var(--lift);
+}
+.studioBody {
+    flex: 1;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 12px 20px 24px;
+}
+.studioBody h3 {
+    font-size: 14px;
+    margin: 14px 0;
+}
+.samples {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+.samples button {
+    font-size: 12px;
+    flex-direction: column;
+    gap: 6px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    position: relative;
+}
+.samples button:before {
+    content: "";
+    height: 40px;
+    width: 100%;
+    border-radius: 7px;
+    background: linear-gradient(115deg, var(--first) 55%, var(--second) 56%);
+    box-shadow: inset 0 0 0 1px #899aba44;
+}
+#appearance button:before {
+    background:
+        linear-gradient(var(--blue), var(--blue)) 12px 10px/26% 4px no-repeat,
+        linear-gradient(var(--second), var(--second)) 7px 6px/78% 28px no-repeat,
+        var(--first);
+}
+.samples [aria-pressed="true"] {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 1px var(--blue);
+}
+.samples [aria-pressed="true"]:after {
+    content: "✓";
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    color: white;
+    border-radius: 50%;
+    width: 19px;
+    line-height: 19px;
+    background: var(--accent);
+}
+.studioBody label {
+    display: block;
+    margin: 15px 0;
+}
+.studioBody input {
+    height: auto;
+    padding: 10px;
+    font-size: 12px;
+}
+#studio p {
+    font-size: 13px;
+}
+#studio [role="status"]:not(:empty) {
+    padding: 10px 20px;
+}
+.studioBase {
+    border-top: 1px solid var(--border);
+}
+
+/* Shared states for native controls and generated views */
+:where(input, textarea, select, option, optgroup) {
+    background: var(--surface);
+    color: var(--ink);
+}
+input,
+select,
+.reading textarea,
+.choices label {
+    border-color: var(--control);
+}
+input::placeholder,
+textarea::placeholder {
+    color: var(--muted);
+    opacity: 1;
+}
+:focus-visible,
+input:focus,
+select:focus,
+textarea:focus {
+    outline-color: var(--blue);
+}
+:where(input, select, textarea):disabled {
+    opacity: 1;
+    -webkit-text-fill-color: var(--muted);
+}
+input:autofill {
+    box-shadow: 0 0 0 60px var(--wash) inset;
+    -webkit-text-fill-color: var(--ink);
+}
+input::file-selector-button {
+    border: 1px solid var(--control);
+    background: var(--wash);
+    color: var(--blue);
+    padding: 6px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+::selection {
+    background: var(--accent);
+    color: var(--on-solid);
+}
+a {
+    color: var(--blue);
+}
+table {
+    color: var(--ink);
+    background: var(--surface);
+}
+tbody tr:hover {
+    background: var(--subtle);
+}
+.panel > h2 svg,
+.feature svg {
+    background: var(--wash);
+    color: var(--blue);
+}
+#finder,
+.panel,
+dialog {
+    color: var(--ink);
+}
+#finder a:hover,
+#finder a:focus {
+    background: var(--wash);
+    color: var(--blue);
+}
+#navigation a[aria-current],
+#navigation a:hover {
+    color: var(--blue);
+}
+#studio .studioBase .cta:hover,
+.portal .cta:hover,
+.primary:hover,
+.reference #tryProvider:hover,
+.reference .docAction:hover,
+#runChecks:hover:enabled,
+.mapActions button:hover {
+    background: var(--accent-hover);
+    color: var(--on-solid);
+    filter: none;
+}
+#studio .studioBase .cta,
+.portal .cta,
+.reference .docAction {
+    color: var(--on-solid);
+}
+#studio .studioBase .cta {
+    background: var(--accent);
+}
+#links a:hover,
+#links a:focus,
+.reference #links a[aria-current],
+#ranges button[aria-pressed="true"],
+#languages button.active {
+    background: var(--wash);
+    color: var(--blue);
+}
+#ranges,
+#languages {
+    background: var(--base);
+}
+
+#output:not(.empty #output):has(.line),
+.reading pre,
+.reference pre,
+.codeBlock {
+    background: var(--code-bg);
+    color: var(--code-ink);
+}
+.codeBlock .tools {
+    background: var(--wash);
+    border-color: var(--border);
+}
+.codeBlock .tools button:hover,
+.line:hover {
+    background: var(--hover);
+    color: var(--ink);
+}
+
+.codeBlock,
+.reference pre,
+.reading pre {
+    border: 1px solid var(--border);
+}
+.reference article code,
+.tiles code {
+    color: var(--blue);
+}
+.reference pre code {
+    color: inherit;
+}
+#examples button:hover,
+.mapActions a:hover,
+.logTable .providerToggle:hover {
+    background: var(--hover);
+}
+#syncInfo progress,
+.coverage progress,
+.scheduleProviders progress {
+    accent-color: var(--blue);
+}
+:where(.pages, .portal, .modes, .workspace) progress {
+    color: var(--blue);
+}
+.leaflet-container
+    :is(
+        .leaflet-popup-content-wrapper,
+        .leaflet-popup-tip,
+        .leaflet-tooltip,
+        .leaflet-control-attribution,
+        .leaflet-bar a
+    ) {
+    background: var(--surface);
+    color: var(--ink);
+    border-color: var(--border);
+}
+.leaflet-container a:not(.leaflet-bar a) {
+    color: var(--blue);
+}
+.leaflet-container .leaflet-bar a:hover {
+    background: var(--wash);
+}
+.leaflet-container .railMarker {
+    fill: var(--accent);
+    stroke: var(--surface);
+}
+.leaflet-container .railCluster {
+    fill: var(--warning);
+    stroke: var(--surface);
+}
+@media (max-width: 1100px) {
+    #navigation {
+        gap: 8px;
+        justify-content: space-between;
+        font-size: 13px;
+    }
+    #directory {
+        margin: 0;
+    }
+    #navigation svg {
+        display: none;
+    }
+    .masthead nav:first-child #findTool {
+        width: auto;
+    }
+    #findTool kbd {
+        display: none;
+    }
+    .footGrid {
+        grid-template-columns: repeat(3, 1fr);
+    }
+    .footGrid > div {
+        grid-column: 1/-1;
+    }
+}
+@media (max-width: 720px) {
+    .masthead nav {
+        height: 64px;
+        gap: 8px;
+        font-size: 13px;
+    }
+    .masthead .brand {
+        font-size: 19px;
+        gap: 6px;
+    }
+    .masthead nav:first-child > :is(button, a:not(.brand)) {
+        padding: 0 10px;
+        height: 36px;
+    }
+    #findTool span,
+    .masthead a[href="/dashboard"] svg {
+        display: none;
+    }
+    .masthead nav:first-child #themeButton {
+        width: 36px;
+        height: 36px;
+    }
+    #navigation {
+        gap: 0 14px;
+        justify-content: center;
+        font-size: 12px;
+    }
+    #navigation a,
+    #directory summary {
+        padding: 9px 0;
+    }
+    #directory {
+        position: static;
+    }
+    #directory > div {
+        left: 4%;
+        right: 4%;
+        grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+        padding: 12px;
+        gap: 4px;
+    }
+    #directory div a {
+        white-space: normal;
+    }
+    .footGrid {
+        gap: 24px 12px;
+        padding: 30px 0;
+        font-size: 13px;
+    }
+    footer h2 {
+        letter-spacing: 1px;
+        font-size: 11px;
+    }
+    .home .banner:before {
+        background-image: linear-gradient(var(--sky), transparent 24%), url(/express.svg);
+    }
+}
+@media (max-width: 370px) {
+    .masthead nav {
+        gap: 5px;
+    }
+    .masthead .brand {
+        font-size: 17px;
+    }
+    .studioTabs {
+        margin: 0 8px;
+    }
+    .studioBody {
+        padding-inline: 12px;
+    }
+}
+
+@media (max-width: 720px) {
+    #navigation {
+        max-width: 405px;
+        gap: 0 18px;
+    }
+    #navigation:before {
+        content: "";
+        flex-basis: 100%;
+        order: 1;
+    }
+    #navigation > :nth-child(n + 4) {
+        order: 2;
+    }
+}
+@media (max-width: 340px) {
+    #navigation {
+        gap: 0 10px;
+    }
+}
+
+/* Touch navigation and safe areas */
+@media (max-width: 1024px) {
+    .masthead nav:first-child,
+    #navigation,
+    main,
+    .footGrid,
+    .footBase {
+        width: min(94%, calc(100% - 2 * max(14px, env(safe-area-inset-left), env(safe-area-inset-right))));
+    }
+    #navigation {
+        gap: 0 12px;
+        justify-content: space-between;
+    }
+    #navigation a,
+    #directory summary {
+        min-height: 44px;
+        justify-content: center;
+    }
+    #directory div a {
+        justify-content: flex-start;
+    }
+    #directory > div {
+        max-height: min(62dvh, calc(100dvh - 155px));
+        overscroll-behavior: contain;
+    }
+    .footGrid {
+        gap: 24px;
+        padding: 32px 0;
+    }
+    footer section a {
+        padding: 7px 0;
+        margin: 0;
+        line-height: 1.45;
+    }
+    footer h2 {
+        margin-bottom: 9px;
+    }
+    footer {
+        margin-top: 34px;
+    }
+    .footBase {
+        padding: 18px 0 max(20px, env(safe-area-inset-bottom));
+    }
+    .studioBase {
+        padding-bottom: max(16px, env(safe-area-inset-bottom));
+    }
+    .studioHead,
+    .studioBase {
+        flex-shrink: 0;
+    }
+    .studioTabs button,
+    #finder button {
+        min-height: 40px;
+    }
+    .studioBody {
+        min-height: 0;
+    }
+    .studioBody input[type="file"] {
+        min-width: 0;
+        max-width: 100%;
+    }
+}
+@media (max-width: 720px) {
+    .masthead nav:first-child #themeButton {
+        width: 40px;
+        height: 40px;
+    }
+    .masthead nav:first-child > :is(button, a:not(.brand)) {
+        height: 40px;
+    }
+    #navigation {
+        justify-content: space-between;
+        gap: 0 6px;
+    }
+    #navigation a,
+    #directory summary {
+        padding: 8px 0;
+    }
+    #directory > div {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        padding: 10px 14px;
+        gap: 0 12px;
+    }
+    #directory div a {
+        padding: 6px;
+        overflow-wrap: anywhere;
+    }
+    #themeButton svg {
+        width: 21px;
+        height: 21px;
+    }
+    .footGrid {
+        gap: 22px 16px;
+    }
+}
+@media (max-width: 720px) {
+    #navigation {
+        max-width: 420px;
+        justify-content: center;
+        gap: 0 clamp(8px, 3vw, 18px);
+    }
+    #navigation a,
+    #directory summary {
+        font-size: clamp(12px, 3.5vw, 14px);
+        min-height: 40px;
+    }
+    .masthead nav:first-child #findTool {
+        width: 40px;
+        justify-content: center;
+    }
+}
+@media (max-width: 480px) {
+    .footGrid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        font-size: 14px;
+        gap: 20px;
+    }
+    .footGrid > section:last-child {
+        grid-column: 1/-1;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 18px;
+        border-top: 1px solid #ffffff24;
+        padding-top: 18px;
+    }
+    .footGrid > section:last-child h2 {
+        width: 100%;
+    }
+    .footGrid p {
+        font-size: 14px;
+    }
+    .track {
+        margin-top: 20px;
+    }
+    .footBase {
+        font-size: 12px;
+    }
+    #studio {
+        border-radius: 0;
+    }
+    .studioHead,
+    .studioBase {
+        padding-inline: 16px;
+    }
+}
+@media (max-height: 520px) {
+    .studioHead,
+    .studioBase {
+        padding-block: 8px;
+    }
+    .studioTabs {
+        padding-block: 2px;
+    }
+    #finder {
+        max-height: 94dvh;
+    }
+    #finder section {
+        max-height: calc(94dvh - 80px);
+    }
+}

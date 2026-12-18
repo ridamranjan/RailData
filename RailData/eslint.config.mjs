@@ -5,7 +5,7 @@ export default [
     { ignores: ["AutoSV/**", "archive/**", "database/**", "temp/**", "coverage/**"] },
     js.configs.recommended,
     {
-        files: ["src/**/*.js", "tests/**/*.js", "test-support/**/*.js"],
+        files: ["src/**/*.js", "scripts/**/*.js", "tests/**/*.js", "test-support/**/*.js"],
         languageOptions: { sourceType: "commonjs", globals: globals.node },
     },
     {

@@ -18,7 +18,7 @@ Keep methods, URLs, provider names, status codes, response fields, usage account
 
 ## Code quality
 
-`npm run quality` runs ESLint on the backend, browser scripts, tests and test helpers, then checks formatting with Prettier. CI runs the same checks. Use `npm run format` to format the shared modules, test helpers and ESLint configuration listed in the `prettier` script in `RailData/package.json`.
+`npm run quality` runs ESLint on the backend, build scripts, browser scripts, tests and test helpers, then checks formatting with Prettier. CI runs the same checks. Use `npm run format` to format the shared modules, test helpers and ESLint configuration listed in the `prettier` script in `RailData/package.json`.
 
 Use the [test selection table](docs/WORKFLOW.md#choose-the-smallest-useful-check) to identify relevant regressions. Keep routine tests independent of live providers.
 

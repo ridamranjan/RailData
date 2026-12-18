@@ -21,14 +21,18 @@ module.exports = function report({date=istDate(),databaseFile=file}={}) {
         const journeyDate = date.split("-").reverse().join("-");
         const stats = db.prepare("SELECT count(*) saved, max(checked_at) scannedAt FROM train_status WHERE start_date=?").get(date);
         if (!stats.saved) throw new ApiError("NOT_FOUND");
-        const coverage = db.prepare("SELECT count(DISTINCT s.train_no) candidates,count(DISTINCT CASE WHEN state='failed' AND t.train_no IS NULL THEN s.train_no END) failed FROM scan s LEFT JOIN train_status t ON t.train_no=s.train_no AND t.start_date=? WHERE s.start_date BETWEEN date(?,'-2 days') AND ?").get(date,date,date);
+        // Only failed attempts need a lookup. Another window may already have saved that service.
+        const coverage = db.prepare(`SELECT count(DISTINCT s.train_no) candidates,
+            count(DISTINCT CASE WHEN s.state='failed' AND NOT EXISTS (
+                SELECT 1 FROM train_status t WHERE t.train_no=s.train_no AND t.start_date=?
+            ) THEN s.train_no END) failed
+            FROM scan s WHERE s.start_date BETWEEN date(?,'-2 days') AND ?`).get(date,date,date);
         const data = {}, summary = {total:0};
         for (const key of groups.values()) data[key+"Trains"]=[];
-        const records = db.prepare("SELECT payload FROM normalized_status WHERE start_date=? ORDER BY train_no");
-        let checked=0;
+        // Empty reports still count toward coverage. Read both results in the same transaction.
+        const {checked}=db.prepare("SELECT count(*) checked FROM normalized_status WHERE start_date=?").get(date);
+        const records = db.prepare("SELECT payload FROM normalized_status WHERE start_date=? AND payload<>'[]' ORDER BY train_no");
         for (const {payload} of records.iterate(date)) {
-            checked++;
-            if (payload==="[]") continue;
             const seen = new Set();
             for (const row of JSON.parse(payload)) {
                 if (seen.has(row.status)) continue;

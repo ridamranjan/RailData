@@ -6,6 +6,25 @@ const {DatabaseSync}=require("node:sqlite");
 const {parse}=require("../../../../src/common/provider/NTES/live-station");
 const response=require("../../../../src/api/v1/live-station/response");
 
+test("one schedule batch covers repeated numbers and excludes cancelled and classified rows",t=>{
+    const consensus=require("../../../../src/common/trains/consensus");
+    const read=t.mock.method(consensus,"readMany",numbers=>{
+        assert.deepEqual([...numbers],["01234","02345"]);
+        return new Map([["01234",{data:{
+            trainInfo:{from_stn_code:"AAA",to_stn_code:"BBB",classes:["SL"]},
+            route:[{stnCode:"ST",arrival:"09:15"}]
+        }}]]);
+    });
+    const row={trainNo:"01234",source:"AAA",destination:"BBB",arrival:{scheduled:"09:15"}};
+    const rows=[row,{...row,trainNo:"02345"},{...row,arrival:{scheduled:"10:30"}},
+        {...row,trainNo:"03456",arrival:{status:"Cancelled"}},{...row,trainNo:"04567",classes:"CC"}];
+    const result=response({stationCode:"ST"},rows,8,0,":memory:");
+    assert.equal(read.mock.callCount(),1);
+    assert.deepEqual(result.data.trains.map(train=>train.classes),["SL","","","","CC"]);
+    assert.deepEqual(result.data.trains.map(train=>train.classesSource),["Consensus",null,null,null,"NTES"]);
+    assert.equal(row.classes,undefined);
+});
+
 test("NTES cancellations and terminal events retain the board's scheduled time",()=>{
     const html=`<table><tr><th>1 Train departing from/arriving at ST- SURAT in next 8 Hrs.</th></tr>
         <tr><td>1</td><td><b>19006</b><b>BSL ST EXP</b><font>(BSL-ST) MAIL EXPRESS</font></td>

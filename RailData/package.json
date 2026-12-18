@@ -6,8 +6,8 @@
     "test": "tests"
   },
   "scripts": {
-    "lint": "eslint src frontend tests test-support eslint.config.mjs --max-warnings=0",
-    "prettier": "prettier eslint.config.mjs src/server.js src/server src/monitoring test-support \"src/common/{reservations,validation}/**/*.js\" src/common/time.js src/common/stations/lookup.js \"src/common/trains/{history,normalize,projection,running-days}.js\"",
+    "lint": "eslint src scripts frontend tests test-support eslint.config.mjs --max-warnings=0",
+    "prettier": "prettier eslint.config.mjs scripts src/audit.js src/common/normalization src/common/normalized-view.js frontend/shared/theme.js frontend/rail-atlas/*.js tests/common/normalized-view.test.js tests/frontend/atlas-tracks.test.js src/server.js src/server src/monitoring test-support \"src/common/{reservations,validation}/**/*.js\" src/common/time.js src/common/stations/lookup.js \"src/common/trains/{history,normalize,projection,running-days}.js\"",
     "format": "npm run prettier -- --write",
     "format:check": "npm run prettier -- --check",
     "quality": "npm run lint && npm run format:check",

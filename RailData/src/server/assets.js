@@ -9,6 +9,10 @@ const { modes } = require("./registry");
 
 const portal = require("./portal");
 const assets = new Map([
+    ["/rail-atlas/app.js", ["rail-atlas/app.js", "text/javascript"]],
+    ["/rail-atlas/style.css", ["rail-atlas/style.css", "text/css"]],
+    ["/rail-atlas/tracks-worker.js", ["rail-atlas/tracks-worker.js", "text/javascript"]],
+    ["/rail-atlas/tracks.json.gz", ["rail-atlas/tracks.json.gz", "application/gzip"]],
     ["/time.js", ["../src/common/time.js", "text/javascript"]],
     ["/playground/leaflet.js", ["../node_modules/leaflet/dist/leaflet.js", "text/javascript"]],
     ["/playground/leaflet.css", ["../node_modules/leaflet/dist/leaflet.css", "text/css"]],
@@ -24,6 +28,8 @@ const assets = new Map([
     ["/docs/style.css", ["docs/style.css", "text/css"]],
     ["/logo.svg", ["shared/logo.svg", "image/svg+xml"]],
     ["/", ["home/index.html", "text/html"]],
+    ["/theme.css", ["shared/theme.css", "text/css"]],
+    ["/theme.js", ["shared/theme.js", "text/javascript"]],
     ["/ui.css", ["shared/ui.css", "text/css"]],
     ["/ui.js", ["shared/ui.js", "text/javascript"]],
     ["/express.svg", ["shared/express.svg", "image/svg+xml"]],
@@ -94,7 +100,9 @@ async function serve(path, res) {
         "default-src 'self'; " +
             (name === "playground/index.html"
                 ? "frame-src https://www.openstreetmap.org; img-src 'self' data: https://tile.openstreetmap.org; "
-                : "") +
+                : name === "rail-atlas/index.html"
+                  ? "img-src 'self' data: https://tile.openstreetmap.org https://tiles.openrailwaymap.org; "
+                  : "img-src 'self' data:; ") +
             "object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
     );
     return res.end(content);

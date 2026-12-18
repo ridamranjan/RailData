@@ -7,100 +7,12 @@
     --lift: 0 6px 24px #13336b09;
 }
 body {
-    background: #f5f8fe;
+    background: var(--subtle);
     font:
         15px/1.55 "Segoe UI",
         Arial,
         sans-serif;
 }
-.masthead {
-    position: relative;
-    z-index: 1010;
-    background: #fff;
-}
-.masthead nav {
-    height: 75px;
-    display: flex;
-    justify-content: space-between;
-    flex-flow: row nowrap;
-    font-size: 14px;
-}
-.masthead .brand {
-    font-size: 24px;
-    letter-spacing: -1px;
-    gap: 10px;
-}
-#navigation {
-    align-items: center;
-    gap: 3px;
-}
-#navigation a,
-#directory summary,
-#navToggle {
-    cursor: pointer;
-    padding: 10px 12px;
-    color: #40506e;
-    background: none;
-    border: 0;
-    box-shadow: none;
-    border-radius: 9px;
-    font-weight: 600;
-    white-space: nowrap;
-}
-#navigation a:hover,
-#navigation a[aria-current],
-#directory summary:hover,
-#directory:has([aria-current]) summary {
-    background: #eaf0ff;
-    color: var(--blue);
-}
-#navigation > a[href="/dashboard"] {
-    background: var(--ink);
-    color: white;
-    margin-inline: 8px;
-}
-#navigation > a[href="/dashboard"]:hover,
-#navigation > a[href="/dashboard"][aria-current] {
-    background: var(--blue);
-}
-#directory {
-    position: relative;
-    margin: 0;
-}
-#directory > div {
-    position: absolute;
-    top: 115%;
-    right: 0;
-    background: white;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    padding: 12px;
-    box-shadow: 0 18px 48px #0b20452b;
-    border: 1px solid var(--border);
-    border-radius: 16px;
-}
-#navToggle {
-    display: none;
-}
-footer {
-    width: min(1220px, 92%);
-    margin: 56px auto 0;
-    border-top: 1px solid var(--border);
-    padding: 28px 0 44px;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 14px 23px;
-    font-size: 13px;
-}
-footer a {
-    color: var(--muted);
-    text-decoration: none;
-}
-footer a:first-child {
-    font-weight: 700;
-    color: var(--ink);
-}
-footer a:hover,
 .portal a:hover {
     color: var(--blue);
     text-decoration: underline;
@@ -118,7 +30,7 @@ footer a:hover,
     border-radius: 24px;
     margin: 28px 0 32px;
     padding: 40px 4%;
-    background: #eaf3ff;
+    background: var(--sky);
     box-shadow: var(--lift);
 }
 .banner:before,
@@ -127,7 +39,7 @@ footer a:hover,
     position: absolute;
     inset: 0 0 0 38%;
     background:
-        linear-gradient(90deg, #eaf3ff 0%, transparent 33%),
+        linear-gradient(90deg, var(--sky) 8%, transparent 36%),
         url(/express.svg) right center/cover no-repeat;
     z-index: -1;
     transition: transform 0.7s;
@@ -162,14 +74,14 @@ footer a:hover,
 .hero p {
     font-size: 17px;
     max-width: 44%;
-    color: #40557a;
+    color: var(--muted);
 }
 .eyebrow,
 .hero:after,
 .tiles small {
     font: 700 12px var(--mono);
     letter-spacing: 1.5px;
-    color: #164cc6;
+    color: var(--blue);
     text-transform: uppercase;
 }
 .eyebrow:before {
@@ -177,7 +89,7 @@ footer a:hover,
     display: inline-block;
     width: 24px;
     height: 3px;
-    background: #2863ff;
+    background: var(--blue);
     margin: 0 9px 3px 0;
 }
 .actions,
@@ -202,8 +114,8 @@ footer a:hover,
     display: inline-flex;
     justify-content: center;
     align-items: center;
-    background: var(--blue);
-    color: white;
+    background: var(--accent);
+    color: var(--on-solid);
     border-radius: 11px;
     padding: 13px 21px;
     font-size: 15px;
@@ -215,16 +127,16 @@ footer a:hover,
 }
 .portal .outline {
     color: var(--ink);
-    background: white;
-    box-shadow: inset 0 0 0 1px #cedcf1;
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--border);
 }
 .portal .cta:hover,
 .portal .outline:hover,
 .primary:hover,
 #runChecks:hover {
     transform: translateY(-2px);
-    background: #11285a;
-    color: white;
+    background: var(--accent-hover);
+    color: var(--on-solid);
     text-decoration: none;
 }
 .sectionTitle {
@@ -254,7 +166,7 @@ footer a:hover,
 .reference article,
 .reference aside {
     border: 1px solid var(--border);
-    background: white;
+    background: var(--surface);
     border-radius: 18px;
     box-shadow: var(--lift);
 }
@@ -288,19 +200,19 @@ footer a:hover,
     right: 24px;
     top: 20px;
     font-size: 22px;
-    color: #6c7e9d;
+    color: var(--muted);
 }
 .tiles .feature:hover {
     text-decoration: none;
     transform: translateY(-4px);
     box-shadow: 0 12px 24px #193d8815;
-    border-color: #aec7ff;
+    border-color: var(--border);
 }
 .feature svg {
     width: 48px;
     height: 48px;
     padding: 11px;
-    background: #eaf1ff;
+    background: var(--wash);
     stroke: currentColor;
     stroke-width: 1.8;
     fill: none;
@@ -308,14 +220,7 @@ footer a:hover,
     stroke-linecap: round;
     border-radius: 14px;
 }
-.feature:nth-child(3n + 2) svg {
-    background: #dcf8f3;
-    color: #008978;
-}
-.feature:nth-child(3n) svg {
-    background: #fff0de;
-    color: #d46614;
-}
+
 .reading {
     max-width: 860px;
     margin: auto;
@@ -359,11 +264,11 @@ footer a:hover,
     resize: vertical;
 }
 .reading pre {
-    background: var(--ink);
+    background: var(--code-bg);
     padding: 20px;
     border-radius: 12px;
     overflow: auto;
-    color: #d6ecff;
+    color: var(--code-ink);
     margin: 18px 0;
 }
 .filterRow input {
@@ -376,12 +281,12 @@ footer a:hover,
 input,
 select {
     border-radius: 10px;
-    border-color: #cfdbee;
+    border-color: var(--control);
 }
 input:focus,
 select:focus,
 textarea:focus {
-    outline: 2px solid #3066fd;
+    outline: 2px solid var(--blue);
     outline-offset: 1px;
 }
 .hero {
@@ -418,7 +323,7 @@ textarea:focus {
     padding: 20px 22px;
 }
 .panel > h2 svg {
-    background: #edf3ff;
+    background: var(--wash);
     border-radius: 9px;
     padding: 6px;
     width: 32px;
@@ -429,13 +334,13 @@ textarea:focus {
     display: grid;
     place-content: center;
     text-align: center;
-    background: radial-gradient(#d8e4fa 0.9px, transparent 1px) 0 0/18px 18px;
+    background: radial-gradient(var(--border) 0.9px, transparent 1px) 0 0/18px 18px;
 }
 .response.empty #output:before {
     content: "{ }";
     display: block;
     margin: 0 auto 18px;
-    background: #e9f1ff;
+    background: var(--wash);
     border-radius: 20px;
     color: var(--blue);
     font: 700 26px var(--mono);
@@ -446,62 +351,24 @@ textarea:focus {
     align-self: start;
 }
 .reference #links a[aria-current] {
-    background: #e9f1ff;
-    color: #174edc;
+    background: var(--wash);
+    color: var(--blue);
 }
 .reference article pre {
     border-radius: 12px;
 }
 .logPanel,
 .health .logPanel {
-    border-top: 3px solid #5680ff;
+    border-top: 3px solid var(--blue);
 }
 .pages .logPanel {
     margin-top: 24px;
 }
 .pages th {
-    background: #f1f6ff;
-    color: #425779;
+    background: var(--subtle);
+    color: var(--muted);
 }
 @media (max-width: 1200px) {
-    #navToggle {
-        display: block;
-        background: #edf3ff;
-    }
-    .masthead nav {
-        min-height: 64px;
-        height: 64px;
-    }
-    #navigation {
-        display: none;
-        position: absolute;
-        top: 100%;
-        left: 0;
-        right: 0;
-        background: white;
-        padding: 14px 4%;
-        box-shadow: 0 12px 16px #18295517;
-        max-height: 75vh;
-        overflow: auto;
-    }
-    #navigation.shown {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-    }
-    #directory {
-        grid-column: 1/-1;
-    }
-    #directory > div {
-        position: static;
-        box-shadow: none;
-        border: 0;
-        padding: 0;
-        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-    }
-    #navigation a {
-        margin: 0 !important;
-        font-size: 13px;
-    }
     .tiles {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -535,7 +402,7 @@ textarea:focus {
         inset: auto 0 0;
         height: 46vw;
         background:
-            linear-gradient(#eaf3ff, transparent 24%),
+            linear-gradient(var(--sky), transparent 24%),
             url(/express.svg) center bottom/cover;
     }
     .home h1 {
@@ -577,18 +444,6 @@ textarea:focus {
     }
 }
 
-#findTool {
-    margin-left: auto;
-    background: #f5f8ff;
-    border: 1px solid var(--border);
-    padding: 8px;
-}
-#findTool kbd {
-    position: static;
-    color: var(--muted);
-    border: none;
-    padding: 0;
-}
 #finder {
     box-shadow: 0 24px 80px #091a4633;
 }
@@ -624,7 +479,7 @@ textarea:focus {
 #finder a:hover,
 #finder a:focus,
 #finder a:not([hidden]):first-child {
-    background: #eef4ff;
+    background: var(--wash);
     color: var(--blue);
 }
 #finder small {
@@ -647,5 +502,209 @@ textarea:focus {
     .home .banner .actions a {
         font-size: 12px;
         padding: 10px;
+    }
+}
+
+/* Responsive page content */
+main,
+main :is(article, section, aside, fieldset, form, label, select, input, textarea, pre) {
+    min-width: 0;
+}
+main :is(p, h1, h2, h3, code, pre, td, th),
+#finder a {
+    overflow-wrap: anywhere;
+}
+main :is(pre, code, input, select, textarea) {
+    max-width: 100%;
+}
+.reading pre {
+    white-space: pre-wrap;
+}
+.portal .reading form {
+    grid-template-columns: minmax(0, 1fr);
+}
+.portal .reading textarea {
+    box-sizing: border-box;
+}
+.portal:not(.home) .banner h1 {
+    max-width: 54%;
+}
+@media (max-width: 1024px) {
+    .pages {
+        padding: 22px 0 12px;
+    }
+    .banner,
+    .hero {
+        margin-top: 20px;
+        margin-bottom: 22px;
+    }
+    .tiles {
+        gap: 14px;
+    }
+    .tiles > * {
+        padding: 20px;
+    }
+    .reading {
+        padding: clamp(18px, 4vw, 32px);
+    }
+    .reading summary {
+        line-height: 1.35;
+    }
+    .pages .logPanel {
+        margin-top: 16px;
+    }
+    .response > h2,
+    #metrics,
+    .exampleCard h3,
+    .examplePath,
+    .exampleFilters > div,
+    .legend {
+        flex-wrap: wrap;
+    }
+    .exampleMain,
+    .exampleCard,
+    .exampleFilters > div,
+    .examplePath,
+    .codeBlock {
+        min-width: 0;
+    }
+    .examplePath code {
+        flex: 1 1 150px;
+        white-space: pre-wrap;
+    }
+    .panel > h2 {
+        padding: 15px 16px;
+    }
+    .logPanel h2 {
+        padding: 0;
+    }
+    #metrics {
+        gap: 6px;
+    }
+    .filterRow {
+        gap: 12px;
+    }
+    .filterRow > * {
+        margin-top: 0;
+    }
+}
+@media (max-width: 760px) {
+    .portal:not(.home) .banner h1 {
+        max-width: none;
+    }
+    .banner,
+    .hero {
+        padding: 20px;
+        margin: 16px 0 18px;
+    }
+    .banner h1,
+    .hero h1,
+    .pages h1,
+    .reference article h1 {
+        font-size: clamp(27px, 6vw, 35px);
+        line-height: 1.15;
+        letter-spacing: -1px;
+    }
+    .banner h1 {
+        margin: 10px 0;
+    }
+    .hero h1 {
+        margin-bottom: 8px;
+    }
+    .banner p,
+    .hero p {
+        line-height: 1.5;
+    }
+    .sectionTitle {
+        margin: 24px 0 12px;
+        gap: 10px;
+    }
+    .portal .tiles .actions a {
+        padding: 8px 0;
+    }
+    .portal .tiles .actions {
+        justify-content: space-between;
+        margin-top: 12px;
+    }
+    .portal .filterRow {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        margin: 16px 0;
+    }
+    .filterRow input {
+        min-width: 0;
+    }
+    .portal .actions {
+        margin-top: 18px;
+    }
+    .home .banner .actions {
+        margin-bottom: 0;
+    }
+    .reading p {
+        font-size: 15px;
+        line-height: 1.65;
+    }
+    .reading pre,
+    .reference article pre,
+    .exampleBody pre {
+        font-size: 12px;
+        line-height: 1.6;
+        padding: 12px;
+    }
+    .panel > h2,
+    .logPanel h2 {
+        font-size: 17px;
+    }
+    .modes {
+        margin-bottom: 16px;
+    }
+    .modes button {
+        font-size: 14px;
+        min-height: 44px;
+        padding-inline: 12px;
+    }
+    #finder a {
+        gap: 10px;
+    }
+    #finder small {
+        flex: none;
+    }
+}
+@media (max-width: 1024px), (pointer: coarse) {
+    body :is(input:not([type="radio"], [type="checkbox"], [type="file"]), select, textarea),
+    body #endpointSearch,
+    body .filters select {
+        font-size: 16px;
+    }
+}
+@media (min-width: 600px) and (max-width: 760px) {
+    .portal .tiles {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .portal .filterRow {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .home .banner {
+        padding: 28px 22px 34vw;
+    }
+    .home .banner:before {
+        height: 34vw;
+    }
+}
+@media (max-width: 380px) {
+    .home .banner {
+        padding-inline: 16px;
+    }
+    .home h1 {
+        font-size: clamp(29px, 9.2vw, 35px);
+    }
+    .home .banner .actions a {
+        padding: 11px 9px;
+    }
+    .portal .sectionTitle h2 {
+        font-size: 20px;
+    }
+    #finder small {
+        font-size: 11px;
     }
 }

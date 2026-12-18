@@ -113,6 +113,23 @@ function read(number,source) {
     } finally { db.close(); }
 }
 
+// Resolve a board in one read snapshot, independent of row order and repeated train numbers.
+function readMany(numbers,source) {
+    const results=new Map();
+    const path=filename(source);
+    if (!numbers.size || !existsSync(path)) return results;
+    const db=new DatabaseSync(path,{readOnly:true});
+    try {
+        db.exec("PRAGMA busy_timeout=5000");
+        const query=db.prepare(`SELECT train_no,payload FROM schedules
+            WHERE train_no IN (SELECT value FROM json_each(?))`);
+        for (const row of query.iterate(JSON.stringify([...numbers]))) {
+            results.set(row.train_no,JSON.parse(row.payload));
+        }
+        return results;
+    } finally { db.close(); }
+}
+
 function supplementBoard(board,source) {
     if (source!==undefined && typeof source!=="string") return board;
     const path=filename(source);
@@ -137,5 +154,5 @@ function supplementBoard(board,source) {
     } finally { db.close(); }
 }
 
-module.exports={attach,archive,update,rebuild,read,comparison,filename,supplementBoard};
+module.exports={attach,archive,update,rebuild,read,readMany,comparison,filename,supplementBoard};
 if (require.main===module) console.log("Consensus schedules indexed:",rebuild());

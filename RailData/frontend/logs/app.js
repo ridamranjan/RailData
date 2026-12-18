@@ -84,6 +84,7 @@ function draw() {
         if(count===max && count) col.className="peak";
         const value=document.createElement("b");
         value.textContent=count;
+        if(count>99) col.classList.add("largeCount");
         const caption = document.createElement("span");
         caption.textContent = label;
         col.append(value,bar,caption);

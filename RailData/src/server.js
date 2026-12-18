@@ -27,7 +27,7 @@ function createTrainServer({ databaseFile, refreshManager, autoMapSync = false }
         coachCache,
         timetableDb,
     });
-    const server = createServer(handleRequest(router.dispatch, logs));
+    const server = createServer(handleRequest(router.dispatch, logs, databaseFile));
     server.once("close", router.close);
     if (databaseFile === ":memory:") server.once("close", () => timetableDb.close());
     if (autoMapSync) {

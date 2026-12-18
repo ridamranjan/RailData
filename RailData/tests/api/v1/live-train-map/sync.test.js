@@ -6,7 +6,7 @@ const sync=require("../../../../src/api/v1/live-train-map/sync");
 const snapshot=time=>({success:true,data:{lastSweepAt:new Date(time).toISOString(),count:1,trains:[{trainNo:"12010"}]}});
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 
-test("a failed map sync retries once after a minute and clears its diagnostic on recovery",async t=>{
+test("a failed map sync retries every minute and clears its diagnostic on recovery",async t=>{
     t.mock.timers.enable({apis:["Date","setTimeout"],now:Date.parse("2026-12-18T08:00Z")});
     let calls=0;
     const read=sync(":memory:",()=>{
@@ -15,6 +15,8 @@ test("a failed map sync retries once after a minute and clears its diagnostic on
         return snapshot(Date.now());
     });
     t.after(read.close);
+    const seen=[];
+    const unsubscribe=read.subscribe(value=>seen.push(value));
     read.start();
     await settle();
     assert.equal(read.status().failure,"The data provider timed out.");
@@ -23,13 +25,19 @@ test("a failed map sync retries once after a minute and clears its diagnostic on
     await settle();
     assert.equal(calls,2);
     assert.match(read.status().failure,/stale/);
-    assert.equal(read.status().retryAt,null);
+    assert.equal(read.status().retryAt,Date.now()+60000);
     await assert.rejects(read(),{code:"SERVICE_UNAVAILABLE"});
-    t.mock.timers.tick(300000);
+    t.mock.timers.tick(60000);
     await settle();
     assert.equal(calls,3);
     assert.equal(read.status().state,"recorded");
     assert.equal(read.status().failure,null);
+    assert.equal(read.status().retryAt,null);
+    assert.deepEqual(seen,["failed-"+(Date.now()-120000),"failed-"+(Date.now()-60000),String(Date.now())]);
+    unsubscribe();
+    t.mock.timers.tick(60000);
+    await settle();
+    assert.equal(seen.length,3);
 });
 
 test("timer refreshes without traffic, serves the last complete result while busy and swaps once",async t=>{
@@ -44,7 +52,7 @@ test("timer refreshes without traffic, serves the last complete result while bus
     read.start();
     await settle();
     const first=await read();
-    t.mock.timers.tick(299999);
+    t.mock.timers.tick(59999);
     assert.equal(await read(),first);
     assert.equal(calls,1);
     t.mock.timers.tick(1);
@@ -68,7 +76,7 @@ test("restart reuses the published snapshot and failed refreshes never extend it
     read = sync(file,lookup,()=>now);
     const first=await read();
     read.close();
-    now+=299999;
+    now+=59999;
     read=sync(file,lookup,()=>now);
     assert.deepEqual(await read(),first);
     assert.equal(calls,1);
@@ -77,7 +85,7 @@ test("restart reuses the published snapshot and failed refreshes never extend it
     await settle();
     await assert.rejects(read(),{code:"SERVICE_UNAVAILABLE"});
     assert.equal(calls,2);
-    now+=300000;
+    now+=60000;
     await read();
     await settle();
     assert.equal((await read()).data.lastSweepAt,new Date(now).toISOString());

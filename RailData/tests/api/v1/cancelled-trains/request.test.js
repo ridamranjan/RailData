@@ -7,6 +7,29 @@ const path=require("node:path");
 const {sync}=require("../../../../src/sync/exceptions");
 const createServer=require("../../../../src/server");
 
+test("empty observations count as checked and overlapping failures count only once",async t=>{
+    const databaseFile=require("../../../../test-support/database")(t);
+    const report=require("../../../../src/api/v1/cancelled-trains/request");
+    const db=new DatabaseSync(databaseFile);
+    const dates=["2026-12-16","2026-12-17","2026-12-18"];
+    try {
+        await sync(db,new Map([["00123","First"],["00456","Second"]]),{
+            dates,check:async no=>dates.map(date=>({date,status:no==="00123"?"scheduled":"cancelled"}))
+        });
+        const failed=db.prepare("INSERT INTO scan(start_date,train_no,state,attempts) VALUES(?,?,'failed',3)");
+        failed.run(dates[1],"00123");
+        failed.run(dates[1],"00789");
+        failed.run(dates[2],"00789");
+        const result=report({databaseFile,date:dates[2]});
+        assert.equal(result.scan.checked,2);
+        assert.equal(result.scan.totalCandidates,3);
+        assert.equal(result.scan.failed,1);
+        assert.equal(result.scan.complete,false);
+        assert.equal(result.summary.total,1);
+        assert.equal(result.data.fullyCancelledTrains[0].trainNo,"00456");
+    } finally { db.close(); }
+});
+
 test("overlapping scans keep original events, HTTP reads saved dates only",async t=>{
     const dir=fs.mkdtempSync(path.join(require("node:os").tmpdir(),"rail-status-"));
     const databaseFile=path.join(dir,"test.sqlite");

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>Rail Atlas · RailData</title>
+        <link rel="icon" href="/logo.svg" />
+        <link rel="stylesheet" href="/playground/leaflet.css" />
+        <link rel="stylesheet" href="/playground/style.css" />
+        <link rel="stylesheet" href="/rail-atlas/style.css" />
+        <script defer src="/playground/leaflet.js"></script>
+        <script defer src="/rail-atlas/app.js"></script>
+    </head>
+    <body>
+        <!-- navigation -->
+        <main class="atlas">
+            <div id="atlasWorkspace">
+                <section class="atlasMap" aria-label="India train map">
+                    <div
+                        id="indiaMap"
+                        aria-label="Reported station positions. Drag to pan. Scroll, pinch, or use the zoom buttons."
+                        tabindex="0"
+                    ></div>
+                </section>
+                <div class="atlasSearch">
+                    <h1>Rail Atlas</h1>
+                    <input
+                        id="atlasQuery"
+                        type="search"
+                        placeholder="Train number, name or station"
+                        aria-label="Find trains by number, name or station"
+                        aria-controls="journeyPanel"
+                        autocomplete="off"
+                    />
+                </div>
+                <section id="journeyPanel" class="atlasPanel" aria-label="Journey browser" hidden>
+                    <div class="listHead">
+                        <h2 id="railTitle">Journeys</h2>
+                        <button id="backAtlas" hidden>Back</button>
+                        <button id="closeJourneys" aria-label="Close journeys">×</button>
+                    </div>
+                    <div id="railList" tabindex="0"></div>
+                </section>
+                <div class="atlasControls" role="group" aria-label="Map controls">
+                    <button id="zoomIn" aria-label="Zoom in" title="Zoom in">+</button>
+                    <button id="zoomOut" aria-label="Zoom out" title="Zoom out">−</button>
+                    <button id="atlasLayers" aria-expanded="false" aria-controls="layerOptions">
+                        Layers
+                    </button>
+                    <button id="atlasFilters" aria-expanded="false" aria-controls="filterOptions">
+                        Filters
+                    </button>
+                    <button id="toggleJourneys" aria-expanded="false" aria-controls="journeyPanel">
+                        Trains
+                    </button>
+                    <button id="reloadAtlas" aria-label="Refresh train map" title="Refresh train map">
+                        ↻
+                    </button>
+                    <button id="indiaView">All India</button>
+                    <button id="fitJourney" hidden>Fit route</button>
+                    <button
+                        id="fullMap"
+                        aria-label="Enter fullscreen"
+                        title="Enter fullscreen"
+                        aria-pressed="false"
+                    >
+                        ⛶
+                    </button>
+                    <div id="layerOptions" class="atlasOptions" role="group" aria-label="Map layers" hidden>
+                        <label><input id="railwayLayer" type="checkbox" /> Railway lines and stations</label>
+                        <label
+                            ><input id="liveLayer" type="checkbox" checked /> Reported train positions</label
+                        >
+                        <label
+                            ><input id="routeLayer" type="checkbox" checked /> Selected route and stops</label
+                        >
+                    </div>
+                    <div
+                        id="filterOptions"
+                        class="atlasOptions"
+                        role="group"
+                        aria-label="Train filters"
+                        hidden
+                    >
+                        <label
+                            ><input id="mappedOnly" type="checkbox" /> Journeys with mapped positions</label
+                        >
+                        <div class="atlasCategoryActions">
+                            <button id="allCategories">Show all</button>
+                            <button id="noCategories">Hide all</button>
+                        </div>
+                        <div id="atlasCategories" role="group" aria-label="Train categories"></div>
+                    </div>
+                </div>
+                <div id="mapCount" class="atlasCount">Waiting for reports</div>
+                <div class="mapKey">
+                    <b id="sweep" role="status">Loading snapshot…</b>
+                    <small id="atlasConnection">RailJournal · Connecting…</small>
+                    <small id="mapHint">Station reports · No GPS tracking</small>
+                    <small id="railwayWarning" role="status" hidden>Some railway tiles could not load</small>
+                    <small id="mapWarning" hidden>Base map unavailable</small>
+                </div>
+            </div>
+        </main>
+    </body>
+</html>

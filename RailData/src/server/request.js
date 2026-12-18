@@ -2,8 +2,9 @@
 
 const { ApiError } = require("../common/error");
 const { errorResponse } = require("../common/response");
+const normalizedView = require("../common/normalized-view");
 
-module.exports = function handleRequest(dispatch, logs) {
+module.exports = function handleRequest(dispatch, logs, databaseFile) {
     return async (req, res) => {
         const controller = new AbortController();
         res.once("close", () => controller.abort());
@@ -28,7 +29,23 @@ module.exports = function handleRequest(dispatch, logs) {
         try {
             const path = req.url.split("?")[0];
             const params = new URLSearchParams(req.url.slice(path.length));
-            const send = value => res.end(JSON.stringify(value));
+            const endpoint = path.startsWith("/api/v1/") && path.split("/")[3];
+            if (endpoint) res.appendHeader("Vary", "X-RailData-View");
+            const send = value => {
+                if (
+                    endpoint &&
+                    req.headers["x-raildata-view"] === "normalized" &&
+                    value?.success &&
+                    value.data
+                ) {
+                    value = normalizedView.response(endpoint, value, {
+                        databaseFile,
+                        stationCode: path.split("/").filter(Boolean).at(-1),
+                    });
+                    res.setHeader("X-RailData-View", "normalized");
+                }
+                res.end(JSON.stringify(value));
+            };
             await dispatch({
                 send,
                 req,

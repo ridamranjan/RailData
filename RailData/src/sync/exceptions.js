@@ -26,7 +26,11 @@ async function sync(db,trains,{dates=windowDates(),check=lookup,sleep=wait}={}) 
     db.exec("BEGIN IMMEDIATE");
     db.prepare("INSERT OR IGNORE INTO exception_runs(start_date) VALUES(?)").run(start);
     for (const [no,name] of trains) enqueue.run(start,no,name);
-    db.prepare("UPDATE scan SET state='done',error=NULL WHERE start_date=? AND (SELECT count(*) FROM train_status t WHERE t.train_no=scan.train_no AND t.start_date IN (?,?,?))=3").run(start,...dates);
+    // On resume, skip completed checkpoints before probing the three service dates.
+    db.prepare(`UPDATE scan SET state='done',error=NULL WHERE start_date=?
+        AND (state IS NOT 'done' OR error IS NOT NULL)
+        AND (SELECT count(*) FROM train_status t WHERE t.train_no=scan.train_no
+            AND t.start_date IN (?,?,?))=3`).run(start,...dates);
     db.exec("COMMIT");
     const queue = db.prepare("SELECT train_no,name FROM scan WHERE start_date=? AND state!='done' ORDER BY attempts,train_no").all(start);
     console.log(dates.join(", "),queue.length,"remaining");

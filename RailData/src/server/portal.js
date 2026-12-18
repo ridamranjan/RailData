@@ -4,6 +4,7 @@ const { modes } = require("./registry");
 
 const pages = {
     home: "Home",
+    "rail-atlas": "Rail Atlas",
     "api-collection": "API collection",
     dashboard: "Dashboard",
     quickstart: "Quickstart",
@@ -29,7 +30,22 @@ const finder = `<dialog id="finder" aria-label="Search pages and APIs">
 <div><input autofocus id="toolQuery" autocomplete="off" aria-label="Search pages and APIs" placeholder="Search pages and APIs…"><button aria-label="Close search">×</button></div>
 <section><a href="/playground">Playground</a><a href="/api-docs">Docs</a><a href="/playground#code-examples">Code examples</a><a href="/logs">Logs</a><a href="/health">Health</a>${directory}${searchLinks}<p hidden>No matching pages or endpoints</p></section>
 </dialog>`;
-const footer = `<footer><a href="/">RailData</a>${directory}</footer>`;
+const columns = {
+    Platform: ["home", "rail-atlas", "api-collection", "dashboard", "quickstart", "api-keys"],
+    Resources: ["pricing", "quota-activation-guide", "blog", "faq", "report-a-bug"],
+    Project: ["about", "contact", "privacy", "terms", "disclaimer"],
+};
+const footer = `<footer><div class="footGrid">
+<div><a class="brand" href="/"><span class="brandMark"><img src="/logo.svg" alt="" width="36" height="36"></span>RailData</a>
+<p>Indian Railways API platform</p>
+<div class="track" aria-hidden="true"></div></div>
+${Object.entries(columns)
+    .map(
+        ([label, slugs]) =>
+            `<section><h2>${label}</h2>${slugs.map(slug => `<a href="/${slug}">${pages[slug]}</a>`).join("")}</section>`,
+    )
+    .join("")}
+</div><div class="footBase"><span>RailData · API v1</span><a href="#top">Back to top ↑</a></div></footer>`;
 
 const icons = [
     "M5 16V6Q5 3 12 3T19 6V16Q19 19 16 19H8Q5 19 5 16ZM5 11H19M12 5V11M8 15H9M15 15H16M8 19L6 22M16 19L18 22",
@@ -69,7 +85,7 @@ function render(html) {
         .replace("<!-- endpoints -->", endpoints)
         .replace(
             "</head>",
-            '<link rel="stylesheet" href="/ui.css"><script defer src="/ui.js"></script></head>',
+            '<link rel="stylesheet" href="/ui.css"><link rel="stylesheet" href="/theme.css"><script src="/theme.js"></script><script defer src="/ui.js"></script></head>',
         )
         .replace("</body>", footer + finder + "</body>");
 }

@@ -8,7 +8,7 @@ const startTestServer = require("../../test-support/server");
 test("public pages serve their local scripts and styles with the expected content types", async t => {
     const { client, origin } = await startTestServer(t);
     const assets = new Map();
-    for (const path of ["/playground", "/api-docs", "/health", "/logs"]) {
+    for (const path of ["/rail-atlas", "/playground", "/api-docs", "/health", "/logs"]) {
         const response = await client(origin + path);
         assert.equal(response.status, 200, path);
         const $ = load(await response.text());
