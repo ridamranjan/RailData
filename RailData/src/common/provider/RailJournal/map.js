@@ -48,10 +48,6 @@ function parse(snapshot,station,train) {
 }
 
 async function lookup() {
-    try {
-        return await fetchData(url,{responseType:"json",timeoutMs:15000});
-    } catch {
-        throw new ApiError("SERVICE_UNAVAILABLE");
-    }
+    return fetchData(url,{responseType:"json",timeoutMs:15000});
 }
 module.exports={lookup,parse};

@@ -15,7 +15,8 @@
 </section>
 <section class="panel logPanel">
 <div class="spread"><h2>Endpoint checks</h2><button id="runChecks">Run all checks</button></div>
-<p>Recent requests appear below. Running checks sends real API requests, counts toward usage and may prompt for a CAPTCHA. Cached responses can pass.</p>
+<p>Checks run automatically after one hour while Health is open. Each manual run doubles the cooldown from 1 minute up to 1 hour. Automatic runs reset it. Checks consume API usage and may prompt for a CAPTCHA.</p>
+<p id="refreshSchedule"></p>
 <div id="totals" role="status"></div>
 <div class="checkList" id="checkList"></div>
 <details><summary id="planned"></summary><p id="future"></p></details>

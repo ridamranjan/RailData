@@ -8,6 +8,32 @@ const sync=require("../../../../src/api/v1/live-train-map/sync");
 const snapshot=time=>({success:true,data:{lastSweepAt:new Date(time).toISOString(),count:1,trains:[{trainNo:"12010"}]}});
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 
+test("a failed map sync retries once after a minute and clears its diagnostic on recovery",async t=>{
+    t.mock.timers.enable({apis:["Date","setTimeout"],now:Date.parse("2026-12-18T08:00Z")});
+    let calls=0;
+    const read=sync(":memory:",()=>{
+        if (++calls===1) throw new DOMException("private detail","TimeoutError");
+        if (calls===2) return snapshot(Date.now()-600000);
+        return snapshot(Date.now());
+    });
+    t.after(read.close);
+    read.start();
+    await settle();
+    assert.equal(read.status().failure,"The data provider timed out.");
+    assert.equal(read.status().retryAt,Date.now()+60000);
+    t.mock.timers.tick(60000);
+    await settle();
+    assert.equal(calls,2);
+    assert.match(read.status().failure,/stale/);
+    assert.equal(read.status().retryAt,null);
+    await assert.rejects(read(),{code:"SERVICE_UNAVAILABLE"});
+    t.mock.timers.tick(300000);
+    await settle();
+    assert.equal(calls,3);
+    assert.equal(read.status().state,"recorded");
+    assert.equal(read.status().failure,null);
+});
+
 test("timer refreshes without traffic, serves the last complete result while busy and swaps once",async t=>{
     t.mock.timers.enable({apis:["Date","setTimeout"],now:Date.parse("2026-12-17T12:00Z")});
     let calls=0,finish;

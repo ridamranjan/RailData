@@ -4,12 +4,11 @@ const indianRailways=require("../../../common/provider/IndianRailways/pnr");
 const eRail=require("../../../common/provider/eRail/pnr");
 const confirmTkt=require("../../../common/provider/ConfirmTKT/pnr");
 const mmt=require("../../../common/provider/MMT/pnr");
-const railMitra=require("../../../common/provider/RailMitra/pnr");
 const paytm=require("../../../common/provider/PaytmTickets/pnr");
 const redBus=require("../../../common/provider/redBus/pnr");
 const consensus=require("./consensus");
-// Median successful lookup times in ms: 1252, 1254, 1687, 2303, 2890, 3956, 3978.
-const sequentialOrder=["ConfirmTKT","MMT","RailMitra","PaytmTickets","eRail","IndianRailways","redBus"];
+// Median successful lookup times in ms: 1252, 1254, 2303, 2890, 3956, 3978.
+const sequentialOrder=["ConfirmTKT","MMT","PaytmTickets","eRail","IndianRailways","redBus"];
 const fail=code=>{throw new ApiError(code)};
 const text=x=>typeof x==="string" && x.trim()?x.trim():null;
 const positive=x=>Number.isInteger(+x) && +x>0 && +x<1000?+x:null;
@@ -124,7 +123,6 @@ module.exports=function createPnr({answerChallenge,openSocket}={}) {
         ["redBus",async (pnr,signal)=>redBusResponse(await redBus(pnr,{signal}),pnr)],
         ["ConfirmTKT",async (pnr,signal)=>confirmTkt(pnr,{signal})],
         ["MMT",async (pnr,signal)=>mmt(pnr,{signal})],
-        ["RailMitra",async (pnr,signal)=>railMitra(pnr,{signal})],
         ["PaytmTickets",async (pnr,signal)=>paytm(pnr,{signal})],
         ["eRail",async (pnr,signal)=>eRailResponse(await eRail(pnr,{signal,openSocket}),pnr)]
     ]);
@@ -151,7 +149,7 @@ module.exports=function createPnr({answerChallenge,openSocket}={}) {
         const attempts=sequential
             ? [...sequentialOrder].sort((a,b)=>estimate(a)-estimate(b))
             : [provider];
-        let failure;
+        const failures=[];
         async function lookup(name) {
             signal.throwIfAborted();
             const start=performance.now();
@@ -167,7 +165,7 @@ module.exports=function createPnr({answerChallenge,openSocket}={}) {
             signal.throwIfAborted();
             const rows=results.filter(r=>r.status==="fulfilled").map(r=>r.value.data);
             if (rows.length) return consensus(rows,pnr);
-            failure=(results.find(r=>r.reason.code!=="NOT_FOUND") ?? results[0]).reason;
+            for (const result of results) failures.push(result.reason);
         } else for (const [index,name] of attempts.entries()) {
             if (sequential) res.setHeader("X-API-Usage",String(index+1));
             try {
@@ -176,13 +174,16 @@ module.exports=function createPnr({answerChallenge,openSocket}={}) {
                 return result;
             } catch (error) {
                 signal.throwIfAborted();
-                if (!failure || failure.code==="NOT_FOUND") failure=error;
+                failures.push(error);
             }
         }
-        if (failure instanceof ApiError && failure.code==="NOT_FOUND") {
+        // A provider's explicit booking miss is more useful than a transport failure.
+        const missing=failures.find(error=>error instanceof ApiError && error.code==="NOT_FOUND");
+        if (missing) {
             res.setHeader("X-PNR-Result","not-found");
+            throw missing;
         }
-        throw failure;
+        throw failures[0];
     };
 };
 module.exports.normalize=normalize;

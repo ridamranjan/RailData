@@ -7,6 +7,36 @@
     $("future").textContent=planned.join(" · ");
     const run=$("runChecks");
     let controller;
+    const scheduleKey="raildata:health:refresh";
+    const hour=3600000;
+    let schedule={manual:0,readyAt:0,autoAt:Date.now()+hour};
+    function saveSchedule() {
+        try { localStorage.setItem(scheduleKey,JSON.stringify(schedule)); }
+        catch { /* The current tab can still enforce its timers. */ }
+    }
+    function readSchedule() {
+        try {
+            const saved=JSON.parse(localStorage.getItem(scheduleKey));
+            if (Number.isInteger(saved?.manual) && saved.manual>=0 &&
+                Number.isFinite(saved.readyAt) && Number.isFinite(saved.autoAt)) {
+                schedule=saved;
+                return;
+            }
+        } catch { /* Start with the current tab's schedule. */ }
+        saveSchedule();
+    }
+    function countdown(ms) {
+        const seconds=Math.ceil(Math.max(0,ms)/1000);
+        return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
+    }
+    function updateSchedule() {
+        const now=Date.now();
+        const remaining=schedule.readyAt-now;
+        run.disabled=!controller && remaining>0;
+        run.textContent=controller?"Stop checks":remaining>0?"Run all in "+countdown(remaining):"Run all checks";
+        $("refreshSchedule").textContent="Manual runs · "+schedule.manual+
+            (controller?"":"  ·  Auto refresh in "+countdown(schedule.autoAt-now));
+    }
     function element(tag,parent,text) {
         const node=document.createElement(tag);
         node.textContent=text;
@@ -22,9 +52,29 @@
         }) : "—";
         const count=value=>checks.filter(c=>c.row?.dataset.state===value).length;
         $("totals").textContent=[checks.length+" checks",count("pass")+" passed",count("fail")+" failed",
-            count("idle")+" unchecked",count("running")?"Checking…":""].filter(Boolean).join(" · ");
+            count("logged")?count("logged")+" logged":"",count("idle")+" unchecked",count("running")?"Checking…":""].filter(Boolean).join(" · ");
+    }
+    function restoreResult(check) {
+        if (check.row.dataset.state==="running") return;
+        let saved;
+        try { saved=JSON.parse(localStorage.getItem(check.resultKey)); }
+        catch { return; }
+        if (typeof saved?.ok!=="boolean" || !Number.isFinite(saved.ms) ||
+            !Number.isFinite(saved.time) || Date.now()-saved.time>=24*hour) return;
+        display(check,saved.ok?"pass":"fail",saved.ok?"OK":"Failed",saved.ms,saved.time);
+        check.result.title=saved.detail;
+    }
+    function complete(check,ok,start,detail) {
+        const time=Date.now();
+        const ms=performance.now()-start;
+        display(check,ok?"pass":"fail",ok?"OK":"Failed",ms,time);
+        check.result.title=detail;
+        // Keep only health metadata, never request bodies or provider payloads.
+        try { localStorage.setItem(check.resultKey,JSON.stringify({ok,ms,time,detail})); }
+        catch { /* Results remain visible when browser storage is unavailable. */ }
     }
     for (const check of checks) {
+        check.resultKey="raildata:health:result:"+check.slug+":"+check.type;
         const row=element("div",$("checkList"),"");
         check.row=row;
         const link=element("a",row,check.title);
@@ -38,6 +88,7 @@
         check.button.setAttribute("aria-label","Check "+check.title+" "+check.type);
         check.button.onclick=()=>start([check]);
         display(check,"idle","Unchecked");
+        restoreResult(check);
     }
 
     async function probe(check,signal) {
@@ -46,6 +97,11 @@
         display(check,"running","Checking");
         try {
             let path=check.path;
+            if (check.daysAgo) {
+                const date=new Date(Date.now()+19800000-check.daysAgo*86400000).toISOString().slice(0,10);
+                path=path.split("?")[0]+"?date="+date;
+                check.button.title=path;
+            }
             if (check.slug==="cancelled-trains") {
                 const status=window.railSyncStatus;
                 const date=status?.dates.includes(status.today)?status.today:status?.dates.at(-1);
@@ -64,21 +120,21 @@
                 response.status===404 && response.headers.get("X-PNR-Result")==="not-found" &&
                 body?.error?.code==="NOT_FOUND";
             const ok=noBooking || (response.ok && body?.success===true && body.data!==null && typeof body.data==="object");
-            const label=noBooking?"404 No booking":response.status+(ok?" OK":" Failed");
-            display(check,ok?"pass":"fail",label,performance.now()-start,Date.now());
-            check.result.title=body?.error?.message || path;
+            complete(check,ok,start,response.status+" · "+(noBooking?"No booking for the test PNR":body?.error?.message || path));
         } catch(error) {
             if (signal.aborted) {
                 display(check,previous[0],previous[1]);
                 check.duration.textContent=previous[2];
                 check.time.textContent=previous[3];
-            } else display(check,"fail",error.name==="TimeoutError"?"Timeout":"Failed",performance.now()-start,Date.now());
+            } else {
+                complete(check,false,start,error.name==="TimeoutError"?"Timeout":"Request failed");
+            }
         }
     }
     async function start(list) {
         if (controller) return;
         controller=new AbortController();
-        run.textContent="Stop checks";
+        updateSchedule();
         for (const c of checks) c.button.disabled=true;
         try {
             for (const check of list) {
@@ -87,21 +143,67 @@
             }
         } finally {
             controller=null;
-            run.textContent="Run all checks";
+            updateSchedule();
             for (const c of checks) c.button.disabled=false;
         }
     }
-    run.onclick=()=>controller ? controller.abort() : start(checks);
-    // Use observed responses until someone explicitly initiates a check.
+    async function runAll(automatic) {
+        async function execute() {
+            readSchedule();
+            if (controller || Date.now()<(automatic?schedule.autoAt:schedule.readyAt)) return;
+            const manual=automatic?0:schedule.manual+1;
+            const cooldown=automatic?0:Math.min(hour,60000*2**(manual-1));
+            function recordRun() {
+                const now=Date.now();
+                schedule={manual,readyAt:now+cooldown,autoAt:now+hour};
+                saveSchedule();
+                updateSchedule();
+            }
+            // Reserve the run before the first request so a reload cannot bypass the wait.
+            recordRun();
+            try { await start(checks); }
+            finally { recordRun(); }
+        }
+        if (!window.navigator?.locks) return execute();
+        return window.navigator.locks.request(scheduleKey,{ifAvailable:true},lock=>{
+            if (lock) return execute();
+        });
+    }
+    run.onclick=()=>controller ? controller.abort() : runAll(false);
+    readSchedule();
+    window.addEventListener("storage",event=>{
+        if (event.key===scheduleKey) {
+            readSchedule();
+            updateSchedule();
+        } else {
+            const check=checks.find(c=>c.resultKey===event.key);
+            if (check) restoreResult(check);
+        }
+    });
+    window.addEventListener("pageshow",event=>{
+        if (event.persisted) {
+            readSchedule();
+            checks.forEach(restoreResult);
+            tick();
+        }
+    });
+    function tick() {
+        updateSchedule();
+        if (!controller && Date.now()>=schedule.autoAt) runAll(true);
+    }
+    tick();
+    setInterval(tick,1000);
+    // Use observed responses until a check runs.
     fetch("/logs/data",{cache:"no-store"}).then(r=>r.json()).then(logs=>{
         for (const check of checks) {
             if (check.slug==="pnr-status" || check.row.dataset.state!=="idle") continue;
-            const prefix=check.path.split("?")[0].split("/").slice(0,-1).join("/")+"/";
+            const path=check.path.split("?")[0];
+            const prefix=path.slice(0,path.lastIndexOf("/")+1);
             const recent=logs.find(r=>Date.now()-r.time<86400000 && (r.status===200 || r.status>=500) &&
-                (check.slug==="cancelled-trains" ? r.path.replace(/\/$/,"")===check.path : r.path.startsWith(prefix)));
+                (prefix==="/api/v1/" ? r.path.replace(/\/$/,"")===path : r.path.startsWith(prefix)));
             if (recent) {
-                display(check,recent.status===200?"pass":"fail",recent.status+" Logged",recent.duration,recent.time);
-                check.result.title="Recent request · "+recent.path;
+                display(check,"logged","Logged",recent.duration,recent.time);
+                check.result.title=recent.status+" · Recent request · "+recent.path;
             }
         }
     }).catch(()=>{ /* Manual checks remain available without request history. */ });

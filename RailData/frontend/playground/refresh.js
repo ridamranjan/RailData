@@ -52,6 +52,7 @@
                     if (busy && !finishing && p?.pausedUntil>Date.now()) details.push("Paused");
                     else if (busy && !finishing && p?.perSecond && p.etaSeconds!=null) details.push(p.perSecond+(job.name==="trains"?" trains/s":"/s"),"ETA "+time.format(Date.now()+p.etaSeconds*1000));
                     else if (busy && !finishing && job.name==="trains") details.push("Estimating finish time…");
+                    if (job.name==="liveMap" && job.failure) details.push(job.failure);
                     if (job.retryAt) details.push("Retry "+time.format(job.retryAt));
                     field("span",details.join(" · "));
                     field("small",job.name==="liveStation" && !job.nextAt ? "On demand" : job.due ? "Due now" : "Next "+time.format(job.nextAt ?? midnight(job.next)));

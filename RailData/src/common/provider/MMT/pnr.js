@@ -25,6 +25,10 @@ module.exports = async function requestPnr(pnr, {signal} = {}) {
         typeof message==="string" && /invalid pnr|pnr.*(?:not valid|not found|flushed)/i.test(message))) {
         throw new ApiError("NOT_FOUND");
     }
+    if (details && train && !details.Pnr && !train.Train?.Number && !rows?.length &&
+        !reply.Error && !reply.ErrorMessage && !text(details.Text)) {
+        throw new ApiError("PNR_EMPTY_RESPONSE");
+    }
     if (String(details?.Pnr)!==pnr || !/^\d{5}$/.test(train?.Train?.Number) || !Array.isArray(rows) || !rows.length) {
         throw new ApiError("SERVICE_UNAVAILABLE");
     }

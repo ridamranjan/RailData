@@ -114,10 +114,6 @@ const exampleData = {
             departure:"18 Dec 2026",arrival:"19 Dec 2026",travelClass:"3A",quota:"GN"},
         chartPrepared:true,fares:{bookingFare:1000,ticketFare:1000},
         passengers:[{number:1,booked:"RAC/7",current:"CNF",berth:"SU",confirmationProbability:null}]}},
-    railMitraPnr:{success:true,data:{provider:"RailMitra",pnr:"9999999999",trainNumber:"12345",trainName:"SARAIGHAT EXP",
-        chartLabel:"Chart Prepared",boarding:{name:"Howrah Jn",time:"16:05",date:"18 Dec"},
-        destination:{name:"Guwahati",time:"09:40",date:"19 Dec"},duration:"17h 35m",
-        passengerStatus:[{number:1,booked:"RAC/7",current:"CNF"}]}},
     eRailPnr:{success:true,data:{provider:"eRail",pnrNumber:"9999999999",trainNumber:"12345",trainName:"SARAIGHAT EXP",
         travelDate:"2026-12-18",journeyClass:"3A",fromCode:"HWH",toCode:"GHY",boardingCode:"HWH",chartStatus:"CHART PREPARED",
         passengerStatuses:[{number:1,booked:"RAC/7",current:"CNF/B1/24/SU"}]}},
@@ -285,7 +281,7 @@ result = requests.post("http://127.0.0.1:3000/api/v1/pnr-status/request/PROVIDER
     ].map(([title,path,code])=>({title,path,output:errorResponse(new ApiError(code))}))
 };
 exampleData.consensusPnr=require("./api/v1/pnr-status/consensus")([
-    exampleData.confirmTktPnr.data,exampleData.mmtPnr.data,exampleData.railMitraPnr.data,
+    exampleData.confirmTktPnr.data,exampleData.mmtPnr.data,
     exampleData.paytmPnr.data,exampleData.eRailPnr.data,exampleData.indianRailwaysPnr.data,exampleData.redBusPnr.data
 ],exampleData.indianRailwaysPnr.data.pnr);
 function examples(path, available, slug) {
@@ -367,7 +363,7 @@ for (const [slug,title,suffix,description] of routes) {
         add(slug,title,"Live tracking",`<p>${description}</p>
         <div class="routeLine"><b>GET</b> <code>${path}</code></div>
         <a class="docAction" href="/playground?endpoint=live-train-map&amp;mode=request">Try in Playground</a>
-        <h2>Parameters</h2><p>None. RailData refreshes every five minutes while the server is running. During a refresh the previous complete snapshot remains visible. The first request waits if there is no saved snapshot. Failed refreshes return 503 until the next successful sync. A successful request uses one unit.</p>
+        <h2>Parameters</h2><p>None. RailData refreshes every five minutes while the server is running. During a refresh the previous complete snapshot remains visible. The first request waits if there is no saved snapshot. After a failed refresh, RailData retries once after one minute, then resumes five-minute checks. The endpoint returns 503 until a successful sync. A successful request uses one unit.</p>
         <h2>Reading the map</h2><p>count includes every reported journey. mappedCount includes journeys with current station coordinates. The same train number can run on multiple origin dates. Missing stations or coordinates are null. The next station may be a non-stop.</p>
         <p>lastSweepAt is the RailJournal snapshot time in IST. lastChangedAt uses the latest station report time at minute precision. These are station locations, not exact GPS readings. Preview loads OpenStreetMap tiles. Unexpected parameters return 400. An unavailable or stale feed returns 503.</p>
         ${examples(path,true,slug)}`,"GET");
@@ -403,12 +399,13 @@ for (const [slug,title,suffix,description] of routes) {
         <div class="routeLine"><b>POST</b> <code id="docRoute">${path}</code></div>
         <a id="tryProvider" class="docAction" href="/playground?endpoint=pnr-status&amp;mode=request">Try in Playground</a>
         <h2>Live Provider</h2>
-        <p>Indian Railways uses the same server-side CAPTCHA helper as train information. Indian Railways returns grouped train, journey, chart, booking and passenger details. redBus has its own response format at <code>/api/v1/pnr-status/request/redBus</code>. Use <code>/api/v1/pnr-status/request/eRail</code> for eRail’s live status and booking codes. MakeMyTrip, ConfirmTKT, RailMitra and Paytm Tickets also have provider-specific responses.</p>
+        <p>Indian Railways uses the same server-side CAPTCHA helper as train information. Indian Railways returns grouped train, journey, chart, booking and passenger details. redBus has its own response format at <code>/api/v1/pnr-status/request/redBus</code>. Use <code>/api/v1/pnr-status/request/eRail</code> for eRail’s live status and booking codes. MakeMyTrip, ConfirmTKT and Paytm Tickets also have provider-specific responses.</p>
         <p>All providers accept a ten-digit PNR string as the <code>pnr</code> field in a JSON body.</p>
         <h2>Sequential</h2><p>POST the same JSON to <code>/api/v1/pnr-status/request/Sequential</code>. RailData tries one provider at a time and returns the first successful result in its provider format. Each attempt costs one usage unit.</p>
-        <p>Providers with successful lookups since startup run fastest first, based on their latest successful response time. Providers without timings follow the benchmark order by median response time (ConfirmTKT, MakeMyTrip, RailMitra, Paytm Tickets, eRail, Indian Railways, redBus).</p>
-        <h2>Consensus</h2><p>POST the same JSON to <code>/api/v1/pnr-status/request/Consensus</code>. All seven providers run in parallel for seven usage units. The response lists contributing providers. One matching result is enough.</p>
-        <p>RailData groups bookings by train and passenger count, then matches the journey date when available. A tie between bookings or dates returns 409. For each passenger in order, the most frequent reported status wins. Conflicting statuses set <code>disputed</code> to true. Ties and missing fields return null. If all lookups fail, a provider error takes precedence over a missing booking.</p>
+        <p>Providers with successful lookups since startup run fastest first, based on their latest successful response time. Providers without timings follow the benchmark order by median response time (ConfirmTKT, MakeMyTrip, Paytm Tickets, eRail, Indian Railways, redBus).</p>
+        <h2>Consensus</h2><p>POST the same JSON to <code>/api/v1/pnr-status/request/Consensus</code>. All six providers run in parallel for six usage units. The response lists contributing providers. One matching result is enough.</p>
+        <p>RailData groups bookings by train and passenger count, then matches the journey date when available. A tie between bookings or dates returns 409. For each passenger in order, the most frequent reported status wins. Conflicting statuses set <code>disputed</code> to true. Ties and missing fields return null.</p>
+        <p>Sequential and Consensus use successful bookings even when other providers fail. If no booking succeeds and a provider explicitly reports a missing booking, the response is 404 with <code>X-PNR-Result: not-found</code>. If every provider fails, the first provider error is returned.</p>
         <p>RailData does not log or cache PNR lookups or save results. Health checks use only <code>1234567890</code> for every provider, Sequential and Consensus.</p>
         <div class="providerPills"><button data-provider="IndianRailways" aria-pressed="true">Indian Railways</button><button data-provider="Sequential" aria-pressed="false">Sequential</button><button data-provider="Consensus" aria-pressed="false">Consensus</button></div>
         <h2>Code examples</h2><div class="docTools"><button aria-pressed="true" data-lang="curl">cURL</button><button data-lang="js">JavaScript</button><button data-lang="py">Python</button><button data-copy="request">Copy</button></div>
@@ -419,7 +416,6 @@ for (const [slug,title,suffix,description] of routes) {
         <h2>Paytm Tickets response</h2><pre>${JSON.stringify(exampleData.paytmPnr,null,2)}</pre>
         <h2>ConfirmTKT response</h2><pre>${JSON.stringify(exampleData.confirmTktPnr,null,2)}</pre>
         <h2>MakeMyTrip response</h2><pre>${JSON.stringify(exampleData.mmtPnr,null,2)}</pre>
-        <h2>RailMitra response</h2><pre>${JSON.stringify(exampleData.railMitraPnr,null,2)}</pre>
         <h2>eRail response</h2><pre>${JSON.stringify(exampleData.eRailPnr,null,2)}</pre>
         <h2>redBus response</h2><pre>${JSON.stringify(exampleData.redBusPnr,null,2)}</pre>`,"POST");
         continue;

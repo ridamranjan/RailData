@@ -639,7 +639,7 @@ function refresh() {
     $("endpointType").querySelector('[value="combined"] + span').lastChild.textContent = timetable || pnrSelected() ? "Consensus" : "Combined";
     $("endpointType").querySelector('[value="seqential"] + span').lastChild.textContent = pnrSelected() || timetable || liveSelected() ? "Sequential" : "Seqential";
     const yesterday = $("journeyDate").value && $("journeyDate").value < new Date(Date.now()+330*60000).toISOString().slice(0,10);
-    $("combinedUsage").lastChild.textContent = pnrSelected() ? "Consensus · 7× API usage" : timetable ? "Consensus · "+(yesterday ? 3 : 4)+"× API usage" : "Consensus · 5x API Usage";
+    $("combinedUsage").lastChild.textContent = pnrSelected() ? "Consensus · 6× API usage" : timetable ? "Consensus · "+(yesterday ? 3 : 4)+"× API usage" : "Consensus · 5x API Usage";
     $("historyField").hidden = !isHistory();
     $("historyDate").disabled = !isHistory() || !!controller;
     $("historyDate").max = new Date(Date.now()+330*60000).toISOString().slice(0,10);
@@ -691,7 +691,7 @@ function refresh() {
         ? "Up to " + Math.ceil(count.valueAsNumber / 10) + "× API usage · 1× per 10 successful results, rounded up. Failed lookups are free."
         : "Enter a whole number from 1 to 100.";
     if ((byName() || stationByName() || byCategory()) && lastPath === endpoint() && data) showUsage(data.data?.count ?? 0);
-    $("seqentialMessage").textContent = pnrSelected() ? "Sequential · Fastest first · Up to 7× API usage" : liveSelected() ? "Sequential · Up to "+($("liveDate").value?3:4)+"× API usage" : timetable ? "Sequential · Up to "+(yesterday ? 1 : $("journeyDate").value ? 2 : 4)+"× API usage" : "Seqential · Up to 5× API usage";
+    $("seqentialMessage").textContent = pnrSelected() ? "Sequential · Fastest first · Up to 6× API usage" : liveSelected() ? "Sequential · Up to "+($("liveDate").value?3:4)+"× API usage" : timetable ? "Sequential · Up to "+(yesterday ? 1 : $("journeyDate").value ? 2 : 4)+"× API usage" : "Seqential · Up to 5× API usage";
     $("seqentialUsage").hidden = !enabled || mode.value !== "seqential";
     $("nameField").hidden = !byName();
     $("trainField").hidden = pnrSelected() || national || coach() || between() || reportSelected() || amenities || auto || byName() || !enabled;
@@ -919,11 +919,6 @@ function render() {
                 boardingStation:booking.trip.boarding.name || booking.trip.boarding.code,
                 to:booking.trip.destination.name || booking.trip.destination.code,
                 passengers:booking.passengers.map(p=>({number:p.number,booking:{status:p.booked},current:{status:p.current,berthType:p.berth}}))};
-        } else if (booking.provider==="RailMitra") {
-            d={provider:booking.provider,trainNo:booking.trainNumber,trainName:booking.trainName,
-                journeyDate:booking.boarding.date,chartStatus:booking.chartLabel,
-                boardingStation:booking.boarding.name,to:booking.destination.name,
-                passengers:booking.passengerStatus.map(p=>({number:p.number,booking:{status:p.booked},current:{status:p.current}}))};
         } else if (booking.provider==="ConfirmTKT") {
             d={...booking,journeyDate:booking.doj,class:booking.travelClass,
                 chartStatus:booking.chartPrepared===null ? null : booking.chartPrepared ? "Chart prepared" : "Chart not prepared",
@@ -1571,7 +1566,6 @@ function drawCode() {
             {kind:"live",private:true,provider:"IndianRailways",title:"Indian Railways",path:base+"/request/IndianRailways",output:samples.indianRailwaysPnr},
             {kind:"live",private:true,provider:"PaytmTickets",title:"Paytm Tickets",path:base+"/request/PaytmTickets",output:samples.paytmPnr},
             {kind:"live",private:true,provider:"MMT",title:"MakeMyTrip",path:base+"/request/MMT",output:samples.mmtPnr},
-            {kind:"live",private:true,provider:"RailMitra",title:"RailMitra",path:base+"/request/RailMitra",output:samples.railMitraPnr},
             {kind:"live",private:true,provider:"ConfirmTKT",title:"ConfirmTKT",path:base+"/request/ConfirmTKT",output:samples.confirmTktPnr},
             {kind:"live",private:true,provider:"eRail",title:"eRail",path:base+"/request/eRail",output:samples.eRailPnr},
             {kind:"live",private:true,provider:"redBus",title:"redBus",path:base+"/request/redBus",output:samples.redBusPnr},

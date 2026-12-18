@@ -24,7 +24,7 @@ function dateOf(value) {
 function booking(d) {
     const passengers=d.passengers ?? d.passengerStatus ?? d.passengerStatuses ?? d.travellers;
     const trainNo=d.trainNo ?? d.trainNumber ?? d.train?.number;
-    const chart=d.chart?.status ?? d.chartStatus ?? d.chartLabel;
+    const chart=d.chart?.status ?? d.chartStatus;
     return {
         provider:d.provider,key:trainNo+"/"+passengers.length,passengers,trainNo,
         trainName:(d.trainName ?? d.train?.name)?.toUpperCase(),

@@ -41,17 +41,20 @@ function catalog(now=Date.now()) {
             continue;
         }
         if (page.badge!=="GET") continue;
-        const add=(type,suffix)=>checks.push({slug,title:page.title,type,path:"/api/v1/"+slug+suffix});
+        const add=(type,suffix,daysAgo)=>{
+            const path="/api/v1/"+slug+suffix+(daysAgo?"?date="+dateAgo(daysAgo):"");
+            checks.push({slug,title:page.title,type,path,daysAgo});
+        };
         // Use recent runs of daily 12345 so checks also work before today's departure.
         if (slug==="train-history") {
-            add("Default","/12345?date="+dateAgo(3));
+            add("Default","/12345",3);
         } else if (slug==="coach-layout") {
             add("Seat map",samples[slug]);
             for (const name of require("./api/v1/coach-layout/live").providers)
-                add("Live · "+name,"/request/"+name+(name==="NTES"?"/12345?date="+dateAgo(1):"/12010"));
+                add("Live · "+name,"/request/"+name+(name==="NTES"?"/12345":"/12010"),name==="NTES"?1:undefined);
         } else if (slug==="live-train-status") {
             for (const provider of [...require("./api/v1/live-train-status/request").providers,"Sequential"])
-                add(provider,"/request/"+provider+"/12345"+(provider==="RailYatri"?"?date="+dateAgo(1):""));
+                add(provider,"/request/"+provider+"/12345",provider==="RailYatri"?1:undefined);
         } else if (slug==="train-fare" || slug==="seat-availability") {
             for (const provider of ["IndianRailways","ConfirmTKT","ixigo"])
                 add("Live · "+provider,"/request/"+provider+samples[slug]);

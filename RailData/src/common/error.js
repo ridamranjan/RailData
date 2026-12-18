@@ -10,6 +10,7 @@ const definitions = new Map([
     ["INVALID_TRAIN_NUMBER", [400, "The train number is invalid."]],
     ["INVALID_STATION_CODE", [400, "The station code is invalid."]],
     ["INVALID_PNR", [400, "The PNR is invalid."]],
+    ["PNR_EMPTY_RESPONSE", [503, "MakeMyTrip returned no booking details or explanation."]],
     ["INVALID_DATE", [400, "The journey date is invalid."]],
     ["UNAUTHORIZED", [401, "Authentication is required."]],
     ["FORBIDDEN", [403, "Access is denied."]],
