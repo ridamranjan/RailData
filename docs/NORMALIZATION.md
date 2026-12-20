@@ -44,7 +44,7 @@ The audit used local SQLite records, adapter code, endpoint examples and offline
 | live-train-status | NTES timeline, RailYatri, RailTribe, WhereIsMyTrain and sequential results | Common route, position, halt flag, HH:mm clocks and signed minute delays. Original NTES event day labels remain available in the default view |
 | live-station, live-train-map | One NTES board and one RailJournal snapshot | Normalized journey dates and station references. Original event and sweep timestamps remain available |
 | train-history, average-train-delay | Three saved RailYatri journeys and local aggregates | Station index alongside dated observations and averages |
-| pnr-status | IndianRailways, ConfirmTKT, PaytmTickets, eRail, redBus, Sequential and Consensus fixtures | Shared booking and current passenger fields, queue positions separated from unassigned berths. PNR and provider-specific details are omitted |
+| pnr-status | IndianRailways, ConfirmTKT, eRail, redBus, Sequential and Consensus fixtures | Shared booking and current passenger fields, queue positions separated from unassigned berths. PNR and provider-specific details are omitted |
 | seat-availability, train-fare | IndianRailways, ConfirmTKT and ixigo. Three saved calendars and seven quotes | Explicit provider, dated availability and consistent charge keys. Missing amounts are null and zero stays zero |
 | reservation-chart | Two IRCTC chart snapshots | Station references for charting and berth segments. Partial results stay partial |
 | coach-layout | One NTES, two EaseMyTrip and one TrainMate formation, plus local layouts | One-based ordered coaches with original providerPosition when supplied. Static layouts include sectionCount |

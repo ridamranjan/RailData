@@ -1,9 +1,31 @@
 "use strict";
 
-const { HttpError, InvalidJsonError } = require("./error");
+const { ApiError, HttpError, InvalidJsonError } = require("./error");
+const ntesEnabled = require("./ntes-enabled");
+
+const diagnosedProviders = new Map([
+    ["tickets.paytm.com", "PaytmTickets"],
+    ["www.indianrail.gov.in", "IndianRailways"],
+    ["enquiry.indianrail.gov.in", "NTES"],
+]);
+const lastReport = new Map();
+
+function logProviderFailure(url, failure) {
+    const hostname = URL.parse(url instanceof Request ? url.url : url)?.hostname;
+    const provider = diagnosedProviders.get(hostname);
+    if (!provider) return;
+    const key = provider + " " + failure;
+    const now = Date.now();
+    if (now - (lastReport.get(key) ?? 0) < 30000) return;
+    lastReport.set(key, now);
+    console.warn("[upstream]", provider, failure);
+}
 
 // Reusable HTTP request function.
 async function fetchData(url, options = {}) {
+    if (!ntesEnabled && URL.parse(url instanceof Request ? url.url : url)?.hostname === "enquiry.indianrail.gov.in") {
+        throw new ApiError("SERVICE_UNAVAILABLE");
+    }
 
     // Extract custom options.
     const {
@@ -47,13 +69,26 @@ async function fetchData(url, options = {}) {
     }
 
     // Send HTTP request.
-    const response = await fetch(url, {
-        ...fetchOptions,
-        signal: requestSignal
-    });
+    let response;
+    try {
+        response = await fetch(url, {
+            ...fetchOptions,
+            signal: requestSignal
+        });
+    } catch (error) {
+        if (!signal?.aborted) {
+            const code = error?.cause?.code;
+            const failure = typeof code === "string" && /^(?:E|UND_ERR_)[A-Z0-9_]+$/.test(code)
+                ? code
+                : timeoutSignal.aborted ? "timeout" : "request failed";
+            logProviderFailure(url, failure);
+        }
+        throw error;
+    }
 
     // Handle unsuccessful HTTP responses.
     if (!response.ok) {
+        logProviderFailure(url, "HTTP " + response.status);
         await response.body?.cancel().catch(() => {});
         throw new HttpError(response);
     }

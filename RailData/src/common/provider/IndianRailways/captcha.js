@@ -1,65 +1,68 @@
 "use strict";
 
 const { spawn } = require("node:child_process");
-const { mkdir, open, rm } = require("node:fs/promises");
-const { resolve, join } = require("node:path");
+const { resolve } = require("node:path");
 const { ApiError } = require("../../error");
 
-const script = resolve(__dirname, "../../../../AutoSV/refine.py");
-const cwd = resolve(__dirname, "../../../../temp");
-const file = join(cwd, "captcha.png");
+const script = resolve(__dirname, "../../../../AutoSV/handler.py");
 const png = Buffer.from("89504e470d0a1a0a", "hex");
 
-// refine.py takes no arguments and reads captcha.png from its working directory.
-// Send prompts to a dialog or stderr and reserve stdout for the answer.
-function promptForAnswer(signal) {
-    return new Promise((resolveAnswer, reject) => {
-        const child = spawn("python", ["-B", script], {
-            cwd, signal, stdio: ["inherit", "pipe", "inherit"]
-        });
-        let output = "";
-        let failed = false;
-        child.on("error", () => { failed = true; });
-        child.stdout.setEncoding("utf8");
-        child.stdout.on("data", chunk => {
-            if (failed) return;
-            if (output.length + chunk.length > 1024) {
-                failed = true;
-                child.kill();
-                return;
-            }
-            output += chunk;
-        });
-        child.once("close", code => {
-            if (failed || code !== 0) return reject(new ApiError("SERVICE_UNAVAILABLE"));
-            resolveAnswer(output.trim());
-        });
-    });
+function createRefiner(command, args) {
+    return async function refine(image, { signal } = {}) {
+        if (!Buffer.isBuffer(image) || image.length > 1048576 || !image.subarray(0, 8).equals(png)) {
+            throw new ApiError("SERVICE_UNAVAILABLE");
+        }
+
+        // Enquiries supply a deadline covering the entire upstream session.
+        const deadline = signal ?? AbortSignal.timeout(120000);
+        deadline.throwIfAborted();
+        try {
+            const answer = await new Promise((resolveAnswer, reject) => {
+                // One raw PNG to stdin EOF, one answer on stdout, diagnostics on stderr.
+                const child = spawn(command, args, {
+                    signal: deadline, killSignal: "SIGKILL", stdio: ["pipe", "pipe", "inherit"]
+                });
+                let output = "";
+                let failure;
+                function fail(error) {
+                    if (failure) return;
+                    failure = error;
+                    child.stdin.destroy();
+                    child.stdout.destroy();
+                    if (!child.killed && child.exitCode === null && child.signalCode === null) {
+                        child.kill("SIGKILL");
+                    }
+                }
+
+                child.on("error", fail);
+                child.stdin.on("error", fail);
+                child.stdout.on("error", fail);
+                child.stdout.setEncoding("utf8");
+                child.stdout.on("data", chunk => {
+                    if (output.length + chunk.length > 1024) {
+                        fail(new Error("Handler output exceeded the limit"));
+                        return;
+                    }
+                    output += chunk;
+                });
+                child.once("close", code => {
+                    if (failure || code !== 0 || !child.stdin.writableFinished) {
+                        reject(failure ?? new Error("Handler did not complete successfully"));
+                        return;
+                    }
+                    resolveAnswer(output.trim());
+                });
+                child.stdin.end(image);
+            });
+            deadline.throwIfAborted();
+            if (!/^-?[a-zA-Z0-9]{1,32}$/.test(answer)) throw new ApiError("SERVICE_UNAVAILABLE");
+            return answer;
+        } catch {
+            deadline.throwIfAborted();
+            throw new ApiError("SERVICE_UNAVAILABLE");
+        }
+    };
 }
 
-module.exports = async function refine(image, { signal } = {}) {
-    if (!Buffer.isBuffer(image) || !image.subarray(0, 8).equals(png) || image.length > 1048576) {
-        throw new ApiError("SERVICE_UNAVAILABLE");
-    }
-    signal?.throwIfAborted();
-    let handle;
-    try {
-        await mkdir(cwd, { recursive: true });
-        // Exclusive creation prevents a second lookup from replacing the active image.
-        handle = await open(file, "wx", 0o600);
-        try {
-            await handle.writeFile(image, { signal });
-        } finally {
-            await handle.close();
-        }
-        const answer = await promptForAnswer(signal);
-        signal?.throwIfAborted();
-        if (!/^-?[a-zA-Z0-9]{1,32}$/.test(answer)) throw new ApiError("SERVICE_UNAVAILABLE");
-        return answer;
-    } catch {
-        signal?.throwIfAborted();
-        throw new ApiError("SERVICE_UNAVAILABLE");
-    } finally {
-        if (handle) await rm(file, { force: true });
-    }
-};
+module.exports = createRefiner("python", ["-B", script]);
+module.exports.createRefiner = createRefiner;

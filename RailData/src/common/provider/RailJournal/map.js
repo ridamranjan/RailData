@@ -47,7 +47,7 @@ function parse(snapshot,station,train) {
         mappedCount:trains.filter(t=>t.currentStation?.lat!=null).length,trains}};
 }
 
-async function lookup() {
-    return fetchData(url,{responseType:"json",timeoutMs:15000});
+async function lookup({signal} = {}) {
+    return fetchData(url,{signal,responseType:"json",timeoutMs:15000});
 }
 module.exports={lookup,parse};

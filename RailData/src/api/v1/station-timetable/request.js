@@ -103,7 +103,10 @@ async function live(station,key,signal,date,day) {
     return response(station,station+" - "+match[3]+" on "+day,trains);
 };
 
-const providers = ["NTES","RailTribe","eTrain","ConfirmTKT"];
+const ntesEnabled = require("../../../common/ntes-enabled");
+const datedProviders = [...(ntesEnabled ? ["NTES"] : []),"RailTribe"];
+const weeklyProviders = ["eTrain","ConfirmTKT"];
+const providers = [...datedProviders,...weeklyProviders];
 
 function merge(base,others) {
     for (const result of others) {
@@ -121,13 +124,15 @@ function merge(base,others) {
     return base;
 }
 
-module.exports = async function timetable(input,{date,signal,provider="NTES",providerLog=[],databaseFile}={}) {
+module.exports = async function timetable(input,{date,signal,provider=providers[0],providerLog=[],databaseFile}={}) {
     const mode = provider.toLowerCase();
+    if (mode==="ntes" && !ntesEnabled) throw new ApiError("SERVICE_UNAVAILABLE");
     if (!["sequential","consensus"].includes(mode)) return cached(input,{date,signal,provider,databaseFile});
     if (typeof input !== "string" || !/^[A-Za-z][A-Za-z0-9]{0,4}$/.test(input)) throw new ApiError("INVALID_STATION_CODE");
     journeyDate(date);
     const today = istDate();
-    const dated = date && date < today ? ["NTES"] : providers.slice(0,2);
+    const dated = date && date < today ? datedProviders.filter(name=>name==="NTES") : datedProviders;
+    if (!dated.length) throw new ApiError("INVALID_DATE");
     const attempt = async name=>{
         const start = performance.now();
         const entry = {provider:name,source:"live",status:200};
@@ -151,7 +156,7 @@ module.exports = async function timetable(input,{date,signal,provider="NTES",pro
         throw failure;
     }
     // Weekly boards can fill missing fields but cannot establish service on a date.
-    const results = await Promise.allSettled([...dated,...providers.slice(2)].map(attempt));
+    const results = await Promise.allSettled([...dated,...weeklyProviders].map(attempt));
     signal?.throwIfAborted();
     const base = results.slice(0,dated.length).find(r=>r.status==="fulfilled");
     if (!base) throw results[0].reason;

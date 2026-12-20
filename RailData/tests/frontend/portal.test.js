@@ -111,8 +111,10 @@ test("Rail Atlas keeps journey selection and route controls within the fullscree
         assert.equal(workspace.find("#" + id).length, 1, id);
     }
     assert.equal(workspace.find("#fullMap").attr("aria-pressed"), "false");
-    assert.match(response.headers.get("Content-Security-Policy"), /https:\/\/tiles\.openrailwaymap\.org/);
-    assert.equal(workspace.find("#layerOptions #railwayLayer[type=checkbox]").length, 1);
+    assert.match(response.headers.get("Content-Security-Policy"), /img-src 'self' data:;/);
+    for (const id of ["railLinesLayer", "stationLabelsLayer"]) {
+        assert.equal(workspace.find("#layerOptions #" + id + "[type=checkbox]").length, 1);
+    }
     assert.equal(workspace.find("#filterOptions #atlasCategories[role=group]").length, 1);
     for (const [id, input] of [
         ["atlasLayers", "liveLayer"],

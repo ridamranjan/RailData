@@ -7,9 +7,9 @@
         <link rel="icon" href="/logo.svg" />
         <link rel="stylesheet" href="/playground/leaflet.css" />
         <link rel="stylesheet" href="/playground/style.css" />
-        <link rel="stylesheet" href="/rail-atlas/style.css" />
+        <link rel="stylesheet" href="/rail-atlas/style.css?v=india-rail-overlay" />
         <script defer src="/playground/leaflet.js"></script>
-        <script defer src="/rail-atlas/app.js"></script>
+        <script defer src="/rail-atlas/app.js?v=datameet"></script>
     </head>
     <body>
         <!-- navigation -->
@@ -67,7 +67,8 @@
                         ⛶
                     </button>
                     <div id="layerOptions" class="atlasOptions" role="group" aria-label="Map layers" hidden>
-                        <label><input id="railwayLayer" type="checkbox" /> Railway lines and stations</label>
+                        <label><input id="railLinesLayer" type="checkbox" checked /> Railway lines</label>
+                        <label><input id="stationLabelsLayer" type="checkbox" checked /> Station names</label>
                         <label
                             ><input id="liveLayer" type="checkbox" checked /> Reported train positions</label
                         >
@@ -97,8 +98,8 @@
                     <b id="sweep" role="status">Loading snapshot…</b>
                     <small id="atlasConnection">RailJournal · Connecting…</small>
                     <small id="mapHint">Station reports · No GPS tracking</small>
-                    <small id="railwayWarning" role="status" hidden>Some railway tiles could not load</small>
                     <small id="mapWarning" hidden>Base map unavailable</small>
+                    <small id="railOverlayWarning" role="status" hidden>Some railway data could not load</small>
                 </div>
             </div>
         </main>

@@ -3,18 +3,20 @@
 
 const RailPreviews = (() => {
     function renderLiveRoute(box,{route,currentStation},el) {
+        const exact=route.indexOf(currentStation);
         const marked=route.findIndex(s=>s.position==="current" && (!currentStation || s.stationCode===currentStation.stationCode));
-        const current=marked>=0 ? marked : route.findIndex(s=>currentStation && s.stationCode===currentStation.stationCode);
+        const current=[exact,marked,route.findIndex(s=>currentStation && s.stationCode===currentStation.stationCode)]
+            .find(index=>index>=0) ?? -1;
         const list=el("div","","liveRoute");
         const collapsible=[];
         let group;
         for (const [index,s] of route.entries()) {
             const active=index===current;
-            const position=active?"current":s.position==="passed"?"passed":"upcoming";
-            if (s.isHalt) group=null;
+            const position=active?"current":(current>=0?index<current:s.position==="passed")?"passed":"upcoming";
+            if (s.isHalt!==false) group=null;
             else if (!group) {
                 let end=index+1;
-                while (end<route.length && !route[end].isHalt) end++;
+                while (end<route.length && route[end].isHalt===false) end++;
                 const count=end-index;
                 const label=count+" intermediate station"+(count===1?"":"s");
                 const containsCurrent=current>=index && current<end;
@@ -24,10 +26,10 @@ const RailPreviews = (() => {
                 if (!containsCurrent) collapsible.push(group);
                 list.append(group);
             }
-            const row=el("div","","liveStop "+position+(!s.isHalt && !active?" passing":""));
+            const row=el("div","","liveStop "+position+(s.isHalt===false && !active?" passing":""));
             if (active) row.setAttribute("aria-current","location");
             row.append(el("b",[s.stationCode,s.stationName].filter(Boolean).join(" · ")),
-                el("small",[active?"Last reported":null,s.isHalt?"Halt":"Pass-through",
+                el("small",[active?"Last reported":null,s.isHalt===null?null:s.isHalt?"Halt":"Pass-through",
                     s.distanceKm!=null?s.distanceKm+" km":null,s.platformNumber?"PF "+s.platformNumber:null].filter(Boolean).join(" · ")));
             for (const event of ["Arrival","Departure"]) {
                 if (s.timing) {

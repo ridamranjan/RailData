@@ -5,7 +5,7 @@ const {readFileSync}=require("node:fs");
 const {join}=require("node:path");
 const {runInNewContext}=require("node:vm");
 
-function fixture(extraChecks=[],gate) {
+function fixture(extraChecks=[],gate,activeTrains=[]) {
     const script=readFileSync(join(__dirname,"../../frontend/health/app.js"),"utf8");
     const storage=new Map();
     const requests=[];
@@ -21,9 +21,8 @@ function fixture(extraChecks=[],gate) {
             return {children:[],parentElement:{},dataset:{},setAttribute(){},append(child){this.children.push(child);}};
         }
         const document={getElementById:id=>nodes[id]??=element(),createElement:element};
-        document.getElementById("catalog").textContent=JSON.stringify({planned:[],checks:[...extraChecks,
-            {slug:"train-history",path:"/api/v1/train-history/12345?date=2026-12-15",daysAgo:3}
-        ]});
+        const historyCheck=require("../../src/monitoring/health")(now).checks.find(check=>check.slug==="train-history");
+        document.getElementById("catalog").textContent=JSON.stringify({planned:[],checks:[...extraChecks,historyCheck]});
         let tick;
         runInNewContext(script,{
             RailTime:require("../../src/common/time"),document,window:{addEventListener(){}},Date:Clock,performance,AbortController,AbortSignal,
@@ -33,6 +32,8 @@ function fixture(extraChecks=[],gate) {
                 if (path==="/health/recent") return Response.json(logs);
                 requests.push(path);
                 if (gate) await gate;
+                if (path==="/api/v1/live-train-map" && activeTrains.length)
+                    return Response.json({success:true,data:{trains:activeTrains}});
                 return Response.json({success,data:{}},{status:success?200:503});
             }
         });
@@ -60,7 +61,7 @@ test("Health only receives recent successes and server failures in newest-first 
 
 test("Health restores completed results before loading recent request logs",async()=>{
     const {openPage,logs,fail}=fixture();
-    logs.push({path:"/api/v1/train-history/12345",status:200,time:Date.parse("2026-12-18T18:29:00Z"),duration:1});
+    logs.push({path:"/api/v1/train-history/12952",status:200,time:Date.parse("2026-12-18T18:29:00Z"),duration:1});
     async function visit() {
         const {nodes}=openPage();
         await new Promise(resolve=>setImmediate(resolve));
@@ -97,8 +98,8 @@ test("Health persists the manual cooldown, caps it and resets it on hourly check
         assert.equal(page.nodes.runChecks.disabled,false);
     }
     assert.equal(requests.length,8);
-    assert.equal(requests[0],"/api/v1/train-history/12345?date=2026-12-15");
-    assert.equal(requests[1],"/api/v1/train-history/12345?date=2026-12-16");
+    assert.equal(requests[0],"/api/v1/train-history/12952?date=2026-12-15");
+    assert.equal(requests[1],"/api/v1/train-history/12952?date=2026-12-16");
     assert.match(page.nodes.refreshSchedule.textContent,/Manual runs · 0/);
     await page.nodes.runChecks.onclick();
     assert.equal(page.nodes.runChecks.textContent,"Run all in 1:00");
@@ -108,7 +109,9 @@ test("Run all dispatches every check before any response arrives",async()=>{
     const {promise,resolve}=Promise.withResolvers();
     const {checks}=require("../../src/monitoring/health")();
     const extra=checks.filter(check=>check.slug!=="train-history");
-    const {openPage,requests}=fixture(extra,promise);
+    const {openPage,requests}=fixture(extra,promise,[{
+        trainNo:"12002",journeyDate:"18-12-2026",currentStation:{code:"BHS"}
+    }]);
     const {nodes}=openPage();
     const run=nodes.runChecks.onclick();
     try {
@@ -118,5 +121,20 @@ test("Run all dispatches every check before any response arrives",async()=>{
         resolve();
         await run;
     }
+    assert.ok(requests.includes("/api/v1/live-train-status/request/RailJournal/12002?date=2026-12-18"));
     assert.ok(nodes.totals.textContent.includes(checks.length+" passed"));
+});
+
+test("RailJournal health selects a current, dated map journey instead of the fixed sample",async()=>{
+    const check=require("../../src/monitoring/health")().checks.find(check=>check.type==="RailJournal");
+    const {openPage,requests}=fixture([check],undefined,[
+        {trainNo:"12001",journeyDate:"17-12-2026",currentStation:{code:"NDLS"}},
+        {trainNo:"12002",journeyDate:"18-12-2026",currentStation:{code:"BHS"},upcomingStation:{code:"BPL"}},
+        {trainNo:"12345",journeyDate:"19-12-2026",currentStation:{code:"HWH"}}
+    ]);
+    const {nodes}=openPage();
+    const row=nodes.checkList.children[0];
+    await row.children[5].onclick();
+    assert.deepEqual(requests,["/api/v1/live-train-map","/api/v1/live-train-status/request/RailJournal/12002?date=2026-12-18"]);
+    assert.equal(row.dataset.state,"pass");
 });

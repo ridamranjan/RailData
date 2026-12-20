@@ -61,7 +61,6 @@ test("single upstream fetch for concurrent readers, short cache and stale feed r
     assert.equal(calls,2);
     await new Promise(resolve=>setImmediate(resolve));
     now+=900000;
-    assert.deepEqual(await get(),a); // Cached while the stale response is being checked.
-    await new Promise(resolve=>setImmediate(resolve));
+    await assert.rejects(get(),{code:"SERVICE_UNAVAILABLE"}); // The saved data has expired.
     await assert.rejects(get(),{code:"SERVICE_UNAVAILABLE"});
 });

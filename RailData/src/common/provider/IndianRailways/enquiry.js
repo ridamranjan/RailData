@@ -37,11 +37,17 @@ module.exports = async function enquiry(trainNumber, page, fields, {
 
     await (await get(page)).text();
     const config = (await (await get("CaptchaConfig")).text()).trim();
-    if (!/^\d+$/.test(config)) throw new ApiError("SERVICE_UNAVAILABLE");
+    if (!/^\d+$/.test(config)) {
+        console.warn("[upstream] IndianRailways invalid enquiry configuration");
+        throw new ApiError("SERVICE_UNAVAILABLE");
+    }
     let trainNo;
     if (trainNumber !== null) {
         const trains = await json("FetchTrainData");
-        if (!Array.isArray(trains) || !trains.length) throw new ApiError("SERVICE_UNAVAILABLE");
+        if (!Array.isArray(trains) || !trains.length) {
+            console.warn("[upstream] IndianRailways invalid train directory");
+            throw new ApiError("SERVICE_UNAVAILABLE");
+        }
         trainNo = trains.find(value => typeof value === "string" && value.startsWith(trainNumber + " - "));
         if (!trainNo) throw new ApiError("TRAIN_NOT_FOUND");
     }
@@ -50,7 +56,13 @@ module.exports = async function enquiry(trainNumber, page, fields, {
     let inputCaptcha = "";
     if (config !== "0") {
         const image = await get("captchaDraw.png?" + Date.now());
-        inputCaptcha = await answerChallenge(Buffer.from(await image.arrayBuffer()), { signal: deadline });
+        const png = Buffer.from(await image.arrayBuffer());
+        try {
+            inputCaptcha = await answerChallenge(png, { signal: deadline });
+        } catch (error) {
+            if (!deadline.aborted) console.warn("[upstream] IndianRailways challenge handler failed");
+            throw error;
+        }
         if (!inputCaptcha) throw new ApiError("CAPTCHA_REQUIRED");
     }
     const result = await json("CommonCaptcha?" + new URLSearchParams({ inputCaptcha, ...(trainNo ? {trainNo} : {}), ...params, language: "en" }));

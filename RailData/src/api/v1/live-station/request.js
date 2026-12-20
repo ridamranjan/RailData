@@ -11,6 +11,8 @@ function code(value) {
 
 // Resolve clock-only NTES reports relative to the snapshot, including midnight.
 function inWindow(train,fetched,now,duration) {
+    const stamp=train.departure?.at ?? train.arrival?.at;
+    if (Number.isFinite(stamp)) return stamp>=now && stamp<=now+duration*60000;
     const clock=train.departure?.time || train.arrival?.time;
     if (!clock) return false;
     const [h,m]=clock.split(":").map(Number);
@@ -33,6 +35,6 @@ module.exports=async function request(input,{params=new URLSearchParams(),read,d
         throw new ApiError("BAD_REQUEST");
     const {data,fetched}=await read(station,to);
     const at=now();
-    const trains=duration===480 ? data.trains : data.trains.filter(t=>inWindow(t,fetched,at,duration));
+    const trains=duration===480 && data.provider!=="RailTribe" ? data.trains : data.trains.filter(t=>inWindow(t,fetched,at,duration));
     return response(data,trains,hours,minutes,databaseFile);
 };

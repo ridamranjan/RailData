@@ -45,3 +45,13 @@ test("a later group opens when the train moves into it",()=>{
     assert.equal(list.children[1].tag,"details");
     assert.equal(list.children[3].tag,"section");
 });
+test("the exact route entry wins when a station code appears twice",()=>{
+    const first={stationCode:"A",isHalt:true,position:"current"};
+    const current={stationCode:"A",isHalt:false,position:"current"};
+    const box=el("div");
+    renderLiveRoute(box,{route:[first,current],currentStation:current},el);
+    const [stop,group]=box.children[0].children;
+    assert.equal(stop.css,"liveStop passed");
+    assert.equal(group.tag,"section");
+    assert.equal(group.children[1]["aria-current"],"location");
+});

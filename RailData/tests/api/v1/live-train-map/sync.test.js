@@ -83,11 +83,29 @@ test("restart reuses the published snapshot and failed refreshes never extend it
     now++;
     assert.deepEqual(await read(),first);
     await settle();
-    await assert.rejects(read(),{code:"SERVICE_UNAVAILABLE"});
+    assert.deepEqual(await read(),{...first,data:{...first.data,stale:true}});
     assert.equal(calls,2);
     now+=60000;
     await read();
     await settle();
     assert.equal((await read()).data.lastSweepAt,new Date(now).toISOString());
     assert.equal(calls,3);
+});
+
+test("a saved map snapshot expires after fifteen minutes of upstream failures",async()=>{
+    let now=Date.parse("2026-12-17T12:00Z");
+    const sweep=now;
+    const read=sync(":memory:",()=>{
+        if (now===sweep) return snapshot(sweep);
+        throw new DOMException("timeout","TimeoutError");
+    },()=>now);
+    try {
+        await read();
+        now+=60000;
+        await read();
+        await settle();
+        assert.equal((await read()).data.stale,true);
+        now=sweep+15*60000+1;
+        await assert.rejects(read(),{code:"SERVICE_UNAVAILABLE"});
+    } finally { read.close(); }
 });

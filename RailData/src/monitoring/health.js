@@ -34,9 +34,9 @@ function catalog(now = Date.now()) {
             const path = "/api/v1/" + slug + suffix + (daysAgo ? "?date=" + dateAgo(daysAgo) : "");
             checks.push({ slug, title, type, path, daysAgo });
         };
-        // Use recent runs of daily 12345 so checks also work before today's departure.
+        // Use a recent, completed run of the daily Mumbai Rajdhani.
         if (slug === "train-history") {
-            add("Default", "/12345", 3);
+            add("Default", "/12952", 3);
         } else if (slug === "coach-layout") {
             add("Seat map", sample);
             for (const name of require("../api/v1/coach-layout/live").providers)
@@ -49,6 +49,7 @@ function catalog(now = Date.now()) {
             for (const provider of [
                 ...require("../api/v1/live-train-status/request").providers,
                 "Sequential",
+                "Consensus",
             ])
                 add(provider, "/request/" + provider + "/12345", provider === "RailYatri" ? 1 : undefined);
         } else if (slug === "train-fare" || slug === "seat-availability") {

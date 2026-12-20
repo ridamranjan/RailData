@@ -73,6 +73,25 @@
         try { localStorage.setItem(check.resultKey,JSON.stringify({ok,ms,time,detail})); }
         catch { /* Results remain visible when browser storage is unavailable. */ }
     }
+    async function railJournalPaths(options) {
+        const response=await fetch("/api/v1/live-train-map",options);
+        const snapshot=await response.json();
+        if (!response.ok || snapshot.success!==true || !Array.isArray(snapshot.data?.trains))
+            throw new Error("Live train map unavailable");
+        const today=RailTime.istDate(Date.now());
+        const oldest=RailTime.istDate(Date.now(),-4);
+        const paths=new Map();
+        for (const train of snapshot.data.trains) {
+            if (!/^\d{5}$/.test(train.trainNo) || train.trainNo==="00000" || !train.currentStation?.code ||
+                !/^\d\d-\d\d-\d{4}$/.test(train.journeyDate)) continue;
+            const date=train.journeyDate.split("-").reverse().join("-");
+            if (date<oldest || date>today) continue;
+            const path="/api/v1/live-train-status/request/RailJournal/"+train.trainNo+"?date="+date;
+            const priority=Number(date===today)*2+Number(Boolean(train.upcomingStation?.code));
+            paths.set(path,priority);
+        }
+        return [...paths].sort((a,b)=>b[1]-a[1]).slice(0,2).map(([path])=>path);
+    }
     for (const check of checks) {
         check.resultKey="raildata:health:result:"+check.slug+":"+check.type;
         const row=element("div",$("checkList"),"");
@@ -113,7 +132,17 @@
                 options.headers={"Content-Type":"application/json"};
                 options.body=JSON.stringify(check.body);
             }
-            const response=await fetch(path,options);
+            let response;
+            if (check.slug==="live-train-status" && check.type==="RailJournal") {
+                const paths=await railJournalPaths(options);
+                if (!paths.length) throw new Error("Live map has no eligible active train");
+                for (const activePath of paths) {
+                    check.button.title=path=activePath;
+                    response=await fetch(path,options);
+                    if (response.status!==404 || path===paths.at(-1)) break;
+                    await response.body?.cancel();
+                }
+            } else response=await fetch(path,options);
             const body=await response.json().catch(()=>null);
             signal.throwIfAborted();
             const noBooking=check.slug==="pnr-status" && check.body.pnr==="1234567890" &&
@@ -127,7 +156,8 @@
                 check.duration.textContent=previous[2];
                 check.time.textContent=previous[3];
             } else {
-                complete(check,false,start,error.name==="TimeoutError"?"Timeout":"Request failed");
+                const mapError=["Live train map unavailable","Live map has no eligible active train"].includes(error.message);
+                complete(check,false,start,error.name==="TimeoutError"?"Timeout":mapError?error.message:"Request failed");
             }
         }
     }

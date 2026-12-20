@@ -6,7 +6,7 @@
 <script defer src="/playground/live-map.js"></script>
 <script defer src="/playground/comparison.js"></script>
 <script defer src="/playground/previews.js"></script>
-<script defer src="/playground/app.js"></script></head>
+<script defer src="/playground/app.js?v=consensus-mode"></script></head>
 <body>
 <!-- navigation -->
 <main>
@@ -113,13 +113,16 @@
 <label><input type="radio" name="liveSource" value="RailYatri"><span data-icon="pin">RailYatri</span></label>
 <label><input type="radio" name="liveSource" value="WhereIsMyTrain"><span data-icon="pin">Where Is My Train · latest</span></label>
 <label><input type="radio" name="liveSource" value="RailTribe"><span data-icon="station">RailTribe</span></label>
+<label><input type="radio" name="liveSource" value="RedBus"><span data-icon="pin">redBus</span></label>
+<label><input type="radio" name="liveSource" value="eRail"><span data-icon="pin">eRail</span></label>
+<label><input type="radio" name="liveSource" value="RailRestro"><span data-icon="pin">RailRestro</span></label>
+<label><input type="radio" name="liveSource" value="RailJournal"><span data-icon="pin">RailJournal</span></label>
 </div></fieldset>
 <label id="liveDateField" hidden>Origin date (IST, defaults to today)<input type="date" id="liveDate" disabled></label>
 <label id="trainField">Train number<input id="number" value="12345" required pattern="[0-9]{5}" maxlength="5" inputmode="numeric" autocomplete="off" title="Enter a five-digit train number"></label>
 <fieldset id="pnrProviders" hidden><legend>Providers</legend>
 <div class="choices"><label><input type="radio" name="pnrSource" value="IndianRailways" checked><span data-icon="station">Indian Railways</span></label>
 <label><input type="radio" name="pnrSource" value="ConfirmTKT"><span data-icon="ticket">ConfirmTKT</span></label>
-<label><input type="radio" name="pnrSource" value="PaytmTickets"><span data-icon="ticket">Paytm Tickets</span></label>
 <label><input type="radio" name="pnrSource" value="redBus"><span data-icon="ticket">redBus</span></label>
 <label><input type="radio" name="pnrSource" value="eRail"><span data-icon="track">eRail</span></label></div></fieldset>
 <fieldset id="pnrFields" hidden disabled><legend>Private enquiry</legend>

@@ -2,7 +2,7 @@
 const { istDate } = require("../../../common/time");
 const {ApiError}=require("../../../common/error");
 const sources=new Map([
-    ["NTES",require("../../../common/provider/NTES/live").lookupSpot],
+    ...require("../../../common/ntes-enabled") ? [["NTES",require("../../../common/provider/NTES/live").lookupSpot]] : [],
     ["EaseMyTrip",require("../../../common/provider/EaseMyTrip/coach").lookup],
     ["TrainMate",require("../../../common/provider/TrainMate/coach").lookup]
 ]);

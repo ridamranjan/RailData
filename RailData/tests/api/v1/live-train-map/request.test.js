@@ -16,6 +16,19 @@ test("map validates requests before fetching and serves local map assets",async 
     assert.equal((await get("/api/v1/live-train-map/12010")).status,404);
     for (const asset of ["leaflet.js","leaflet.css","live-map.js"])
         assert.equal((await get("/playground/"+asset)).status,200);
+    const regions=await get("/rail-atlas/india-regions.geojson");
+    assert.equal(regions.status,200);
+    assert.match(regions.headers.get("content-type"),/^application\/geo\+json/);
+    const india=await regions.json();
+    assert.equal(india.type,"FeatureCollection");
+    assert.equal(india.features.length,36);
+    assert.ok(india.features.some(feature=>feature.properties.name==="Andaman and Nicobar Islands"));
+    const stations=await get("/rail-atlas/stations.json");
+    assert.equal(stations.status,200);
+    const directory=await stations.json();
+    assert.ok(directory.some(([code,name,lat,lon])=>code==="NDLS" && name && lat>28 && lon>77));
+    const atlas=await get("/rail-atlas");
+    assert.doesNotMatch(atlas.headers.get("content-security-policy"),/openstreetmap|openrailwaymap/);
 });
 
 test("Atlas streams published revisions without triggering extra provider calls",{timeout:5000},async t=>{

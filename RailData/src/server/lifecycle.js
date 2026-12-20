@@ -26,21 +26,20 @@ function startMaintenance(server) {
         }
     }
     let schedule;
-    function refreshTimetable() {
-        try {
-            for (const name of ["schedules", "erail"]) {
+    function refreshDueJobs() {
+        for (const name of ["trains", "amenities", "exceptions", "timetable", "schedules", "erail"]) {
+            try {
                 recovery
                     .autoSchedule(name)
                     ?.catch(error => console.error(name + " sync failed", error.message));
+            } catch (error) {
+                console.error(name + " sync check failed", error.message);
             }
-            recovery.run("timetable")?.catch(error => console.error("Timetable sync failed", error.message));
-        } catch (error) {
-            console.error("Timetable check failed", error.message);
         }
         // Align checks to the clock so midnight IST is a scheduled tick even after standby.
-        schedule = setTimeout(refreshTimetable, 60000 - (Date.now() % 60000)).unref();
+        schedule = setTimeout(refreshDueJobs, 60000 - (Date.now() % 60000)).unref();
     }
-    refreshTimetable();
+    refreshDueJobs();
     retryExceptions();
     const exceptionTimer = setInterval(retryExceptions, 15000).unref();
     server.once("close", () => {
@@ -77,3 +76,5 @@ module.exports = function launch(createTrainServer) {
             process.exitCode = 1;
         });
 };
+
+module.exports.startMaintenance = startMaintenance;

@@ -1,6 +1,6 @@
 {
   "name": "raildata",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Indian Railways data APIs and frontend for train, station, fare and journey enquiries.",
   "directories": {
     "test": "tests"

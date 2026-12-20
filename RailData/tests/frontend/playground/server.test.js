@@ -19,7 +19,7 @@ test("health probes use recent Indian journey dates across midnight and year bou
     const paths=checks.map(check=>check.path);
     assert.ok(paths.includes("/api/v1/coach-layout/request/NTES/12345?date=2026-12-31"));
     assert.ok(paths.includes("/api/v1/live-train-status/request/RailYatri/12345?date=2026-12-31"));
-    assert.ok(paths.includes("/api/v1/train-history/12345?date=2026-12-29"));
+    assert.ok(paths.includes("/api/v1/train-history/12952?date=2026-12-29"));
     assert.ok(paths.includes("/api/v1/live-train-status/request/WhereIsMyTrain/12345"));
 });
 
@@ -33,7 +33,7 @@ test("playground serves local assets and exposes registered providers only", asy
         [...request.providers].sort());
     assert.equal(new Set($("#provider [data-icon]").toArray().map(o=>$(o).attr("data-icon"))).size,request.providers.length);
     assert.equal($('[src="/playground/leaflet.js"], [href="/playground/leaflet.css"]').length, 0);
-    const scripts = $("script[src]").map((_, script) => $(script).attr("src")).get();
+    const scripts = $("script[src]").map((_, script) => new URL($(script).attr("src"), origin).pathname).get();
     for (const name of ["comparison", "previews", "live-map"]) {
         const path = "/playground/" + name + ".js";
         assert.ok(scripts.includes(path) && scripts.indexOf(path) < scripts.indexOf("/playground/app.js"));
@@ -63,10 +63,12 @@ test("playground serves local assets and exposes registered providers only", asy
     assert.equal(health("main #syncRefresh").length,1);
     const {checks,planned}=JSON.parse(health("#catalog").text());
     assert.equal(planned.length,0);
-    assert.equal(checks.length,54);
+    assert.equal(checks.length,58);
+    for (const provider of ["RedBus","eRail","RailRestro","RailJournal","Consensus"])
+        assert.ok(checks.some(check=>check.slug==="live-train-status" && check.type===provider));
     const pnrChecks=checks.filter(c=>c.slug==="pnr-status");
     assert.deepEqual(pnrChecks.map(c=>c.type).sort(),
-        ["ConfirmTKT","Consensus","IndianRailways","PaytmTickets","Sequential","eRail","redBus"]);
+        ["ConfirmTKT","Consensus","IndianRailways","Sequential","eRail","redBus"]);
     for (const check of pnrChecks) {
         assert.equal(check.path,"/api/v1/pnr-status/request/"+check.type);
         assert.equal(check.method,"POST");
@@ -95,11 +97,12 @@ test("playground serves local assets and exposes registered providers only", asy
     }
     for (const name of endpoints) {
         assert.equal(available(name,"seqential"),["live-train-status","station-timetable","train-information","pnr-status"].includes(name));
-        assert.equal(available(name,"combined"),["station-timetable","train-information","pnr-status"].includes(name));
+        assert.equal(available(name,"combined"),["live-train-status","station-timetable","train-information","pnr-status"].includes(name));
         assert.equal(available(name,"request"),["pnr-status","reservation-chart","seat-availability","train-fare","live-station","live-train-map","coach-layout","live-train-status","fog-affected-trains","cancelled-trains","station-timetable","stations-by-name","station-by-code","station-location-on-map","station-autocomplete","station-amenities","train-autocomplete","train-information","train-history","average-train-delay","train-by-number","trains-by-name","trains-by-category","trains-between-stations","station-routes"].includes(name));
         assert.equal(available(name,"database"),false);
     }
     assert.equal($("#endpoint").val(), "train-information");
+    assert.equal($('input[name="liveSource"][value="Consensus"]').length,0);
     assert.deepEqual($("#endpointVersion input[type=radio]").toArray().map(r=>$(r).val()),["v1"]);
     assert.equal($("#endpointVersion input:checked").val(),"v1");
     assert.equal(available("train-information","combined","v2"),false);
@@ -172,14 +175,14 @@ test("docs link every catalog entry and distinguish implemented operations", asy
             assert.equal(path,"/api-docs/pnr-status");
             const providers=playground("#pnrProviders input");
             assert.deepEqual(providers.map((_,el)=>playground(el).val()).get(),
-                ["IndianRailways","ConfirmTKT","PaytmTickets","redBus","eRail"]);
+                ["IndianRailways","ConfirmTKT","redBus","eRail"]);
             assert.equal(providers.filter("[disabled]").length,0);
             assert.equal(playground("#pnrLoad, #pnrAnswer").length,0);
             assert.equal(playground("#pnrNumber").attr("type"),"password");
             assert.equal(playground("#pnrNumber").attr("name"),undefined);
             assert.match($("#curl").text(),/pnr-status\/request\/IndianRailways/);
             assert.equal($('[data-provider="Consensus"]').length,1);
-            assert.equal(JSON.parse($("#consensusResponse").text()).data.providers.length,5);
+            assert.equal(JSON.parse($("#consensusResponse").text()).data.providers.length,4);
             assert.equal(body.data.pnr,"9999999999");
             assert.equal(body.data.passengers[0].current.status,"CNF");
             assert.equal(action.attr("href"),"/playground?endpoint=pnr-status&mode=request");
@@ -279,7 +282,9 @@ test("docs link every catalog entry and distinguish implemented operations", asy
                 assert.equal(body.data.timeline[0].type,"stoppage");
                 assert.equal(body.data.timeline[body.data.progress.currentStationIndex-1].stationCode,"MMCT");
                 assert.equal(body.data.coachPosition.length,23);
-                assert.equal($("[data-provider]").length,5);
+                assert.equal($("[data-provider]").length,10);
+                for (const provider of ["RedBus","eRail","RailRestro","RailJournal","Consensus"])
+                    assert.equal($(`[data-provider="${provider}"]`).length,1);
                 continue;
             }
             if (slug === "station-timetable") {

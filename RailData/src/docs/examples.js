@@ -42,10 +42,6 @@ const exampleData = {
         passengers:[{serialNumber:"Passenger 1",coachPosition:0,
             booking:{status:"RAC",coach:"",berthNo:7,berthCode:null,details:"RAC/7"},
             current:{status:"CNF",coach:"B1",berthNo:24,berthCode:"SU",details:"CNF"}}]}},
-    paytmPnr:{success:true,data:{provider:"PaytmTickets",pnrNumber:"9999999999",trainNumber:"12345",trainName:"SARAIGHAT EXP",
-        journeyDate:"18-12-2026",travelClass:"3A",quota:"GN",
-        boardingStation:{code:"HWH",name:"Howrah Jn",time:"16:05"},reservationUpto:{code:"GHY",name:"Guwahati",time:"09:40"},
-        chartPrepared:true,lastUpdated:null,travellers:[{number:1,bookingStatus:"RAC",currentStatus:"CNF",bookingBerth:"7",currentBerth:"24"}]}},
     confirmTktPnr:{success:true,data:{provider:"ConfirmTKT",pnr:"9999999999",trainNo:"12345",trainName:"SARAIGHAT EXP",
         doj:"18-12-2026",from:"HWH",to:"GHY",boardingPoint:"HWH",travelClass:"3A",quota:"GN",chartPrepared:true,
         expectedPlatform:21,departureTime:"16:05",arrivalTime:"09:40",
@@ -216,7 +212,7 @@ result = requests.post("http://127.0.0.1:3000/api/v1/pnr-status/request/PROVIDER
 };
 exampleData.consensusPnr=require("../api/v1/pnr-status/consensus")([
     exampleData.confirmTktPnr.data,
-    exampleData.paytmPnr.data,exampleData.eRailPnr.data,exampleData.indianRailwaysPnr.data,exampleData.redBusPnr.data
+    exampleData.eRailPnr.data,exampleData.indianRailwaysPnr.data,exampleData.redBusPnr.data
 ],exampleData.indianRailwaysPnr.data.pnr);
 
 module.exports = exampleData;

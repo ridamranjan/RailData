@@ -5,6 +5,7 @@ const {existsSync,mkdirSync} = require("node:fs");
 const {join} = require("node:path");
 const folder = join(__dirname,"../database");
 const scheduleJob=name=>name==="schedules" || name==="erail";
+const ntesEnabled=require("./common/ntes-enabled");
 const jobs = {
     exceptions:()=>require("./sync/exceptions").main(),
     timetable:(progress,day)=>require("./sync/timetable").sync(progress,day),
@@ -79,15 +80,18 @@ function manager(dir=folder,tasks=jobs,clock=today,now=Date.now) {
             catch (error) { if (error.code==="ESRCH") row.state="interrupted"; }
         }
         const saved=getProgress.get(name,row.day);
-        const job={name,last:row.day,state:row.state,next,due:row.state!=="running" && (!next || clock()>=next)};
+        const job={name,last:row.day,state:row.state,next,due:row.state!=="running" &&
+            (!next || clock()>=next || row.state==="interrupted" && name!=="exceptions")};
+        if (tasks===jobs && !ntesEnabled && name==="exceptions") {
+            return {...job,state:"disabled",due:false};
+        }
         if (name==="timetable") {
+            if (tasks===jobs) job.provider=require("./sync/timetable").defaultProvider;
             job.nextAt=next ? istInstant(next) : null;
-            if (row.state==="interrupted") job.due=true;
         }
         if (scheduleJob(name)) {
             const extra=details.get(name);
             job.providers=JSON.parse(extra.providers||"null") ?? require("./sync/schedules").providers[name].map(provider=>({provider}));
-            if (row.state==="interrupted") job.due=true;
             if (!next) job.firstAuto=nextDate("timetable",extra.registered);
         }
         // Read checkpoints directly so runs launched by another process remain visible.
@@ -120,7 +124,8 @@ function manager(dir=folder,tasks=jobs,clock=today,now=Date.now) {
             const baseline=stamp==null && name==="trains" ? initialSample : {time:stamp,processed:0};
             const elapsed=now()-baseline.time;
             const rate=elapsed>0 ? Math.max(0,processed-baseline.processed)*1000/elapsed : 0;
-            Object.assign(p,{workers:3,perSecond:Number(rate.toFixed(2)),etaSeconds:rate ? Math.ceil(p.pending/rate) : null});
+            Object.assign(p,{workers:name==="trains"?require("./sync/trains").workerCount:3,
+                perSecond:Number(rate.toFixed(2)),etaSeconds:rate ? Math.ceil(p.pending/rate) : null});
         }
         if (name==="exceptions" && row.state==="running" && job.progress) {
             const speed=query(dir,"ntes-exceptions","SELECT * FROM scan_speed WHERE start_date=?",row.day)[0];
@@ -143,6 +148,7 @@ function manager(dir=folder,tasks=jobs,clock=today,now=Date.now) {
     }
 
     function run(name,recover=false,backfill=false,automatic=false) {
+        if (tasks===jobs && !ntesEnabled && name==="exceptions") return null;
         if (tasks===jobs && name==="timetable" && !require("./common/stations/database").search("",1).length) {
             return null;
         }
@@ -156,9 +162,10 @@ function manager(dir=folder,tasks=jobs,clock=today,now=Date.now) {
                     db.exec("ROLLBACK");
                     return null;
                 }
-                if (job.state==="interrupted" && day<job.next) day=job.last;
                 if (job.due) db.prepare("UPDATE schedule_status SET providers=NULL WHERE name=?").run(name);
             }
+            // Keep the original checkpoint window for interrupted weekly and monthly imports.
+            if (job.state==="interrupted" && name!=="timetable" && name!=="exceptions") day=job.last;
             const retries=job.retries||0;
             if (backfill) {
                 // Upgrade a previously imported name-only directory without moving its monthly deadline.
@@ -169,7 +176,7 @@ function manager(dir=folder,tasks=jobs,clock=today,now=Date.now) {
                 day=job.last;
             } else if (recover) {
                 if (name!=="exceptions" || job.last!==day || !["interrupted","partial","failed"].includes(job.state)
-                    || retries>=retryDelays.length || job.retryAt>now()) {
+                    || job.state!=="interrupted" && (retries>=retryDelays.length || job.retryAt>now())) {
                     db.exec("ROLLBACK");
                     return null;
                 }
@@ -185,7 +192,8 @@ function manager(dir=folder,tasks=jobs,clock=today,now=Date.now) {
             if (name==="timetable") {
                 db.prepare("INSERT OR REPLACE INTO timetable_clock VALUES(1,?)").run(now());
             }
-            db.prepare("INSERT OR REPLACE INTO progress VALUES(?,?,0,0,0,?,NULL)").run(name,day,recover?retries+1:0);
+            const retryCount=recover ? retries+Number(job.state!=="interrupted") : 0;
+            db.prepare("INSERT OR REPLACE INTO progress VALUES(?,?,0,0,0,?,NULL)").run(name,day,retryCount);
             if (name==="trains") db.prepare("INSERT OR REPLACE INTO train_clock VALUES(1,?)").run(now());
             put.run(name,day,"running",process.pid);
             db.exec("COMMIT");

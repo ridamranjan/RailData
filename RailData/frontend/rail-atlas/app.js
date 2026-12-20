@@ -14,8 +14,8 @@
     const map = L.map("indiaMap", {
         preferCanvas: true,
         zoomSnap: 0.25,
-        minZoom: 0,
-        worldCopyJump: true,
+        minZoom: 2,
+        maxBounds: [[2,61],[41,103]],
         maxZoom: 18,
         dragging: true,
         touchZoom: true,
@@ -25,32 +25,29 @@
     });
     const layers = L.layerGroup().addTo(map);
     const routeLayers = L.layerGroup().addTo(map);
-    const tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-        maxZoom: 19,
-    }).addTo(map);
-    tiles.on("tileerror", () => {
+    map.createPane("indiaBase").style.zIndex = 240;
+    map.attributionControl.addAttribution(
+        'Boundaries: <a href="https://github.com/datameet/maps">DataMeet</a> and Election Commission of India via ' +
+        '<a href="https://www.geoboundaries.org/countryDownloads">geoBoundaries</a> ' +
+        '(<a href="https://creativecommons.org/licenses/by/2.5/in/">CC BY 2.5 IN</a>) · ' +
+        'Track data: <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>',
+    );
+    fetch("/rail-atlas/india-regions.geojson?v=datameet").then(response => {
+        if (!response.ok) throw new Error("India boundaries unavailable");
+        return response.json();
+    }).then(regions => {
+        L.geoJSON(regions, {
+            pane: "indiaBase",
+            renderer: L.svg({ pane: "indiaBase" }),
+            style: { className: "indiaRegion", weight: 1, fillOpacity: 1 },
+            onEachFeature(feature, layer) {
+                const label = document.createElement("span");
+                label.textContent = feature.properties.name;
+                layer.bindTooltip(label, { sticky: true });
+            },
+        }).addTo(map);
+    }).catch(() => {
         $("mapWarning").hidden = false;
-    });
-    tiles.on("tileload", () => {
-        $("mapWarning").hidden = true;
-    });
-    map.createPane("railway");
-    map.getPane("railway").style.zIndex = 250;
-    map.getPane("railway").style.pointerEvents = "none";
-    const railway = L.tileLayer("https://tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png", {
-        pane: "railway",
-        noWrap: true,
-        keepBuffer: 1,
-        maxNativeZoom: 19,
-        attribution:
-            'Railway style: <a href="https://www.openrailwaymap.org/">OpenRailwayMap</a> (<a href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a>)',
-    });
-    railway.on("loading remove", () => {
-        $("railwayWarning").hidden = true;
-    });
-    railway.on("tileerror", () => {
-        $("railwayWarning").hidden = false;
     });
 
     const node = (tag, text, cls) => {
@@ -59,6 +56,61 @@
         if (cls) el.className = cls;
         return el;
     };
+    map.createPane("indiaTracks").style.zIndex = 260;
+    map.createPane("indiaStations").style.zIndex = 450;
+    const railLines = L.layerGroup().addTo(map);
+    const stationLabels = L.layerGroup().addTo(map);
+    const majorStations = new Set(
+        "NDLS ASR JAT LKO JP ADI MMCT PUNE MAO SBC MAS TVC SC BZA BBS HWH GHY PNBE BPL NGP JU RNC".split(" "),
+    );
+    let stationDirectory = [];
+    function drawStationLabels() {
+        stationLabels.clearLayers();
+        if (!map.hasLayer(stationLabels) || !map.getBounds().isValid()) return;
+        const bounds = map.getBounds();
+        const zoom = map.getZoom();
+        const occupied = new Set();
+        for (const [code, name, lat, lon] of stationDirectory) {
+            if ((!majorStations.has(code) && zoom < 8) || !bounds.contains([lat, lon])) continue;
+            const screen = map.latLngToContainerPoint([lat, lon]);
+            const cell = Math.floor(screen.x / 124) + ":" + Math.floor(screen.y / 28);
+            if (occupied.has(cell)) continue;
+            occupied.add(cell);
+            const label = node("span", name);
+            stationLabels.addLayer(L.marker([lat, lon], {
+                pane: "indiaStations",
+                interactive: false,
+                keyboard: false,
+                icon: L.divIcon({className:"atlasStationLabel",html:label,iconSize:[0,0],iconAnchor:[0,0]}),
+            }));
+        }
+    }
+    function showOverlayError() {
+        $("railOverlayWarning").hidden = false;
+    }
+    fetch("/rail-atlas/tracks.json.gz").then(response => {
+        if (!response.ok) throw new Error("Track data unavailable");
+        return new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json();
+    }).then(({scale,lines}) => {
+        const paths = lines.map(line => {
+            const points = [];
+            for (let i=0; i<line.length; i+=2) points.push([line[i]/scale,line[i+1]/scale]);
+            return points;
+        });
+        railLines.addLayer(L.polyline(paths, {
+            pane:"indiaTracks",renderer:L.canvas({pane:"indiaTracks"}),interactive:false,
+            color:"#55758b",opacity:0.56,weight:1,smoothFactor:2,
+        }));
+    }).catch(showOverlayError);
+    fetch("/rail-atlas/stations.json").then(response => {
+        if (!response.ok) throw new Error("Station names unavailable");
+        return response.json();
+    }).then(rows => {
+        stationDirectory = rows.sort((a,b)=>Number(majorStations.has(b[0]))-Number(majorStations.has(a[0])));
+        drawStationLabels();
+    }).catch(showOverlayError);
+    stationLabels.on("add",drawStationLabels);
+    map.on("moveend",drawStationLabels);
     const key = t => t.trainNo + "/" + t.journeyDate;
     const station = s => s?.name || s?.code || "Unknown";
     const point = s => (Number.isFinite(s?.lat) && Number.isFinite(s?.lon) ? [s.lat, s.lon] : null);
@@ -203,7 +255,8 @@
         open.focus();
     });
     for (const [id, layer] of [
-        ["railwayLayer", railway],
+        ["railLinesLayer", railLines],
+        ["stationLabelsLayer", stationLabels],
         ["liveLayer", layers],
         ["routeLayer", routeLayers],
     ]) {
@@ -748,8 +801,8 @@
                 total.textContent = count(totals.get(category) || 0);
             }
             stampTime = data.lastSweepAt;
-            sweep.dataset.state = "ok";
-            sweep.textContent = "Sweep · " + stamp(stampTime);
+            sweep.dataset.state = data.stale ? "error" : "ok";
+            sweep.textContent = (data.stale ? "Showing last available sweep · " : "Sweep · ") + stamp(stampTime);
             if (selected && !current()) {
                 reset(false);
                 sweep.textContent += " · Journey ended or no longer reported";

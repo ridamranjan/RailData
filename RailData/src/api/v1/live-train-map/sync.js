@@ -7,6 +7,7 @@ const {ApiError,HttpError,formatError}=require("../../../common/error");
 const interval=60_000;
 // Source timestamps can lag behind the polling cadence.
 const maxSweepSkew=5*60_000;
+const maxSnapshotAge=15*60_000;
 const unavailable=()=>new ApiError("SERVICE_UNAVAILABLE");
 
 function storage(file,reading) {
@@ -90,10 +91,11 @@ module.exports=function sync(file,fetchSnapshot,now=Date.now) {
     }
     async function read() {
         const current=refresh();
-        // An existing snapshot stays visible until its replacement is complete.
-        if ((!cached || failure) && current) await current;
-        if (!cached || failure || closed) throw unavailable();
-        return cached;
+        const age=()=>now()-Date.parse(cached?.data.lastSweepAt);
+        if ((!cached || age()>maxSnapshotAge) && current) await current;
+        if (!cached || age()>maxSnapshotAge || closed) throw unavailable();
+        if (!failure && age()<=maxSweepSkew) return cached;
+        return {...cached,data:{...cached.data,stale:true}};
     }
     // The upstream sweep timestamp can repeat even when station data changes.
     read.revision=()=>failure ? "failed-"+started : String(completed);

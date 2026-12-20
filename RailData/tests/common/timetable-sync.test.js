@@ -48,7 +48,7 @@ test("timetable sync visits distinct station codes and retries only transient fa
     db.close();
     const calls=[],reports=[];
     const result=await sync((...args)=>reports.push(args),"2026-12-17",{
-        directoryFile,delay:async()=>{},
+        directoryFile,delay:async()=>{},provider:"NTES",
         lookup:async(code,{provider,date})=>{
             assert.equal(provider,"NTES");
             assert.equal(date,"2026-12-17");
@@ -60,4 +60,19 @@ test("timetable sync visits distinct station codes and retries only transient fa
     assert.deepEqual(calls.sort(),["BBS","NDLS","ST","ST"]);
     assert.deepEqual(result,{done:2,total:3,failed:1});
     assert.deepEqual(reports.at(-1),[2,3,1]);
+});
+
+test("RailTribe timetable sync uses the dated provider and paces station requests",async t=>{
+    const directoryFile=join(temporary(t),"directory.sqlite");
+    const db=new DatabaseSync(directoryFile);
+    db.exec("CREATE TABLE station_directory(code TEXT); INSERT INTO station_directory VALUES ('ST'),('NDLS')");
+    db.close();
+    const activity=[];
+    const result=await sync(undefined,"2026-12-19",{
+        directoryFile,provider:"RailTribe",
+        lookup:async (station,{provider,date})=>activity.push([station,provider,date]),
+        delay:async milliseconds=>activity.push(milliseconds)
+    });
+    assert.deepEqual(activity,[["NDLS","RailTribe","2026-12-19"],500,["ST","RailTribe","2026-12-19"]]);
+    assert.deepEqual(result,{done:2,total:2,failed:0});
 });

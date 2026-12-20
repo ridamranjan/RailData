@@ -4,9 +4,12 @@ const fetchData = require("../common/fetch");
 const {importDirectory,syncCandidates} = require("../common/trains/database");
 const schedule = require("../api/v1/train-information/request");
 const {formatError} = require("../common/error");
+const ntesEnabled = require("../common/ntes-enabled");
+const providers = ["RailYatri", ...ntesEnabled ? ["NTES"] : [], "ConfirmTKT", "eRail"];
+const workerCount = 4;
 
 async function populate(number,databaseFile) {
-    for (const provider of ["RailYatri","NTES","ConfirmTKT","eRail"]) {
+    for (const provider of providers) {
         try {
             await schedule.fetchSchedule(number,provider,{databaseFile,timeoutMs:12000});
             return true;
@@ -38,7 +41,7 @@ async function enrich(progress=()=>{},databaseFile) {
                 if ((done+failed)%250===0) console.log("Train directory",done,"updated,",failed,"failed of",total);
             }
         }
-        const workers=Array.from({length:Math.min(3,queue.length)},()=>worker().catch(error=>{
+        const workers=Array.from({length:Math.min(workerCount,queue.length)},()=>worker().catch(error=>{
             cursor=queue.length;
             throw error;
         }));
@@ -68,5 +71,5 @@ async function sync(progress=()=>{},databaseFile) {
     return enrich(progress,databaseFile);
 }
 
-module.exports={sync,enrich};
+module.exports={sync,enrich,workerCount};
 if (require.main===module) require("../refresh").cli("trains").catch(error=>{console.error(error.message);process.exitCode=1;});

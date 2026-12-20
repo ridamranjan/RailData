@@ -95,6 +95,84 @@ test("RailTribe verifies the selected date and converts times to IST",()=>{
     assert.throws(()=>parse("RailTribe",page,"2026-12-16"),{code:"NOT_FOUND"});
 });
 
+test("RailTribe marks the reported pass-through within its current segment",async()=>{
+    const route=["A","B","C","D","E"].map((stationCode,index)=>({stationCode,pass:index>0 && index<4}));
+    const sources=new Map([
+        ["RailTribe",async()=>({route:[route[0],route[4]],current:0,status:"running"})],
+        ["RailYatri",async()=>({route,current:2,status:"running"})]
+    ]);
+    const {data}=await live("01234",{now,date,provider:"RailTribe",sources});
+    assert.equal(data.currentStation.stationCode,"C");
+    assert.equal(data.currentStation.isHalt,false);
+    assert.equal(data.nextStop.stationCode,"E");
+    assert.deepEqual(data.route.map(s=>[s.stationCode,s.position]),[
+        ["A","passed"],["B","passed"],["C","current"],["D","upcoming"],["E","upcoming"]
+    ]);
+});
+
+test("RedBus reports the exact intermediate station and preserves its group",async()=>{
+    const response={trainNumber:"01234",consideredRunningDate:"20261217",currentlyAtCode:"C",
+        runningStatus:{status:"Delayed",runningStatusMessage:"Crossed"},stations:[
+            {stationCode:"A",departureTime:"09:00",hasDeparted:true,intermediateStations:[
+                {stationCode:"B"},{stationCode:"C",scheduledTime:"09:20"},{stationCode:"D"}
+            ]},
+            {stationCode:"E",arrivalTime:"10:00",hasArrived:false}
+        ]};
+    const sources=new Map([["RedBus",async()=>parse("RedBus",response)]]);
+    const {data}=await live("01234",{now,date,provider:"redbus",sources});
+    assert.equal(data.provider,"RedBus");
+    assert.deepEqual(data.route.map(s=>[s.stationCode,s.position]),[
+        ["A","passed"],["B","passed"],["C","current"],["D","upcoming"],["E","upcoming"]
+    ]);
+    assert.equal(data.currentStation.isHalt,false);
+    assert.deepEqual(data.groupedRoute.map(s=>[s.stationCode,s.Intermediate.map(p=>p.position)]),[
+        ["A",["passed","current","upcoming"]],["E",[]]
+    ]);
+    assert.equal(data.nextStop.estimatedArrival,"10:00");
+    assert.equal(data.route[0].actualDeparture,"09:00");
+    assert.equal(parse("RedBus",{...response,currentlyAtCode:"E"}).current,4);
+    assert.equal(parse("RedBus",{...response,currentlyAtCode:"Z"}).current,-1);
+    assert.equal(parse("RedBus",{...response,runningStatus:{status:"Scheduled"}}).current,-1);
+    assert.throws(()=>parse("RedBus",response,"2026-12-16"),{code:"NOT_FOUND"});
+});
+
+test("Consensus reports corroboration and selects the full route over a partial report",async()=>{
+    const full={route:[{stationCode:"A"},{stationCode:"B",pass:true},{stationCode:"C"}],
+        current:1,status:"running"};
+    const partial={route:[{stationCode:"B",haltUnknown:true}],current:0,status:"running",partialRoute:true};
+    const sources=new Map([
+        ["eRail",async()=>({...full,current:0})],
+        ["RailRestro",async()=>full],
+        ["RailJournal",async()=>partial],
+        ["RedBus",async()=>{throw new ApiError("SERVICE_UNAVAILABLE");}]
+    ]);
+    const providerLog=[];
+    const {data}=await live("01234",{now,date,provider:"Consensus",sources,providerLog});
+    assert.equal(data.currentStation.stationCode,"B");
+    assert.deepEqual(data.locationAgreement.agreeingProviders,["RailRestro","RailJournal"]);
+    assert.equal(data.locationAgreement.confirmed,true);
+    assert.equal(data.locationAgreement.reports.length,3);
+    assert.equal(providerLog.find(entry=>entry.provider==="RedBus").status,503);
+    assert.equal(data.groupedRoute[0].Intermediate[0].position,"current");
+    sources.delete("RailJournal");
+    const tied=await live("01234",{now,date,provider:"Consensus",sources});
+    assert.equal(tied.data.locationAgreement.confirmed,false);
+});
+
+test("RailJournal uses the dated snapshot and leaves unreported halt types unknown",()=>{
+    const snapshot={status:true,timestamp:"2026-12-17 12:20:00",data:[{
+        train_no:"01234",train_name:"Example",start_date:"17 Dec",actual_time:"17 Dec 12:15",
+        station_code:"A",next_station_code:"B"
+    }]};
+    const {data}=live.normalize(parse("RailJournal",snapshot),"RailJournal","01234",date);
+    assert.equal(data.currentStation.stationCode,"A");
+    assert.equal(data.currentStation.isHalt,null);
+    assert.equal(data.nextStop,null);
+    assert.equal(data.intermediateCount,0);
+    assert.equal(data.partialRoute,true);
+    assert.throws(()=>parse("RailJournal",snapshot,"2026-12-16"),{code:"NOT_FOUND"});
+});
+
 test("WhereIsMyTrain partial timeline retains last reported departure",()=>{
     const card=code=>'<div class="bg-green-50"><div><div><h3>Station ('+code+')</h3></div></div>ARRIVAL 12:10 PM 12:00 PM DEPARTURE 01:15 PM 01:00 PM</div>';
     const result=parse("WhereIsMyTrain",'<title>Live Train Running Status of Express (01234)</title>Destination: PURI '+card("ST")+card("KUR"));

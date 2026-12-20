@@ -6,6 +6,47 @@ Run npm commands from `RailData/`. Times and date boundaries use India Standard 
 
 ## Monitor the server
 
+On a VPS with Node.js 22.13 or newer, run these commands from the repository root.
+
+```sh
+cd RailData
+npm ci --omit=dev
+node index.js
+```
+
+The VPS launcher listens on `127.0.0.1:3000` by default. Use `HOST` and `PORT` or pass `--host` and `--port` to override the listener. The launcher runs due syncs on startup and checks their schedules at each minute boundary. Exception scans and station timetables run daily, schedules run weekly, and trains, amenities and eRail run monthly. The live train map and recently used station boards follow their own refresh intervals. First-time schedule and eRail imports start at the first IST midnight after registration, once the train directory is available.
+
+Keep the `RailData/database/` directory across deployments so the launcher can recover interrupted jobs and reuse saved checkpoints. Daily jobs pick up the current IST day after a date rollover. Data-backed checks use the SQLite files described in the [database guide](DATABASE.md).
+
+Set `RAILDATA_DISABLE_NTES=1` in the server process environment when the host cannot reach NTES. This pauses the NTES exception and station-timetable imports. Historical data already saved remains on disk. Schedule and train directory syncs continue with the other providers. Live station switches to RailTribe and supports unfiltered boards in this mode. Live train status defaults to Sequential, and the live coach layout providers are EaseMyTrip and TrainMate.
+
+With the VPS server running, use `node index.js --check` to run the dashboard's API checks from the terminal. Pass the same port and, when needed, the host used by the server. The command runs checks sequentially, prints each result and exits with status 1 if any check fails. Live checks can contact upstream providers.
+
+### Run RailData with systemd
+
+The unit assumes the checkout is at `/opt/railcheck` and Node.js 22.13 or newer is installed at `/usr/bin/node`. It listens on `0.0.0.0:15145` for the Wispbyte port allocation. Stop any manually launched RailData process using port 15145 before starting the unit. From the deployed checkout, install the application dependencies and the unit.
+
+```sh
+cd /opt/railcheck/RailData
+npm ci --omit=dev
+sudo useradd --system --user-group --home-dir /opt/railcheck/RailData --shell /usr/sbin/nologin raildata
+sudo mkdir -p /opt/railcheck/RailData/database
+sudo chown -R raildata:raildata /opt/railcheck/RailData/database
+sudo install -m 0644 raildata.service /etc/systemd/system/raildata.service
+sudo systemd-analyze verify /etc/systemd/system/raildata.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now raildata.service
+```
+
+Reuse the `raildata` account if it already exists. For a different checkout or Node binary, update `WorkingDirectory` and `ExecStart` in the installed unit before verification. The service account needs read access to the application and dependencies, and write access to the database directory. The service starts at boot and retries failed exits after 10 seconds. A deliberate `systemctl stop` leaves it stopped.
+
+```sh
+systemctl status raildata.service
+sudo journalctl -u raildata.service -f
+```
+
+If Wispbyte manages the process through a startup command, run `node index.js --host 0.0.0.0 --port 15145` from the `RailData/` directory in the panel. For either setup, use `node index.js --check --port 15145` from the same directory to check the running server.
+
 Open [Health](http://127.0.0.1:3000/health) to refresh due syncs, see progress and next runs in IST, or check API endpoints individually or together. Logged results cover the last 24 hours. Manual checks use normal API routes and count toward API usage.
 
 Run all checks waits 1, 2, 4, 8, 16, 32 and then 60 minutes between manual runs. Stopping a run also starts the cooldown. Individual checks stay available between runs. The browser shares the timer across tabs and reloads. Health runs all checks automatically after an hour without a full run and resets the manual counter. If the page was closed, an overdue refresh runs when it reopens.

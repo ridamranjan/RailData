@@ -232,7 +232,8 @@ if (saved.endpoint && [...select.options].some(option=>option.value === saved.en
     source.value = saved.source;
     $("number").value = saved.number;
     $("resultCount").value = saved.count ?? 10;
-    liveSource.value=saved.liveSource || "NTES";
+    if (liveSelected() && saved.liveSource==="Consensus" && mode.value==="request") mode.value="combined";
+    liveSource.value=liveProviders.includes(saved.liveSource) ? saved.liveSource : "NTES";
     $("liveDate").value=saved.liveDate || "";
     board.value = saved.board || "NTES";
     $("journeyDate").value = saved.date ?? "";
@@ -260,6 +261,7 @@ if (saved.endpoint && [...select.options].some(option=>option.value === saved.en
     if (/^\d{5}$/.test(preset.get("trainNo"))) $("number").value = preset.get("trainNo");
     if (select.value === "station-timetable") board.value = Array.from(board).some(r=>r.value === preset.get("provider")) ? preset.get("provider") : "NTES";
     if (liveSelected()) {
+        if (preset.get("provider")?.toLowerCase()==="consensus") mode.value="combined";
         liveSource.value=liveProviders.includes(preset.get("provider")) ? preset.get("provider") : "NTES";
         $("liveDate").value=preset.get("date") || "";
     }
@@ -298,7 +300,7 @@ function endpoint() {
             encodeURIComponent($("chartStation").value.toUpperCase())+(params.size?"?"+params:"");
     }
     if (select.value==="live-train-map") return "/api/v1/live-train-map";
-    if (liveSelected()) return "/api/v1/"+select.value+"/request/"+(mode.value==="seqential"?"Sequential":liveSource.value)+
+    if (liveSelected()) return "/api/v1/"+select.value+"/request/"+(mode.value==="combined"?"Consensus":mode.value==="seqential"?"Sequential":liveSource.value)+
         "/"+encodeURIComponent($("number").value)+(!(mode.value==="request" && liveSource.value==="WhereIsMyTrain") && $("liveDate").value?"?date="+$("liveDate").value:"");
     if (isHistory()) return "/api/v1/train-history/"+encodeURIComponent($("number").value.trim())+
         ($("historyDate").value ? "?date="+$("historyDate").value : "");
@@ -402,10 +404,12 @@ function refresh() {
     $("liveDate").max=RailTime.istDate(now);
     $("liveDate").min=RailTime.istDate(now, -4);
     $("boardField").hidden = !timetable || mode.value !== "request";
-    $("endpointType").querySelector('[value="combined"] + span').lastChild.textContent = timetable || pnrSelected() ? "Consensus" : "Combined";
+    $("endpointType").querySelector('[value="combined"] + span').lastChild.textContent = timetable || pnrSelected() || liveSelected() ? "Consensus" : "Combined";
     $("endpointType").querySelector('[value="seqential"] + span').lastChild.textContent = pnrSelected() || timetable || liveSelected() ? "Sequential" : "Seqential";
     const yesterday = $("journeyDate").value && $("journeyDate").value < RailTime.istDate(now);
-    $("combinedUsage").lastChild.textContent = pnrSelected() ? "Consensus · 5× API usage" : timetable ? "Consensus · "+(yesterday ? 3 : 4)+"× API usage" : "Consensus · 5x API Usage";
+    const datedLiveProviders=liveProviders.filter(provider=>provider!=="WhereIsMyTrain").length;
+    $("combinedUsage").lastChild.textContent = pnrSelected() ? "Consensus · 5× API usage" : liveSelected()
+        ? "Consensus · Up to "+datedLiveProviders+"× API usage" : timetable ? "Consensus · "+(yesterday ? 3 : 4)+"× API usage" : "Consensus · 5x API Usage";
     $("historyField").hidden = !isHistory();
     $("historyDate").disabled = !isHistory() || !!controller;
     $("historyDate").max = RailTime.istDate(now);
@@ -457,7 +461,8 @@ function refresh() {
         ? "Up to " + Math.ceil(count.valueAsNumber / 10) + "× API usage · 1× per 10 successful results, rounded up. Failed lookups are free."
         : "Enter a whole number from 1 to 100.";
     if ((byName() || stationByName() || byCategory()) && lastPath === endpoint() && data) showUsage(data.data?.count ?? 0);
-    $("seqentialMessage").textContent = pnrSelected() ? "Sequential · Fastest first · Up to 5× API usage" : liveSelected() ? "Sequential · Up to "+($("liveDate").value?3:4)+"× API usage" : timetable ? "Sequential · Up to "+(yesterday ? 1 : $("journeyDate").value ? 2 : 4)+"× API usage" : "Seqential · Up to 5× API usage";
+    const liveAttempts=$("liveDate").value?datedLiveProviders:liveProviders.length;
+    $("seqentialMessage").textContent = pnrSelected() ? "Sequential · Fastest first · Up to 5× API usage" : liveSelected() ? "Sequential · Up to "+liveAttempts+"× API usage" : timetable ? "Sequential · Up to "+(yesterday ? 1 : $("journeyDate").value ? 2 : 4)+"× API usage" : "Seqential · Up to 5× API usage";
     $("seqentialUsage").hidden = !enabled || mode.value !== "seqential";
     $("nameField").hidden = !byName();
     $("trainField").hidden = pnrSelected() || national || coach() || between() || reportSelected() || amenities || auto || byName() || !enabled;
@@ -589,13 +594,6 @@ function render() {
                     number:i+1,current:{...p.current,berthType:p.current.berthCode},booking:{...p.booking,berthType:p.booking.berthCode}
                 }))
             };
-        } else if (booking.provider==="PaytmTickets") {
-            d={...booking,trainNo:booking.trainNumber,class:booking.travelClass,
-                chartStatus:booking.chartPrepared===null ? null : booking.chartPrepared ? "Chart prepared" : "Chart not prepared",
-                boardingStation:booking.boardingStation.name || booking.boardingStation.code,
-                to:booking.reservationUpto.name || booking.reservationUpto.code,
-                passengers:booking.travellers.map(p=>({number:p.number,booking:{status:p.bookingStatus,berthNo:p.bookingBerth},
-                    current:{status:p.currentStatus,berthNo:p.currentBerth}}))};
         } else if (booking.provider==="ConfirmTKT") {
             d={...booking,journeyDate:booking.doj,class:booking.travelClass,
                 chartStatus:booking.chartPrepared===null ? null : booking.chartPrepared ? "Chart prepared" : "Chart not prepared",
@@ -838,10 +836,14 @@ function render() {
         box.append(el("h3",d.trainNo+" · "+d.trainName),
             el("small",[d.provider,d.journeyDate,d.status.replaceAll("_"," "),d.updatedAt].filter(Boolean).join(" · ")));
         const banner=el("div","","ticket");
-        banner.append(el("strong",d.message || d.currentStation?.stationName || "Awaiting position"));
+        banner.append(el("strong",d.message || d.currentStation?.stationName || d.currentStation?.stationCode || "Awaiting position"));
         if (d.nextStop) banner.append(el("p","Next halt · "+d.nextStop.stationCode+" "+d.nextStop.stationName+
             (d.nextStop.estimatedArrival?" · ETA "+d.nextStop.estimatedArrival:"")));
-        box.append(banner,el("p",(d.totalStations-d.intermediateCount)+" scheduled stops · "+
+        if (d.locationAgreement) banner.append(el("p",d.locationAgreement.confirmed
+            ? "Location agreement · "+d.locationAgreement.agreeingProviders.join(", ")
+            : "Location unconfirmed · "+d.locationAgreement.selectedProvider));
+        box.append(banner,el("p",d.partialRoute?"Partial route · "+d.totalStations+" reported stations":
+            (d.totalStations-d.intermediateCount)+" scheduled stops · "+
             (d.intermediateCount ? d.intermediateCount+" pass-through stations" : "No pass-through details supplied")));
         renderLiveRoute(box,data.data,el);
         return;
@@ -1243,7 +1245,6 @@ function drawCode() {
         }
         if (slug==="pnr-status") cards.push(
             {kind:"live",private:true,provider:"IndianRailways",title:"Indian Railways",path:base+"/request/IndianRailways",output:samples.indianRailwaysPnr},
-            {kind:"live",private:true,provider:"PaytmTickets",title:"Paytm Tickets",path:base+"/request/PaytmTickets",output:samples.paytmPnr},
             {kind:"live",private:true,provider:"ConfirmTKT",title:"ConfirmTKT",path:base+"/request/ConfirmTKT",output:samples.confirmTktPnr},
             {kind:"live",private:true,provider:"eRail",title:"eRail",path:base+"/request/eRail",output:samples.eRailPnr},
             {kind:"live",private:true,provider:"redBus",title:"redBus",path:base+"/request/redBus",output:samples.redBusPnr},
@@ -1279,7 +1280,11 @@ function drawCode() {
         }
         if (slug!=="pnr-status" && available(slug,"seqential")) cards.push({kind:"seqential",title:timetable||live?"Sequential":"Seqential",path:base+(timetable||live?"/request/Sequential/":"/request/Seqential/")+number,output:samples[slug]});
         if (slug==="train-information") cards.push({kind:"combined",title:"Saved Consensus",path:base+"/database/Consensus/"+number,output:samples[slug]});
-        if (slug!=="pnr-status" && combined) cards.push({kind:"combined",title:"Consensus",path:base+"/request/Consensus/"+number,output:samples[slug]});
+        if (slug!=="pnr-status" && combined) {
+            const output=live ? structuredClone(samples.liveStandard) : samples[slug];
+            if (live) output.data.provider="Consensus";
+            cards.push({kind:"combined",title:"Consensus",path:base+"/request/Consensus/"+number,output});
+        }
         if (slug!=="pnr-status" && slug === select.value && canRun() && queryInput().checkValidity()) {
             const path = endpoint();
             const current = cards.find(item=>item.path === path);

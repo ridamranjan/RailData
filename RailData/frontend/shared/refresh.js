@@ -33,7 +33,7 @@
                         row.append(node);
                         return node;
                     };
-                    field("b",names[job.name]);
+                    field("b",job.provider ? names[job.name]+" · "+job.provider : names[job.name]);
                     const p=job.progress;
                     const busy=job.state==="running";
                     const finishing=busy && p?.percent>=100;

@@ -23,6 +23,11 @@ for (const { slug } of routes) {
 }
 
 test("booking providers share a passenger schema and omit identifiers", () => {
+    // Keep coverage for historical Paytm payloads after its endpoint was retired.
+    const paytmPnr = {provider:"PaytmTickets",pnrNumber:"9999999999",trainNumber:"12345",trainName:"SARAIGHAT EXP",
+        journeyDate:"18-12-2026",travelClass:"3A",quota:"GN",
+        boardingStation:{code:"HWH",name:"Howrah Jn",time:"16:05"},reservationUpto:{code:"GHY",name:"Guwahati",time:"09:40"},
+        chartPrepared:true,lastUpdated:null,travellers:[{number:1,bookingStatus:"RAC",currentStatus:"CNF",bookingBerth:"7",currentBerth:"24"}]};
     for (const key of [
         "indianRailwaysPnr",
         "paytmPnr",
@@ -31,7 +36,7 @@ test("booking providers share a passenger schema and omit identifiers", () => {
         "eRailPnr",
         "consensusPnr",
     ]) {
-        const result = view("pnr-status", examples[key].data, isolated);
+        const result = view("pnr-status", (key === "paytmPnr" ? paytmPnr : examples[key].data), isolated);
         assert.equal(result.data.journeyDate, "2026-12-18");
         assert.equal(result.data.passengers[0].current.status, "CNF");
         assert.equal(result.data.passengers[0].booking.status, "RAC");

@@ -208,7 +208,7 @@ const routes = [
         kind: "lookup",
         suffix: "/request/:provider/:trainNo",
         description: "See the last reported station, next scheduled halt and route in travel order.",
-        modes: ["request", "seqential"],
+        modes: ["request", "seqential", "combined"],
     },
     {
         slug: "train-history",

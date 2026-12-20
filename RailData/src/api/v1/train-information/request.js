@@ -7,7 +7,7 @@ const combine = require("../../../common/trains/combine");
 const publicResponse = require("./public");
 
 const providers = require("../../../common/provider");
-const seqentialOrder = ["IndianRailways", "NTES", "ConfirmTKT", "eRail", "RailYatri"];
+const seqentialOrder = ["IndianRailways", "NTES", "ConfirmTKT", "eRail", "RailYatri"].filter(name => providers.has(name));
 
 function validateTrainNumber(trainNumber) {
     if (typeof trainNumber !== "string" || !/^\d{5}$/.test(trainNumber) || trainNumber === "00000") {
@@ -47,7 +47,7 @@ function readStored(trainNumber, { provider, databaseFile }) {
     return publicResponse(stored.response);
 }
 
-async function request(trainNumber, { provider = "NTES", signal, timeoutMs, databaseFile, providerLog, onSelected } = {}) {
+async function request(trainNumber, { provider = providers.has("NTES") ? "NTES" : "Seqential", signal, timeoutMs, databaseFile, providerLog, onSelected } = {}) {
     const mode = String(provider).toLowerCase();
     if (mode === "consensus" || mode === "seqential") {
         validateTrainNumber(trainNumber);

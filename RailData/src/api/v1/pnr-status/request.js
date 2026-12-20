@@ -4,11 +4,10 @@ const {ApiError}=require("../../../common/error");
 const indianRailways=require("../../../common/provider/IndianRailways/pnr");
 const eRail=require("../../../common/provider/eRail/pnr");
 const confirmTkt=require("../../../common/provider/ConfirmTKT/pnr");
-const paytm=require("../../../common/provider/PaytmTickets/pnr");
 const redBus=require("../../../common/provider/redBus/pnr");
 const consensus=require("./consensus");
-// Median successful lookup times in ms: 1252, 1254, 2303, 2890, 3956, 3978.
-const sequentialOrder=["ConfirmTKT","PaytmTickets","eRail","IndianRailways","redBus"];
+// Benchmark order for providers without live response timings.
+const sequentialOrder=["ConfirmTKT","eRail","IndianRailways","redBus"];
 const fail=code=>{throw new ApiError(code)};
 const text=x=>typeof x==="string" && x.trim()?x.trim():null;
 const positive=x=>Number.isInteger(+x) && +x>0 && +x<1000?+x:null;
@@ -122,7 +121,6 @@ module.exports=function createPnr({answerChallenge,openSocket}={}) {
     const providers=new Map([
         ["redBus",async (pnr,signal)=>redBusResponse(await redBus(pnr,{signal}),pnr)],
         ["ConfirmTKT",async (pnr,signal)=>confirmTkt(pnr,{signal})],
-        ["PaytmTickets",async (pnr,signal)=>paytm(pnr,{signal})],
         ["eRail",async (pnr,signal)=>eRailResponse(await eRail(pnr,{signal,openSocket}),pnr)]
     ]);
     providers.set("IndianRailways",async (pnr,signal)=>indianRailwaysResponse(await indianRailways(pnr,{signal,answerChallenge}),pnr));
@@ -135,7 +133,9 @@ module.exports=function createPnr({answerChallenge,openSocket}={}) {
             res.setHeader("Allow","POST");
             fail("METHOD_NOT_ALLOWED");
         }
-        if (req.url.includes("?") || (req.headers.origin && req.headers.origin!=="http://"+req.headers.host))
+        const {host,origin}=req.headers;
+        // The public HTTPS connection may terminate at a reverse proxy.
+        if (req.url.includes("?") || (origin && (!host || !["http://"+host,"https://"+host].includes(origin))))
             fail("BAD_REQUEST");
         const input=await body(req);
         if (Object.keys(input).some(key=>key!=="pnr")) fail("BAD_REQUEST");

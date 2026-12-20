@@ -3,14 +3,16 @@
 const {DatabaseSync}=require("node:sqlite");
 const {existsSync,mkdirSync}=require("node:fs");
 const {join,dirname}=require("node:path");
-const {liveStation}=require("../../../common/provider/NTES/live-station");
+const ntesEnabled=require("../../../common/ntes-enabled");
+const {liveStation}=ntesEnabled ? require("../../../common/provider/NTES/live-station")
+    : require("../../../common/provider/RailTribe/live-station");
 
 const interval=300000;
 const activeFor=30*60000;
 
 module.exports=function create(file,lookup=liveStation,now=Date.now) {
     const folder=file ? dirname(file) : join(__dirname,"../../../../database");
-    const path=join(folder,"live-station.sqlite");
+    const path=join(folder,ntesEnabled?"live-station.sqlite":"live-station-railtribe.sqlite");
     const boards=new Map(), pending=new Map();
     let timer,closed=false;
     function store(action) {

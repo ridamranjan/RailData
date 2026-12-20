@@ -13,6 +13,8 @@ const assets = new Map([
     ["/rail-atlas/style.css", ["rail-atlas/style.css", "text/css"]],
     ["/rail-atlas/tracks-worker.js", ["rail-atlas/tracks-worker.js", "text/javascript"]],
     ["/rail-atlas/tracks.json.gz", ["rail-atlas/tracks.json.gz", "application/gzip"]],
+    ["/rail-atlas/india-regions.geojson", ["rail-atlas/india-regions.geojson", "application/geo+json"]],
+    ["/rail-atlas/stations.json", ["rail-atlas/stations.json", "application/json"]],
     ["/time.js", ["../src/common/time.js", "text/javascript"]],
     ["/playground/leaflet.js", ["../node_modules/leaflet/dist/leaflet.js", "text/javascript"]],
     ["/playground/leaflet.css", ["../node_modules/leaflet/dist/leaflet.css", "text/css"]],
@@ -100,9 +102,7 @@ async function serve(path, res) {
         "default-src 'self'; " +
             (name === "playground/index.html"
                 ? "frame-src https://www.openstreetmap.org; img-src 'self' data: https://tile.openstreetmap.org; "
-                : name === "rail-atlas/index.html"
-                  ? "img-src 'self' data: https://tile.openstreetmap.org https://tiles.openrailwaymap.org; "
-                  : "img-src 'self' data:; ") +
+                : "img-src 'self' data:; ") +
             "object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
     );
     return res.end(content);

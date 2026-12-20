@@ -1,0 +1,20 @@
+[Unit]
+Description=RailData API and scheduled syncs
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=raildata
+Group=raildata
+WorkingDirectory=/opt/railcheck/RailData
+Environment=HOST=0.0.0.0
+Environment=PORT=15145
+ExecStart=/usr/bin/node index.js
+Restart=on-failure
+RestartSec=10s
+TimeoutStopSec=15s
+
+[Install]
+WantedBy=multi-user.target

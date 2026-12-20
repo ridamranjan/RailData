@@ -157,8 +157,24 @@ html:has(#atlasWorkspace.expanded) {
 #indiaMap {
     background: var(--wash);
 }
-#indiaMap .leaflet-tile-pane {
-    filter: invert(1) hue-rotate(185deg) saturate(0.56) brightness(0.87);
+#indiaMap .indiaRegion {
+    fill: var(--surface);
+    stroke: var(--control);
+    stroke-opacity: 0.65;
+}
+#indiaMap .indiaRegion:hover {
+    fill: var(--sky);
+}
+.atlasStationLabel {
+    color: var(--ink);
+    font: 600 10px/1.2 system-ui, sans-serif;
+    pointer-events: none;
+    white-space: nowrap;
+}
+.atlasStationLabel span {
+    display: inline-block;
+    transform: translate(4px, -50%);
+    text-shadow: -1px 0 var(--surface), 1px 0 var(--surface), 0 -1px var(--surface), 0 1px var(--surface);
 }
 #indiaMap .leaflet-tooltip {
     max-width: min(230px, 65vw);
@@ -297,6 +313,7 @@ html:has(#atlasWorkspace.expanded) {
     display: block;
 }
 #mapWarning,
+#railOverlayWarning,
 #sweep[data-state="error"] {
     color: var(--warning);
 }
@@ -324,9 +341,6 @@ html:has(#atlasWorkspace.expanded) {
     }
 }
 
-#railwayWarning {
-    color: var(--warning);
-}
 #filterOptions {
     max-height: min(390px, calc(100dvh - 205px));
     overflow: auto;

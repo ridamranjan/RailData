@@ -79,6 +79,38 @@ test("closing a manager lets an active job persist its final status", async t =>
     }
 });
 
+test("automatic sync reclaims interrupted runs before their next scheduled date", async t => {
+    const dir = mkdtempSync(join(require("node:os").tmpdir(), "rail-interrupted-"));
+    const calls = [];
+    const names = ["trains", "amenities", "schedules", "erail", "timetable", "exceptions"];
+    const tasks = Object.fromEntries(names.map(name => [name, async (_progress, day) => {
+        calls.push([name, day]);
+    }]));
+    const store = manager(dir, tasks, () => "2026-12-17");
+    t.after(() => {
+        store.close();
+        unlinkSync(join(dir, "sync-history.sqlite"));
+        rmdirSync(dir);
+    });
+    t.mock.method(process, "kill", () => {
+        throw Object.assign(new Error("Previous process exited"), { code: "ESRCH" });
+    });
+    const db = new DatabaseSync(join(dir, "sync-history.sqlite"));
+    db.exec(`UPDATE runs SET day='2026-12-16', state='running', pid=123 WHERE name!='exceptions';
+        UPDATE runs SET day='2026-12-17', state='running', pid=123 WHERE name='exceptions'`);
+    db.close();
+
+    for (const name of names.slice(0, -1)) await store.autoSchedule(name);
+    assert.equal(store.autoSchedule("exceptions"), null);
+    await store.recover();
+    assert.deepEqual(calls, [
+        ["trains", "2026-12-16"], ["amenities", "2026-12-16"],
+        ["schedules", "2026-12-16"], ["erail", "2026-12-16"],
+        ["timetable", "2026-12-17"], ["exceptions", "2026-12-17"],
+    ]);
+    for (const name of names) assert.equal(store.autoSchedule(name), null);
+});
+
 test("exception recovery waits, respects ownership and stops after two retries",async t=>{
     const dir=mkdtempSync(join(require("node:os").tmpdir(),"rail-retry-"));
     const file=join(dir,"ntes-exceptions.sqlite");

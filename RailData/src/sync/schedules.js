@@ -11,7 +11,9 @@ const {formatError,HttpError}=require("../common/error");
 const consensus=require("../common/trains/consensus");
 
 const file=join(__dirname,"../../database/train-information.sqlite");
-const providers={schedules:["NTES","RailYatri","ConfirmTKT"],erail:["eRail"]};
+const ntesEnabled=require("../common/ntes-enabled");
+const maxWorkers=4;
+const providers={schedules:[...ntesEnabled?["NTES"]:[],"RailYatri","ConfirmTKT"],erail:["eRail"]};
 
 function hasDirectory(source=file) {
     if (!existsSync(source)) return false;
@@ -68,7 +70,7 @@ async function sync(name,progress,day,{databaseFile=file,fetchSchedule=request.f
         async function run(p) {
             const fresh = stamp => stamp >= since && Date.parse(stamp) <= now();
             const unavailable=new Set(missing.all(p.provider,day).map(row=>row.train_no));
-            const sessions=p.provider==="NTES" ? Array.from({length:3},()=>new Map()) : [];
+            const sessions=p.provider==="NTES" ? Array.from({length:maxWorkers},()=>new Map()) : [];
             let directory;
             if (p.provider==="NTES") {
                 p.directorySkipped=0;
@@ -147,7 +149,7 @@ async function sync(name,progress,day,{databaseFile=file,fetchSchedule=request.f
                         p.workers=1;
                         streak=0;
                     } else if (++streak>=8) {
-                        p.workers=Math.min(3,p.workers+1);
+                        p.workers=Math.min(maxWorkers,p.workers+1);
                         streak=0;
                     }
                     p.pausedUntil=backoff ? now()+backoff : null;
