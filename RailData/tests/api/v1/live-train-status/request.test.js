@@ -118,7 +118,7 @@ test("RedBus reports the exact intermediate station and preserves its group",asy
             ]},
             {stationCode:"E",arrivalTime:"10:00",hasArrived:false}
         ]};
-    const sources=new Map([["RedBus",async()=>parse("RedBus",response)]]);
+    const sources=new Map([["RedBus",async()=>parse("redBus",response)]]);
     const {data}=await live("01234",{now,date,provider:"redbus",sources});
     assert.equal(data.provider,"RedBus");
     assert.deepEqual(data.route.map(s=>[s.stationCode,s.position]),[
@@ -130,10 +130,10 @@ test("RedBus reports the exact intermediate station and preserves its group",asy
     ]);
     assert.equal(data.nextStop.estimatedArrival,"10:00");
     assert.equal(data.route[0].actualDeparture,"09:00");
-    assert.equal(parse("RedBus",{...response,currentlyAtCode:"E"}).current,4);
-    assert.equal(parse("RedBus",{...response,currentlyAtCode:"Z"}).current,-1);
-    assert.equal(parse("RedBus",{...response,runningStatus:{status:"Scheduled"}}).current,-1);
-    assert.throws(()=>parse("RedBus",response,"2026-12-16"),{code:"NOT_FOUND"});
+    assert.equal(parse("redBus",{...response,currentlyAtCode:"E"}).current,4);
+    assert.equal(parse("redBus",{...response,currentlyAtCode:"Z"}).current,-1);
+    assert.equal(parse("redBus",{...response,runningStatus:{status:"Scheduled"}}).current,-1);
+    assert.throws(()=>parse("redBus",response,"2026-12-16"),{code:"NOT_FOUND"});
 });
 
 test("Consensus reports corroboration and selects the full route over a partial report",async()=>{
