@@ -7,7 +7,7 @@ const adapters=new Map([
     ["RailYatri",require("../../../common/provider/RailYatri/live").lookup],
     ["WhereIsMyTrain",require("../../../common/provider/WhereIsMyTrain/live").lookup],
     ["RailTribe",require("../../../common/provider/RailTribe/live").lookup],
-    ["RedBus",require("../../../common/provider/RedBus/live").lookup],
+    ["RedBus",require("../../../common/provider/redBus/live").lookup],
     ["eRail",require("../../../common/provider/eRail/live").lookup],
     ["RailRestro",require("../../../common/provider/RailRestro/live").lookup],
     ["RailJournal",require("../../../common/provider/RailJournal/live").lookup]
