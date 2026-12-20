@@ -54,7 +54,9 @@ module.exports = function createLookup({ databaseFile, stationBoards, coachCache
             endpoint === "station-by-code" ||
             endpoint === "station-timetable";
         const isBoard = endpoint === "station-timetable";
-        const boardProvider = isBoard ? (requestedProvider ?? params.get("provider") ?? timetable.providers[0]) : null;
+        const boardProvider = isBoard
+            ? (requestedProvider ?? params.get("provider") ?? timetable.providers[0])
+            : null;
         if (
             ((coach && mode !== "request") || suggest || exactStation || historical) &&
             mode &&
@@ -76,7 +78,10 @@ module.exports = function createLookup({ databaseFile, stationBoards, coachCache
             if (live) {
                 prefix +=
                     "request/" +
-                    providerLabel([...liveStatus.providers, "Sequential", "Consensus"], requestedProvider ?? liveStatus.defaultProvider) +
+                    providerLabel(
+                        [...liveStatus.providers, "Sequential", "Consensus"],
+                        requestedProvider ?? liveStatus.defaultProvider,
+                    ) +
                     "/";
             } else if (isBoard) {
                 prefix +=

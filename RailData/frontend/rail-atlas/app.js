@@ -15,7 +15,10 @@
         preferCanvas: true,
         zoomSnap: 0.25,
         minZoom: 2,
-        maxBounds: [[2,61],[41,103]],
+        maxBounds: [
+            [2, 61],
+            [41, 103],
+        ],
         maxZoom: 18,
         dragging: true,
         touchZoom: true,
@@ -28,27 +31,30 @@
     map.createPane("indiaBase").style.zIndex = 240;
     map.attributionControl.addAttribution(
         'Boundaries: <a href="https://github.com/datameet/maps">DataMeet</a> and Election Commission of India via ' +
-        '<a href="https://www.geoboundaries.org/countryDownloads">geoBoundaries</a> ' +
-        '(<a href="https://creativecommons.org/licenses/by/2.5/in/">CC BY 2.5 IN</a>) · ' +
-        'Track data: <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>',
+            '<a href="https://www.geoboundaries.org/countryDownloads">geoBoundaries</a> ' +
+            '(<a href="https://creativecommons.org/licenses/by/2.5/in/">CC BY 2.5 IN</a>) · ' +
+            'Track data: <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>',
     );
-    fetch("/rail-atlas/india-regions.geojson?v=datameet").then(response => {
-        if (!response.ok) throw new Error("India boundaries unavailable");
-        return response.json();
-    }).then(regions => {
-        L.geoJSON(regions, {
-            pane: "indiaBase",
-            renderer: L.svg({ pane: "indiaBase" }),
-            style: { className: "indiaRegion", weight: 1, fillOpacity: 1 },
-            onEachFeature(feature, layer) {
-                const label = document.createElement("span");
-                label.textContent = feature.properties.name;
-                layer.bindTooltip(label, { sticky: true });
-            },
-        }).addTo(map);
-    }).catch(() => {
-        $("mapWarning").hidden = false;
-    });
+    fetch("/rail-atlas/india-regions.geojson?v=datameet")
+        .then(response => {
+            if (!response.ok) throw new Error("India boundaries unavailable");
+            return response.json();
+        })
+        .then(regions => {
+            L.geoJSON(regions, {
+                pane: "indiaBase",
+                renderer: L.svg({ pane: "indiaBase" }),
+                style: { className: "indiaRegion", weight: 1, fillOpacity: 1 },
+                onEachFeature(feature, layer) {
+                    const label = document.createElement("span");
+                    label.textContent = feature.properties.name;
+                    layer.bindTooltip(label, { sticky: true });
+                },
+            }).addTo(map);
+        })
+        .catch(() => {
+            $("mapWarning").hidden = false;
+        });
 
     const node = (tag, text, cls) => {
         const el = document.createElement(tag);
@@ -77,40 +83,62 @@
             if (occupied.has(cell)) continue;
             occupied.add(cell);
             const label = node("span", name);
-            stationLabels.addLayer(L.marker([lat, lon], {
-                pane: "indiaStations",
-                interactive: false,
-                keyboard: false,
-                icon: L.divIcon({className:"atlasStationLabel",html:label,iconSize:[0,0],iconAnchor:[0,0]}),
-            }));
+            stationLabels.addLayer(
+                L.marker([lat, lon], {
+                    pane: "indiaStations",
+                    interactive: false,
+                    keyboard: false,
+                    icon: L.divIcon({
+                        className: "atlasStationLabel",
+                        html: label,
+                        iconSize: [0, 0],
+                        iconAnchor: [0, 0],
+                    }),
+                }),
+            );
         }
     }
     function showOverlayError() {
         $("railOverlayWarning").hidden = false;
     }
-    fetch("/rail-atlas/tracks.json.gz").then(response => {
-        if (!response.ok) throw new Error("Track data unavailable");
-        return new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json();
-    }).then(({scale,lines}) => {
-        const paths = lines.map(line => {
-            const points = [];
-            for (let i=0; i<line.length; i+=2) points.push([line[i]/scale,line[i+1]/scale]);
-            return points;
-        });
-        railLines.addLayer(L.polyline(paths, {
-            pane:"indiaTracks",renderer:L.canvas({pane:"indiaTracks"}),interactive:false,
-            color:"#55758b",opacity:0.56,weight:1,smoothFactor:2,
-        }));
-    }).catch(showOverlayError);
-    fetch("/rail-atlas/stations.json").then(response => {
-        if (!response.ok) throw new Error("Station names unavailable");
-        return response.json();
-    }).then(rows => {
-        stationDirectory = rows.sort((a,b)=>Number(majorStations.has(b[0]))-Number(majorStations.has(a[0])));
-        drawStationLabels();
-    }).catch(showOverlayError);
-    stationLabels.on("add",drawStationLabels);
-    map.on("moveend",drawStationLabels);
+    fetch("/rail-atlas/tracks.json.gz")
+        .then(response => {
+            if (!response.ok) throw new Error("Track data unavailable");
+            return new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json();
+        })
+        .then(({ scale, lines }) => {
+            const paths = lines.map(line => {
+                const points = [];
+                for (let i = 0; i < line.length; i += 2) points.push([line[i] / scale, line[i + 1] / scale]);
+                return points;
+            });
+            railLines.addLayer(
+                L.polyline(paths, {
+                    pane: "indiaTracks",
+                    renderer: L.canvas({ pane: "indiaTracks" }),
+                    interactive: false,
+                    color: "#55758b",
+                    opacity: 0.56,
+                    weight: 1,
+                    smoothFactor: 2,
+                }),
+            );
+        })
+        .catch(showOverlayError);
+    fetch("/rail-atlas/stations.json")
+        .then(response => {
+            if (!response.ok) throw new Error("Station names unavailable");
+            return response.json();
+        })
+        .then(rows => {
+            stationDirectory = rows.sort(
+                (a, b) => Number(majorStations.has(b[0])) - Number(majorStations.has(a[0])),
+            );
+            drawStationLabels();
+        })
+        .catch(showOverlayError);
+    stationLabels.on("add", drawStationLabels);
+    map.on("moveend", drawStationLabels);
     const key = t => t.trainNo + "/" + t.journeyDate;
     const station = s => s?.name || s?.code || "Unknown";
     const point = s => (Number.isFinite(s?.lat) && Number.isFinite(s?.lon) ? [s.lat, s.lon] : null);
@@ -802,7 +830,8 @@
             }
             stampTime = data.lastSweepAt;
             sweep.dataset.state = data.stale ? "error" : "ok";
-            sweep.textContent = (data.stale ? "Showing last available sweep · " : "Sweep · ") + stamp(stampTime);
+            sweep.textContent =
+                (data.stale ? "Showing last available sweep · " : "Sweep · ") + stamp(stampTime);
             if (selected && !current()) {
                 reset(false);
                 sweep.textContent += " · Journey ended or no longer reported";
