@@ -2,8 +2,7 @@
 AGENTS.md
 AGENTS.MD
 /archive/
-/RailData/AutoSV/
-/AutoSV/
+RaiLDataV2/
 references/
 
 # Credentials and local configuration
@@ -14,6 +13,7 @@ references/
 *.key
 *.pfx
 .npmrc
+.wrangler/
 
 # Runtime data, temporary images and logs
 /data/
